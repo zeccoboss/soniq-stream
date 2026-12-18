@@ -1,6 +1,11 @@
+/** biome-ignore-all assist/source/organizeImports: <justv imports> */
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
-import { LIBRARY_SECTIONS } from "./library.helpers.js";
+import {
+	LIBRARY_SECTIONS,
+	renderTabs,
+	renderSectionBody,
+} from "./library.helpers.js";
 
 /**
  * LibraryDesktop — Desktop library view component
@@ -16,30 +21,21 @@ const LibraryDesktop = async ({ state, section = null, ctx }) => {
 	const root = new CreateElement("section");
 	root.addClass("library-section", "main-sections").setId("library-section");
 
-	const header = () =>
-		buildNode(`
-			<header class="lib-header">
-				<div class="lib-header-top">
-					<h2 class="lib-page-title">Library</h2>
-					<div class="lib-header-actions">
-						<button class="lib-header-btn" id="lib-new-playlist-btn">
-							<i class="bi bi-plus-lg"></i> New Playlist
-						</button>
-						<button class="lib-header-btn lib-header-btn--icon" id="lib-more-btn">
-							<i class="bi bi-three-dots"></i>
-						</button>
-					</div>
+	const header = () => {
+		const showCreate = !section || LIBRARY_SECTIONS[section]?.canCreate;
+		return buildNode(`
+		<header class="lib-header">
+			<div class="lib-header-top">
+				<h2 class="lib-page-title">Library</h2>
+				<div class="lib-header-actions">
+					${showCreate ? `<button class="lib-header-btn" id="lib-new-playlist-btn"><i class="bi bi-plus-lg"></i> New Playlist</button>` : ""}
+					<button class="lib-header-btn lib-header-btn--icon" id="lib-more-btn"><i class="bi bi-three-dots"></i></button>
 				</div>
-				<nav class="lib-filter-tabs" id="lib-filter-tabs">
-					<a href="/library" class="lib-filter-tab ${!section ? "active" : ""}">All</a>
-					<a href="/library?section=liked" class="lib-filter-tab ${section === "liked" ? "active" : ""}">Liked Songs</a>
-					<a href="/library?section=upload" class="lib-filter-tab ${section === "upload" ? "active" : ""}">Uploaded</a>
-					<a href="/library?section=playlists" class="lib-filter-tab ${section === "playlists" ? "active" : ""}">Playlists</a>
-					<a href="/library?section=following" class="lib-filter-tab ${section === "following" ? "active" : ""}">Following</a>
-					<a href="/library?section=recent" class="lib-filter-tab ${section === "recent" ? "active" : ""}">Recently Played</a>
-				</nav>
-			</header>
-		`);
+			</div>
+			<nav class="lib-filter-tabs" id="lib-filter-tabs">${renderTabs(section)}</nav>
+		</header>
+	`);
+	};
 
 	// ── Overview: hero cards + a playlist preview only — no more stacked full lists ──
 	const overviewState = () =>
@@ -104,32 +100,19 @@ const LibraryDesktop = async ({ state, section = null, ctx }) => {
 
 	// ── Section detail: full content for one category, with a back link ──
 	const sectionDetailState = () => {
-		const meta = LIBRARY_SECTIONS[section] ?? {
-			title: "Library",
-			icon: "bi-music-note-list",
-		};
-		const isPlaylists = section === "playlists";
-		const isFollowing = section === "following";
-
+		const meta = LIBRARY_SECTIONS[section];
 		return buildNode(`
-			<section class="lib-sub-section sub-section active-sub-section" id="lib-section-detail" data-content="content">
-				<div class="lib-scroll" data-scroll-container>
-					<a href="/library" class="lib-back-btn"><i class="bi bi-arrow-left"></i> Library</a>
-					<div class="lib-section-detail-head">
-						<div class="lib-hero-cover lhc-liked"><i class="bi ${meta.icon}"></i></div>
-						<h2 class="lib-page-title">${meta.title}</h2>
-					</div>
-
-					${
-						isPlaylists
-							? `<div class="lib-playlist-grid" id="lib-section-detail-grid"></div>`
-							: isFollowing
-								? `<div class="lib-artist-row" id="lib-section-detail-artists" style="flex-wrap:wrap"></div>`
-								: `<div class="lib-track-list" id="lib-section-detail-list"></div>`
-					}
+		<section class="lib-sub-section sub-section active-sub-section" id="lib-section-detail" data-content="content">
+			<div class="lib-scroll" data-scroll-container>
+				<a href="/library" class="lib-back-btn"><i class="bi bi-arrow-left"></i> Library</a>
+				<div class="lib-section-detail-head">
+					<div class="lib-hero-cover lhc-liked"><i class="bi ${meta.icon}"></i></div>
+					<h2 class="lib-page-title">${meta.title}</h2>
 				</div>
-			</section>
-		`);
+				${renderSectionBody(meta, false)}
+			</div>
+		</section>
+	`);
 	};
 
 	const authGate = () =>

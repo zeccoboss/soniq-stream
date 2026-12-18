@@ -1,6 +1,5 @@
 import { formatTrackDuration } from "@zecco/utils/format-track-duration";
-
-const DEFAULT_COVER = "/src/assets/images/default-profile.png";
+import defaultCover from "@zecco/assets/images/track-cover.png";
 
 export const escapeHtml = (value = "") =>
 	String(value)
@@ -12,82 +11,133 @@ export const escapeHtml = (value = "") =>
 
 export const initials = (value = "?") => value.trim().charAt(0).toUpperCase();
 
-export const toCoverUrl = (cover) =>
-	cover?.url ||
-	(cover?.storage?.baseUrl && cover?.storage?.key
-		? new URL(cover.storage.key, cover.storage.baseUrl).href
-		: DEFAULT_COVER);
+const hasImage = (img) =>
+	!!(img?.url || (img?.storage?.baseUrl && img?.storage?.key));
 
-export const renderTrackRow = (track, index) => {
-	const title = track?.title ?? "Untitled";
-	const artist = track?.artist ?? "Unknown Artist";
-	const cover = toCoverUrl(track?.cover);
-	return `
-		<div class="lib-track-row" data-track-uuid="${track?.uuid ?? ""}" data-artist-uuid="${track?.user?.uuid ?? ""}">
-			<span class="lib-track-num">${index + 1}</span>
-			<div class="lib-track-cover">
-				<img src="${cover}" alt="" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" />
-			</div>
-			<div class="lib-track-info">
-				<div class="lib-track-title">${escapeHtml(title)}</div>
-				<div class="lib-track-artist">${escapeHtml(artist)}</div>
-			</div>
-			<div class="lib-track-right">
-				<span class="lib-track-dur">${formatTrackDuration(track?.duration)}</span>
-				<button class="lib-track-more" data-track-options aria-label="More options">
-					<i class="bi bi-three-dots-vertical"></i>
-				</button>
-			</div>
-		</div>
-	`;
+export const toCoverUrl = (img) =>
+	img?.url ||
+	(hasImage(img)
+		? new URL(img.storage.key, img.storage.baseUrl).href
+		: defaultCover);
+
+// One source of truth: tabs, titles, endpoints, empty text, list type
+export const LIBRARY_SECTIONS = {
+	liked: {
+		title: "Liked Songs",
+		tab: "Liked Songs",
+		short: "Liked",
+		icon: "bi-heart-fill",
+		kind: "tracks",
+		endpoint: "liked",
+		empty: "No liked songs yet.",
+	},
+	upload: {
+		title: "Your Uploads",
+		tab: "Uploaded",
+		short: "Uploads",
+		icon: "bi-cloud-upload-fill",
+		kind: "tracks",
+		endpoint: "uploads",
+		empty: "No uploaded tracks yet.",
+	},
+	playlists: {
+		title: "Your Playlists",
+		tab: "Playlists",
+		short: "Playlists",
+		icon: "bi-music-note-list",
+		kind: "playlists",
+		endpoint: "playlists",
+		empty: "No playlists yet.",
+		canCreate: true,
+	},
+	following: {
+		title: "Artists You Follow",
+		tab: "Following",
+		short: "Following",
+		icon: "bi-people-fill",
+		kind: "artists",
+		endpoint: "following",
+		empty: "Not following anyone yet.",
+	},
+	recent: {
+		title: "Recently Played",
+		tab: "Recently Played",
+		short: "Recent",
+		icon: "bi-clock-history",
+		kind: "tracks",
+		endpoint: "recent",
+		empty: "Nothing played yet.",
+	},
 };
 
-export const renderPlaylistCard = (playlist) => {
-	const name = playlist?.name ?? "Untitled Playlist";
-	const count = playlist?.trackCount ?? playlist?.trackIds?.length ?? 0;
-	return `
-		<div class="lib-playlist-card" data-playlist-uuid="${playlist?.uuid ?? ""}">
-			<div class="lib-playlist-cover">
-				${
-					playlist?.cover?.storage?.baseUrl
-						? `<img src="${playlist.cover.storage.baseUrl}" alt="" onerror="this.style.display='none'" />`
-						: `<i class="bi bi-music-note-list"></i>`
-				}
-			</div>
-			<p class="lib-playlist-title">${escapeHtml(name)}</p>
-			<p class="lib-playlist-sub">${count} track${count === 1 ? "" : "s"}</p>
+export const renderTabs = (section, { mobile = false } = {}) => `
+	<a href="/library" class="lib-filter-tab ${!section ? "active" : ""}">All</a>
+	${Object.entries(LIBRARY_SECTIONS)
+		.map(
+			([key, s]) => `
+		<a href="/library?section=${key}" class="lib-filter-tab ${section === key ? "active" : ""}">${mobile ? s.short : s.tab}</a>
+	`,
+		)
+		.join("")}
+`;
+
+// ── Item renderers ──────────────────────────────────────
+export const renderTrackRow = (track, index = 0) => `
+	<div class="lib-track-row" data-track-uuid="${track?.uuid ?? ""}" data-artist-uuid="${track?.user?.uuid ?? ""}">
+		<span class="lib-track-num">${index + 1}</span>
+		<div class="lib-track-cover">
+			<img src="${toCoverUrl(track?.cover)}" alt="" onerror="this.onerror=null;this.src='${defaultCover}'" />
 		</div>
-	`;
+		<div class="lib-track-info">
+			<div class="lib-track-title">${escapeHtml(track?.title ?? "Untitled")}</div>
+			<div class="lib-track-artist">${escapeHtml(track?.artist ?? "Unknown Artist")}</div>
+		</div>
+		<div class="lib-track-right">
+			<span class="lib-track-dur">${formatTrackDuration(track?.duration)}</span>
+			<button class="lib-track-more" data-track-options aria-label="More options">
+				<i class="bi bi-three-dots-vertical"></i>
+			</button>
+		</div>
+	</div>
+`;
+
+const playlistCoverHtml = (p) =>
+	hasImage(p?.cover)
+		? `<img src="${toCoverUrl(p.cover)}" alt="" onerror="this.style.display='none'" />`
+		: `<i class="bi bi-music-note-list"></i>`;
+
+const trackCountText = (p) => {
+	const n = p?.trackCount ?? p?.trackIds?.length ?? 0;
+	return `${n} track${n === 1 ? "" : "s"}`;
 };
 
-export const renderPlaylistItemMobile = (playlist) => {
-	const name = playlist?.name ?? "Untitled Playlist";
-	const count = playlist?.trackCount ?? playlist?.trackIds?.length ?? 0;
-	return `
-		<div class="lib-playlist-item-mobile" data-playlist-uuid="${playlist?.uuid ?? ""}">
-			<div class="lib-playlist-item-cover">
-				${
-					playlist?.cover?.storage?.baseUrl
-						? `<img src="${playlist.cover.storage.baseUrl}" alt="" onerror="this.style.display='none'" />`
-						: `<i class="bi bi-music-note-list"></i>`
-				}
-			</div>
-			<div class="lib-playlist-item-info">
-				<div class="lib-playlist-item-title">${escapeHtml(name)}</div>
-				<div class="lib-playlist-item-sub">${count} track${count === 1 ? "" : "s"}</div>
-			</div>
-		</div>
-	`;
-};
+export const renderPlaylistCard = (p) => `
+	<div class="lib-playlist-card" data-playlist-uuid="${p?.uuid ?? ""}">
+		<div class="lib-playlist-cover">${playlistCoverHtml(p)}</div>
+		<p class="lib-playlist-title">${escapeHtml(p?.name ?? "Untitled Playlist")}</p>
+		<p class="lib-playlist-sub">${trackCountText(p)}</p>
+	</div>
+`;
 
-export const renderArtistChip = (track) => {
-	const name = track?.artist ?? "Unknown";
+export const renderPlaylistItemMobile = (p) => `
+	<div class="lib-playlist-item-mobile" data-playlist-uuid="${p?.uuid ?? ""}">
+		<div class="lib-playlist-item-cover">${playlistCoverHtml(p)}</div>
+		<div class="lib-playlist-item-info">
+			<div class="lib-playlist-item-title">${escapeHtml(p?.name ?? "Untitled Playlist")}</div>
+			<div class="lib-playlist-item-sub">${trackCountText(p)}</div>
+		</div>
+	</div>
+`;
+
+// Now takes a real USER (from followingId), not a track
+export const renderArtistChip = (user) => {
+	const name = user?.displayName ?? user?.username ?? "Unknown";
 	return `
-		<div class="lib-artist-chip" data-artist-uuid="${track?.user?.uuid ?? ""}">
+		<div class="lib-artist-chip" data-artist-uuid="${user?.uuid ?? ""}">
 			<div class="lib-artist-avatar">
 				${
-					track?.user?.avatar?.storage?.baseUrl
-						? `<img src="${track.user.avatar.storage.baseUrl}" alt="" onerror="this.style.display='none'" />`
+					hasImage(user?.avatar)
+						? `<img src="${toCoverUrl(user.avatar)}" alt="" onerror="this.style.display='none'" />`
 						: initials(name)
 				}
 			</div>
@@ -96,22 +146,38 @@ export const renderArtistChip = (track) => {
 	`;
 };
 
-export const getUniqueArtists = (tracks = []) => {
-	const seen = new Set();
-	return tracks.filter((t) => {
-		const key = (t?.artist || "").toLowerCase().trim();
-		if (!key || seen.has(key)) return false;
-		seen.add(key);
-		return true;
-	});
+export const renderSectionItems = (def, items, mobile, startIndex = 0) => {
+	switch (def.kind) {
+		case "tracks":
+			return items.map((t, i) => renderTrackRow(t, startIndex + i)).join("");
+		case "playlists":
+			return items
+				.map(mobile ? renderPlaylistItemMobile : renderPlaylistCard)
+				.join("");
+		case "artists":
+			return items.map(renderArtistChip).join("");
+		default:
+			return "";
+	}
 };
 
-// Single source of truth for each drill-in section — hero cards, filter
-// tabs, and "See all" links all point at these same `section` values.
-export const LIBRARY_SECTIONS = {
-	liked: { title: "Liked Songs", icon: "bi-heart-fill" },
-	upload: { title: "Your Uploads", icon: "bi-cloud-upload-fill" },
-	playlists: { title: "Your Playlists", icon: "bi-music-note-list" },
-	recent: { title: "Recently Played", icon: "bi-clock-history" },
-	following: { title: "Artists You Follow", icon: "bi-people-fill" },
-};
+const listClass = (def, mobile) =>
+	({
+		tracks: mobile ? "lib-track-list-mobile" : "lib-track-list",
+		playlists: mobile ? "lib-playlist-list-mobile" : "lib-playlist-grid",
+		artists: "lib-artist-row lib-artist-row--wrap",
+	})[def.kind];
+
+// The mini-page body: one list container + a Load more button
+export const renderSectionBody = (def, mobile) => `
+	<div class="${listClass(def, mobile)}" data-lib-list></div>
+	<div class="lib-load-more" data-lib-more hidden>
+		<button class="lib-btn-ghost" id="lib-load-more" type="button">Load more</button>
+	</div>
+`;
+
+// PlayerStore reads track.coverUrl for lock-screen artwork; library items carry a cover object
+export const toPlayerTrack = (track) => ({
+	...track,
+	coverUrl: toCoverUrl(track?.cover),
+});

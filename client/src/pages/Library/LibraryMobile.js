@@ -1,6 +1,13 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
-import { LIBRARY_SECTIONS } from "./library.helpers.js";
+import {
+	LIBRARY_SECTIONS,
+	renderTabs,
+	renderSectionBody,
+} from "./library.helpers.js";
+
+// in header(): replace the 5 hard-coded <a> tags with:
+// <nav class="lib-filter-tabs-mobile" id="lib-filter-tabs-mobile">${renderTabs(section, { mobile: true })}</nav>
 
 export const LibraryMobile = async ({ state, section = null, ctx }) => {
 	const root = new CreateElement("section");
@@ -12,12 +19,8 @@ export const LibraryMobile = async ({ state, section = null, ctx }) => {
 		buildNode(`
 			<header class="lib-header-mobile">
 				<h2 class="lib-page-title">Library</h2>
-				<nav class="lib-filter-tabs-mobile" id="lib-filter-tabs-mobile">
-					<a href="/library" class="lib-filter-tab ${!section ? "active" : ""}">All</a>
-					<a href="/library?section=liked" class="lib-filter-tab ${section === "liked" ? "active" : ""}">Liked</a>
-					<a href="/library?section=upload" class="lib-filter-tab ${section === "upload" ? "active" : ""}">Uploads</a>
-					<a href="/library?section=playlists" class="lib-filter-tab ${section === "playlists" ? "active" : ""}">Playlists</a>
-					<a href="/library?section=recent" class="lib-filter-tab ${section === "recent" ? "active" : ""}">Recent</a>
+				 <nav class="lib-filter-tabs-mobile" id="lib-filter-tabs-mobile">
+				 	${renderTabs(section, { mobile: true })}
 				</nav>
 			</header>
 		`);
@@ -73,32 +76,19 @@ export const LibraryMobile = async ({ state, section = null, ctx }) => {
 		`);
 
 	const sectionDetailState = () => {
-		const meta = LIBRARY_SECTIONS[section] ?? {
-			title: "Library",
-			icon: "bi-music-note-list",
-		};
-		const isPlaylists = section === "playlists";
-		const isFollowing = section === "following";
-
+		const meta = LIBRARY_SECTIONS[section];
 		return buildNode(`
-			<section class="lib-sub-section active-sub-section" id="lib-section-detail-mobile" data-content="content">
-				<div class="lib-scroll" data-scroll-container>
-					<a href="/library" class="lib-back-btn"><i class="bi bi-arrow-left"></i> Library</a>
-					<div class="lib-section-detail-head">
-						<div class="lib-hero-cover lhc-liked"><i class="bi ${meta.icon}"></i></div>
-						<h2 class="lib-page-title">${meta.title}</h2>
-					</div>
-
-					${
-						isPlaylists
-							? `<div class="lib-playlist-list-mobile" id="lib-section-detail-list-mobile"></div>`
-							: isFollowing
-								? `<div class="lib-artist-row-mobile" id="lib-section-detail-artists-mobile" style="flex-wrap:wrap"></div>`
-								: `<div class="lib-track-list-mobile" id="lib-section-detail-list-mobile"></div>`
-					}
+		<section class="lib-sub-section active-sub-section" id="lib-section-detail-mobile" data-content="content">
+			<div class="lib-scroll" data-scroll-container>
+				<a href="/library" class="lib-back-btn"><i class="bi bi-arrow-left"></i> Library</a>
+				<div class="lib-section-detail-head">
+					<div class="lib-hero-cover lhc-liked"><i class="bi ${meta.icon}"></i></div>
+					<h2 class="lib-page-title">${meta.title}</h2>
 				</div>
-			</section>
-		`);
+				${renderSectionBody(meta, true)}
+			</div>
+		</section>
+	`);
 	};
 
 	const authGate = () =>

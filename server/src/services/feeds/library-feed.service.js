@@ -60,6 +60,163 @@ const getLibraryFeed = async (userId) => {
 	}
 };
 
+const {
+	sanitizeTrackData,
+	sanitizeUserSearchResult,
+} = require("../dto.service");
+
+const TRACK_SELECT = "title artist duration cover user uuid";
+const TRACK_POPULATE = [
+	{ path: "cover", select: "storage uuid" },
+	{
+		path: "user",
+		select: "username uuid avatar",
+		populate: { path: "avatar", select: "storage" },
+	},
+];
+const PLAYLIST_SELECT = "name uuid trackIds visibility cover";
+const PLAYLIST_POPULATE = { path: "cover", select: "storage" };
+
+// Arrays append on like/upload, so newest = last → reverse, then slice a page
+const pageIds = (ids = [], { page, limit }, { newestLast = true } = {}) => {
+	const ordered = newestLast ? [...ids].reverse() : [...ids];
+	const start = (page - 1) * limit;
+	return { slice: ordered.slice(start, start + limit), total: ordered.length };
+};
+
+const buildPage = (items, total, { page, limit }) => ({
+	items,
+	total,
+	page,
+	limit,
+	hasNextPage: page * limit < total,
+});
+
+// $in doesn't keep order, so put docs back in the order of the ids
+const byIdOrder = (docs, ids) => {
+	const map = new Map(docs.map((d) => [String(d._id), d]));
+	return ids.map((id) => map.get(String(id))).filter(Boolean);
+};
+
+const toPlaylistCard = (p) => ({
+	uuid: p.uuid,
+	name: p.name,
+	public: p.public,
+	trackCount: p.trackIds?.length ?? 0, // send the count, not the whole id array
+	cover: p.cover?.storage
+		? {
+				storage: {
+					baseUrl: p.cover.storage.baseUrl,
+					key: p.cover.storage.key,
+				},
+			}
+		: null,
+	visibility: p.visibility,
+});
+
+// Liked + recent share one shape: an id array on the user → paged tracks
+const getIdListTracks = async (userId, field, paging, opts) => {
+	const user = await User.findById(userId).select(field).lean();
+	if (!user) throw new Error("User not found");
+	const { slice, total } = pageIds(user[field], paging, opts);
+
+	const docs = await Track.find({
+		_id: { $in: slice },
+		$or: [{ visibility: "public" }, { user: userId }], // hide tracks that went private
+	})
+		.select(TRACK_SELECT)
+		.populate(TRACK_POPULATE)
+		.lean();
+
+	return buildPage(sanitizeTrackData(byIdOrder(docs, slice)), total, paging);
+};
+
+const getLiked = (userId, paging) =>
+	getIdListTracks(userId, "likedTracksIds", paging);
+const getRecent = (userId, paging) =>
+	getIdListTracks(userId, "recentTrackIds", paging, { newestLast: false }); // stored newest-first
+
+const getUploads = async (userId, { page, limit }) => {
+	const [docs, total] = await Promise.all([
+		Track.find({ user: userId })
+			.sort({ createdAt: -1, _id: -1 })
+			.skip((page - 1) * limit)
+			.limit(limit)
+			.select(`${TRACK_SELECT} visibility playCount genre createdAt`)
+			.populate(TRACK_POPULATE)
+			.lean(),
+		Track.countDocuments({ user: userId }),
+	]);
+	return buildPage(sanitizeTrackData(docs), total, { page, limit });
+};
+
+const getPlaylists = async (userId, paging) => {
+	const user = await User.findById(userId).select("playlistIds").lean();
+	if (!user) throw new Error("User not found");
+	const { slice, total } = pageIds(user.playlistIds, paging);
+	const docs = await Playlist.find({ _id: { $in: slice } })
+		.select(PLAYLIST_SELECT)
+		.populate(PLAYLIST_POPULATE)
+		.lean();
+	return buildPage(byIdOrder(docs, slice).map(toPlaylistCard), total, paging);
+};
+
+// REAL follows: straight from followingId, never derived from tracks
+const getFollowing = async (userId, paging) => {
+	const user = await User.findById(userId).select("followingId").lean();
+	if (!user) throw new Error("User not found");
+	const { slice, total } = pageIds(user.followingId, paging);
+	const docs = await User.find({ _id: { $in: slice } })
+		.select("username uuid avatar")
+		.populate({ path: "avatar", select: "storage" })
+		.lean();
+	return buildPage(
+		sanitizeUserSearchResult(byIdOrder(docs, slice)),
+		total,
+		paging,
+	);
+};
+
+// Overview: counts + a small playlist preview. No track lists.
+const getSummary = async (userId) => {
+	const user = await User.findById(userId)
+		.select("likedTracksIds playlistIds followingId followersId recentTrackIds")
+		.lean();
+	if (!user) throw new Error("User not found");
+
+	const previewIds = [...(user.playlistIds ?? [])].reverse().slice(0, 7);
+	const [uploadCount, playTotals, playlistDocs] = await Promise.all([
+		Track.countDocuments({ user: userId }),
+		Track.aggregate([
+			{ $match: { user: userId } },
+			{ $group: { _id: null, total: { $sum: "$playCount" } } },
+		]),
+		Playlist.find({ _id: { $in: previewIds } })
+			.select(PLAYLIST_SELECT)
+			.populate(PLAYLIST_POPULATE)
+			.lean(),
+	]);
+
+	return {
+		counts: {
+			liked: user.likedTracksIds?.length ?? 0,
+			uploads: uploadCount,
+			plays: playTotals[0]?.total ?? 0,
+			playlists: user.playlistIds?.length ?? 0,
+			following: user.followingId?.length ?? 0,
+			followers: user.followersId?.length ?? 0,
+			recent: user.recentTrackIds?.length ?? 0,
+		},
+		playlists: byIdOrder(playlistDocs, previewIds).map(toPlaylistCard),
+	};
+};
+
 module.exports = {
-	getLibraryFeed,
+	getLibraryFeed, // legacy, delete once nothing calls it
+	getSummary,
+	getLiked,
+	getUploads,
+	getPlaylists,
+	getFollowing,
+	getRecent,
 };
