@@ -10,7 +10,9 @@ const {
 const {
 	handleForgotPassword,
 	handleResetPassword,
+	handleChangePassword,
 } = require("../../controllers/verification/password.controller");
+const { changePasswordSchema } = require("../../validators/user.validator");
 
 // Middlewares
 const { validate } = require("../../middlewares/validate.middleware");
@@ -71,11 +73,20 @@ router.post(
 	handleResetPassword,
 );
 
+// Change password (authenticated)
+router.post(
+	"/change-password",
+	verifyJWT,
+	loginLimiter, // throttles guessing the current password
+	validate(changePasswordSchema),
+	handleChangePassword,
+);
+
 // ================= EMAIL VERIFICATION =================
 
 // Verify email
 router.get("/verify/register/:token", handleVerifyEmail);
-router.get("/verify/reset:token", handleVerifyEmail);
+router.get("/verify/reset/:token", handleVerifyEmail);
 
 // Resend verification email
 router.post(

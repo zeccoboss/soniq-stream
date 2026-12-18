@@ -37,13 +37,6 @@ router.get("/player", meController.getPlayerState); // Retrieve the last played 
 // Get the user's liked tracks list
 router.get("/library/likes", meController.fetchLikes);
 
-// Settings update (Theme, Quality, etc.)
-router.patch(
-	"/settings",
-	validate(updateSettingsSchema),
-	meController.updateSettings,
-);
-
 router.post("/recent-searches", meController.addRecentSearch);
 router.post("/searches/sync", validateSyncSearches, meController.syncSearches);
 

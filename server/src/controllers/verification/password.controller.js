@@ -96,4 +96,57 @@ const handleResetPassword = async (req, res) => {
 	}
 };
 
-module.exports = { handleResetPassword, handleForgotPassword };
+const handleChangePassword = async (req, res) => {
+	try {
+		const { currentPassword, newPassword } = req.body;
+
+		// +password in case the schema hides it by default
+		const user = await UserModel.findById(req.user._id).select("+password");
+		if (!user) {
+			return res
+				.status(404)
+				.json({ success: false, message: "User not found" });
+		}
+
+		if (!user.password) {
+			return res.status(400).json({
+				success: false,
+				message:
+					"This account signs in with a social provider and has no password",
+			});
+		}
+
+		const matches = await bcrypt.compare(currentPassword, user.password);
+		if (!matches) {
+			// 400, NOT 401: the client's axios interceptor treats 401 as an
+			// expired session and would try to refresh or log the user out.
+			return res.status(400).json({
+				success: false,
+				message: "Current password is incorrect",
+				errors: [
+					{
+						field: "currentPassword",
+						message: "Current password is incorrect",
+					},
+				],
+			});
+		}
+
+		user.password = await bcrypt.hash(newPassword, 10);
+		await user.save();
+
+		res.status(200).json({ success: true, message: "Password updated" });
+	} catch (err) {
+		console.error("[ChangePassword]", err);
+		res.status(500).json({
+			success: false,
+			message: "Password change failed",
+		});
+	}
+};
+
+module.exports = {
+	handleResetPassword,
+	handleForgotPassword,
+	handleChangePassword,
+};

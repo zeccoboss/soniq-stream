@@ -1,95 +1,134 @@
 const User = require("../../models/user.model");
-const Settings = require("../../models/settings.model"); // <-- Make sure to import this now!
+const Settings = require("../../models/settings.model");
+const {
+	THEMES,
+	TRACK_QUALITIES,
+	LANGUAGES,
+	REGIONS,
+	VISIBILITY,
+} = require("../../config/settings.config");
 
-/**
- * Helper function to flatten nested objects into MongoDB dot notation.
- * Keeps your PATCH requests truly dynamic.
- */
-const flattenObject = (obj, prefix = "") => {
-	return Object.keys(obj).reduce((acc, k) => {
-		const pre = prefix.length ? prefix + "." : "";
+// Old documents stored display names; map them to codes on the way out.
+const LEGACY_REGION = {
+	Nigeria: "NG",
+	Ghana: "GH",
+	Kenya: "KE",
+	"South Africa": "ZA",
+	"United Kingdom": "GB",
+	"United States": "US",
+};
+const LEGACY_LANGUAGE = {
+	English: "en",
+	Yoruba: "yo",
+	Igbo: "ig",
+	Hausa: "ha",
+	Pidgin: "pcm",
+};
+
+const pick = (value, allowed, fallback) =>
+	allowed.includes(value) ? value : fallback;
+
+/** Public shape of settings. Never leaks _id or the user ref. */
+const toSettingsDTO = (doc) => {
+	if (!doc) return null;
+	const s = typeof doc.toObject === "function" ? doc.toObject() : doc;
+	const p = s.privacy ?? {};
+	const n = s.notifications ?? {};
+
+	return {
+		uuid: s.uuid,
+		theme: pick(s.theme, THEMES, "system"),
+		accentColor: s.accentColor,
+		preferredTrackQuality: pick(
+			s.preferredTrackQuality,
+			TRACK_QUALITIES,
+			"auto",
+		),
+		equalizerEnabled: s.equalizerEnabled ?? false,
+		language: pick(
+			LEGACY_LANGUAGE[s.language] ?? s.language,
+			LANGUAGES,
+			"en",
+		),
+		region: pick(LEGACY_REGION[s.region] ?? s.region, REGIONS, "NG"),
+		visibility: pick(s.visibility, VISIBILITY, "public"),
+		privacy: {
+			showProfilePicture: p.showProfilePicture ?? true,
+			showRecentPlays: p.showRecentPlays ?? true,
+			showPlaylists: p.showPlaylists ?? true,
+			showListeningActivity: p.showListeningActivity ?? true,
+			showFollowers: p.showFollowers ?? true,
+			showLikes: p.showLikes ?? false,
+		},
+		notifications: {
+			email: n.email ?? true,
+			push: n.push ?? true,
+			followers: n.followers ?? true,
+			uploads: n.uploads ?? true,
+			likes: n.likes ?? false,
+		},
+	};
+};
+
+/** { privacy: { showLikes: true } } -> { "privacy.showLikes": true } */
+const flattenObject = (obj, prefix = "") =>
+	Object.keys(obj).reduce((acc, k) => {
+		const key = prefix ? `${prefix}.${k}` : k;
+		const v = obj[k];
 		if (
-			typeof obj[k] === "object" &&
-			obj[k] !== null &&
-			!Array.isArray(obj[k]) &&
-			!(obj[k] instanceof Date)
+			v &&
+			typeof v === "object" &&
+			!Array.isArray(v) &&
+			!(v instanceof Date)
 		) {
-			Object.assign(acc, flattenObject(obj[k], pre + k));
+			Object.assign(acc, flattenObject(v, key));
 		} else {
-			acc[pre + k] = obj[k];
+			acc[key] = v;
 		}
 		return acc;
 	}, {});
+
+const httpError = (status, message) => {
+	const err = new Error(message);
+	err.status = status;
+	return err;
 };
 
-/**
- * Updates a user's settings.
- * @param {string} userId - The database ID of the authenticated user.
- * @param {Object} newSettings - The partial payload to update.
- */
-const updateSettingsFeed = async (userId, newSettings) => {
-	try {
-		// 1. Fetch the user to find their specific settings ObjectId reference
-		const user = await User.findById(userId).select("settings");
+/** Finds the user's settings doc, creating and linking it if missing. */
+const getOrCreateSettings = async (userId) => {
+	const user = await User.findById(userId).select("settings");
+	if (!user) throw httpError(404, "User not found");
 
-		if (!user || !user.settings) {
-			throw new Error("User or settings reference not found");
-		}
+	const settings = await Settings.findOneAndUpdate(
+		user.settings ? { _id: user.settings } : { user: userId },
+		{ $setOnInsert: { user: userId } },
+		{ upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+	);
 
-		// 2. Convert the incoming req.body payload into a flat dot-notation object
-		// Example input:  { notifications: { email: false }, theme: "dark" }
-		// Example output: { "notifications.email": false, theme: "dark" }
-		const flattenedUpdate = flattenObject(newSettings);
-
-		// 3. Update the Settings collection directly using the user's settings ID
-		const updatedSettings = await Settings.findByIdAndUpdate(
-			user.settings,
-			{ $set: flattenedUpdate },
-			{ returnDocument: "after", runValidators: true },
+	if (!user.settings || !user.settings.equals(settings._id)) {
+		await User.updateOne(
+			{ _id: userId },
+			{ $set: { settings: settings._id } },
 		);
-
-		return updatedSettings;
-	} catch (error) {
-		console.error("Update Settings Service Error:", error.message);
-		throw error;
 	}
+	return settings;
 };
 
-/**
- * Fetches or initializes a user's private settings.
- * @param {string} userId - The database ID of the authenticated user.
- * @returns {Promise<Object>} The user's settings object.
- */
-const getSettingsFeed = async (userId) => {
-	try {
-		const user = await User.findById(userId).select("settings");
+const getSettingsFeed = async (userId) =>
+	toSettingsDTO(await getOrCreateSettings(userId));
 
-		log("User fetched for settings:", user);
+const updateSettingsFeed = async (userId, patch) => {
+	const settings = await getOrCreateSettings(userId);
+	const flat = flattenObject(patch);
 
-		if (!user) {
-			throw new Error("User not found");
-		}
+	if (!Object.keys(flat).length) return toSettingsDTO(settings);
 
-		const settings = await Settings.findById(user.settings);
-
-		// Fallback: If settings don't exist yet for the user, return a default schema structure
-		if (!user.settings) {
-			user.settings = {
-				theme: "dark",
-				notifications: { email: true, push: false },
-				streamingQuality: "high",
-			};
-			await user.save();
-		}
-
-		return user.settings;
-	} catch (error) {
-		console.error("Get Settings Service Error:", error.message);
-		throw error;
-	}
+	const updated = await Settings.findByIdAndUpdate(
+		settings._id,
+		{ $set: flat },
+		{ returnDocument: "after", runValidators: true },
+	);
+	return toSettingsDTO(updated);
 };
 
-module.exports = {
-	getSettingsFeed,
-	updateSettingsFeed, // <-- Now properly exported for your controller to use!
-};
+module.exports = { getSettingsFeed, updateSettingsFeed, toSettingsDTO };

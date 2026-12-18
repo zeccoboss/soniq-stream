@@ -208,21 +208,38 @@ const createUser = async (req, res) => {
 };
 
 // ── PUT /users/me ──────────────────────────────────────────────────────────────
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const updateUser = async (req, res) => {
 	try {
-		const userId = req.user._id;
 		const { username, firstName, lastName, bio } = req.body;
 
-		const user = await UserModel.findById(userId);
+		const user = await UserModel.findById(req.user._id);
 		if (!user) {
 			return res
 				.status(404)
 				.json({ success: false, message: "User not found" });
 		}
 
-		if (username) user.username = username;
-		if (firstName) user.firstName = firstName;
-		if (lastName) user.lastName = lastName;
+		if (username && username.toLowerCase() !== user.username?.toLowerCase()) {
+			const taken = await UserModel.exists({
+				username: new RegExp(`^${escapeRegex(username)}$`, "i"),
+				_id: { $ne: user._id },
+			});
+			if (taken) {
+				return res.status(409).json({
+					success: false,
+					message: "Username is already taken",
+					errors: [
+						{ field: "username", message: "Username is already taken" },
+					],
+				});
+			}
+		}
+
+		if (username !== undefined) user.username = username;
+		if (firstName !== undefined) user.firstName = firstName;
+		if (lastName !== undefined) user.lastName = lastName;
 		if (bio !== undefined) user.bio = bio;
 
 		await user.save();
@@ -233,11 +250,18 @@ const updateUser = async (req, res) => {
 			data: {
 				uuid: user.uuid,
 				username: user.username,
-				fullname: user.fullname, // recomputes correctly now that firstName/lastName are the actual writes
+				firstName: user.firstName,
+				lastName: user.lastName,
+				fullname: user.fullname,
 				bio: user.bio,
 			},
 		});
 	} catch (err) {
+		if (err?.code === 11000) {
+			return res
+				.status(409)
+				.json({ success: false, message: "Username is already taken" });
+		}
 		console.error("[Users] updateUser:", err);
 		res.status(500).json({
 			success: false,
@@ -249,9 +273,9 @@ const updateUser = async (req, res) => {
 // ── DELETE /users/:uuid ────────────────────────────────────────────────────────
 const deleteUser = async (req, res) => {
 	try {
-		const { uuid } = req.params; // 👈 was {id} but using uuid
+		const { uuid } = req.params; // was {id} but using uuid
 		const isAdmin = req.user.roles?.includes(rolesList.Admin);
-		const isOwner = req.user.uuid === uuid; // 👈 compare uuids not _id vs id
+		const isOwner = req.user.uuid === uuid; //  compare uuids not _id vs id
 
 		if (!isAdmin && !isOwner) {
 			return res.status(403).json({ success: false, message: "Forbidden" });

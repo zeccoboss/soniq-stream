@@ -1,40 +1,39 @@
 const { z } = require("zod");
+const {
+	THEMES,
+	TRACK_QUALITIES,
+	LANGUAGES,
+	REGIONS,
+	VISIBILITY,
+} = require("../config/settings.config");
 
+const notEmpty = (data) => Object.keys(data).length > 0;
+
+const passwordRule = z
+	.string()
+	.min(8, "Password must be at least 8 characters")
+	.max(72, "Password must be at most 72 characters") // bcrypt ignores bytes past 72
+	.regex(/[A-Z]/, "Must contain an uppercase letter")
+	.regex(/[0-9]/, "Must contain a number");
+
+// ── PUT /users/me ─────────────────────────────────────
 const updateUserSchema = z
 	.object({
-		fullname: z
-			.string()
-			.min(2, "Full name must be at least 2 characters")
-			.max(100)
-			.optional(),
-
 		username: z
 			.string()
+			.trim()
 			.min(3, "Username must be at least 3 characters")
-			.max(30)
-			.regex(
-				/^[a-zA-Z0-9_]+$/,
-				"Username can only contain letters, numbers, and underscores",
-			)
-			.optional(),
-
-		// Prevent clients from sending fields they shouldn't touch
-		email: z
-			.undefined({ message: "Email cannot be updated here" })
-			.optional(),
-		password: z
-			.undefined({ message: "Password cannot be updated here" })
-			.optional(),
-		roles: z
-			.undefined({ message: "Roles cannot be updated here" })
-			.optional(),
-
-		bio: z.string().max(300, "Bio must be under 300 characters").optional(),
+			.max(30, "Username must be at most 30 characters")
+			.regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers and underscores only"),
+		firstName: z.string().trim().min(1, "First name is required").max(50),
+		lastName: z.string().trim().min(1, "Last name is required").max(50),
+		bio: z.string().trim().max(300, "Bio must be under 300 characters"),
 	})
-	.refine((data) => Object.keys(data).length > 0, {
-		message: "At least one field must be provided",
-	});
+	.partial()
+	.strict()
+	.refine(notEmpty, { message: "At least one field must be provided" });
 
+// ── POST /users (admin) ───────────────────────────────
 const createUserSchema = z.object({
 	fullname: z.string().min(2).max(100),
 	username: z
@@ -43,25 +42,59 @@ const createUserSchema = z.object({
 		.max(30)
 		.regex(/^[a-zA-Z0-9_]+$/),
 	email: z.string().email(),
-	password: z
-		.string()
-		.min(8)
-		.regex(/[A-Z]/, "Must contain uppercase")
-		.regex(/[0-9]/, "Must contain a number"),
+	password: passwordRule,
 });
 
-const updateSettingsSchema = z.object({
-	theme: z.enum(["light", "dark", "system"]).optional(),
-	preferredTrackQuality: z.enum(["low", "normal", "high", "auto"]).optional(),
-	region: z.string().optional(),
-	privacy: z
-		.object({
-			showRecentPlays: z.boolean().optional(),
-			showProfilePicture: z.boolean().optional(),
-			showPlaylists: z.boolean().optional(),
-			showListeningActivity: z.boolean().optional(),
-		})
-		.optional(),
-});
+// ── PATCH /me/settings ────────────────────────────────
+const updateSettingsSchema = z
+	.object({
+		theme: z.enum(THEMES),
+		preferredTrackQuality: z.enum(TRACK_QUALITIES),
+		equalizerEnabled: z.boolean(),
+		language: z.enum(LANGUAGES),
+		region: z.enum(REGIONS),
+		visibility: z.enum(VISIBILITY),
+		privacy: z
+			.object({
+				showProfilePicture: z.boolean(),
+				showRecentPlays: z.boolean(),
+				showPlaylists: z.boolean(),
+				showListeningActivity: z.boolean(),
+				showFollowers: z.boolean(),
+				showLikes: z.boolean(),
+			})
+			.partial()
+			.strict(),
+		notifications: z
+			.object({
+				email: z.boolean(),
+				push: z.boolean(),
+				followers: z.boolean(),
+				uploads: z.boolean(),
+				likes: z.boolean(),
+			})
+			.partial()
+			.strict(),
+	})
+	.partial()
+	.strict()
+	.refine(notEmpty, { message: "At least one setting must be provided" });
 
-module.exports = { updateSettingsSchema, updateUserSchema, createUserSchema };
+// ── POST /auth/change-password ────────────────────────
+const changePasswordSchema = z
+	.object({
+		currentPassword: z.string().min(1, "Current password is required"),
+		newPassword: passwordRule,
+	})
+	.strict()
+	.refine((d) => d.currentPassword !== d.newPassword, {
+		message: "New password must be different from the current one",
+		path: ["newPassword"],
+	});
+
+module.exports = {
+	updateUserSchema,
+	createUserSchema,
+	updateSettingsSchema,
+	changePasswordSchema,
+};

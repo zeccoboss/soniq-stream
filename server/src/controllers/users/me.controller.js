@@ -6,6 +6,7 @@ const {
 	getSettingsFeed,
 	updateSettingsFeed,
 } = require("../../services/feeds/settings-feed.service");
+const { toSettingsDTO } = require("../../services/feeds/settings-feed.service");
 
 // @desc    Get complete user profile with images and settings
 // @route   GET /api/v1/me
@@ -33,7 +34,10 @@ const getMe = async (req, res) => {
 				.status(404)
 				.json({ success: false, message: "User session not found" });
 
-		res.json({ success: true, data: sanitizeUserData(user) });
+		const data = sanitizeUserData(user);
+		data.settings = toSettingsDTO(user.settings);
+
+		res.json({ success: true, data });
 	} catch (error) {
 		res.status(500).json({ success: false, message: error.message });
 	}
@@ -46,7 +50,10 @@ const getSettings = async (req, res) => {
 		const settings = await getSettingsFeed(req.user._id);
 		res.json({ success: true, data: settings });
 	} catch (error) {
-		res.status(500).json({ success: false, message: error.message });
+		res.status(error.status || 500).json({
+			success: false,
+			message: error.message,
+		});
 	}
 };
 
@@ -57,7 +64,10 @@ const updateSettings = async (req, res) => {
 		const updated = await updateSettingsFeed(req.user._id, req.body);
 		res.json({ success: true, data: updated });
 	} catch (error) {
-		res.status(400).json({ success: false, message: error.message });
+		res.status(error.status || 500).json({
+			success: false,
+			message: error.message,
+		});
 	}
 };
 
