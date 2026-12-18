@@ -1,17 +1,25 @@
 const TrackModel = require("../../models/track.model");
 const { getSignedUrl, BUCKETS } = require("../../services/s3.service");
 
+const STREAM_URL_TTL = 5 * 60 * 60; // seconds, matches your docs
+
 const streamTrack = async (req, res) => {
 	try {
-		// 👈 findOne by uuid not findById
 		const track = await TrackModel.findOne({ uuid: req.params.uuid }).select(
 			"user storage hasAudio visibility",
 		);
+		const isOwner = !!req.user && String(track.user) === String(req.user._id);
 
 		if (!track) {
 			return res
 				.status(404)
 				.json({ success: false, message: "Track not found" });
+		}
+
+		if (track.visibility !== "public" && !isOwner) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Track not found" }); // 404, not 403: don't confirm it exists
 		}
 
 		if (!track.hasAudio) {
@@ -20,16 +28,10 @@ const streamTrack = async (req, res) => {
 				.json({ success: false, message: "Track has no Track data" });
 		}
 
-		if (track.visibility === "private") {
-			return res
-				.status(403)
-				.json({ success: false, message: "This track is private" });
-		}
-
 		const streamUrl = await getSignedUrl({
 			bucket: BUCKETS.tracks,
 			key: track.storage.key,
-			expiresIn: 60,
+			expiresIn: STREAM_URL_TTL,
 		});
 
 		if (!streamUrl) {
@@ -47,7 +49,7 @@ const streamTrack = async (req, res) => {
 
 		return res.status(200).json({
 			success: true,
-			data: { streamUrl, expiresIn: 60 },
+			data: { streamUrl, expiresIn: STREAM_URL_TTL },
 		});
 	} catch (err) {
 		console.error("[Track] streamTrack:", err);

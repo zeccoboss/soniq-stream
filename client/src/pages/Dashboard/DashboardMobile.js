@@ -171,7 +171,7 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 							<i class="bi bi-heart-fill"></i>
 						</div>
 						<div class="dash-stat-body">
-							<span class="dash-stat-label">Likes</span>
+							<span class="dash-stat-label">Liked tracks</span>
 							<span class="dash-stat-num">${fmt(stats.likes)}</span>
 						</div>
 					</div>
@@ -204,7 +204,7 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 										<i class="bi bi-play-fill"></i> ${fmt(topTrack.plays)}
 									</span>
 									<span class="dash-top-meta">
-										<i class="bi bi-heart-fill"></i> ${fmt(topTrack.likes)}
+											${topTrack.likes == null ? "" : `<span><i class="bi bi-heart-fill"></i> ${fmt(topTrack.likes)}</span>`}
 									</span>
 								</div>
 							</div>
@@ -261,9 +261,7 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 											<span class="dash-track-stat">
 												<i class="bi bi-play-fill"></i> ${fmt(t.plays)}
 											</span>
-											<span class="dash-track-stat">
-												<i class="bi bi-heart-fill"></i> ${fmt(t.likes)}
-											</span>
+											${t.likes == null ? "" : `<span class="dash-track-stat"><i class="bi bi-heart-fill"></i> ${fmt(t.likes)}</span>`}
 											<span class="dash-genre-badge">${t.genre ?? "—"}</span>
 										</div>
 									</div>

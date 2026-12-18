@@ -80,6 +80,7 @@
 	margin-bottom: 32px;
 }
 .dfp-back-btn {
+	min-height: 44px;
 	display: flex;
 	align-items: center;
 	gap: 7px;
@@ -116,8 +117,8 @@
 	gap: 8px;
 }
 .dfp-action-btn {
-	width: 36px;
-	height: 36px;
+	width: 44px;
+	height: 44px;
 	border-radius: 50%;
 	background: rgba(255, 255, 255, 0.07);
 	border: 1px solid rgba(255, 255, 255, 0.1);
@@ -248,8 +249,8 @@
 	text-transform: uppercase;
 }
 .dfp-like-btn {
-	width: 42px;
-	height: 42px;
+	width: 48px;
+	height: 48px;
 	border-radius: 50%;
 	background: rgba(255, 255, 255, 0.07);
 	border: 1px solid rgba(255, 255, 255, 0.1);
@@ -349,8 +350,8 @@
 	gap: 4px;
 }
 .dfp-ctrl {
-	width: 44px;
-	height: 44px;
+	width: 50px;
+	height: 50px;
 	border-radius: 50%;
 	background: none;
 	border: none;
@@ -364,6 +365,11 @@
 		color 0.2s,
 		background 0.2s;
 }
+.dfp-ctrl > i {
+	display: block;
+	font-size: 1.1rem;
+	line-height: 1;
+}
 .dfp-ctrl:hover {
 	color: var(--text-1);
 	background: rgba(255, 255, 255, 0.07);
@@ -373,12 +379,12 @@
 }
 /* Central play/pause — biggest, most important button */
 .dfp-ctrl-play {
-	width: 62px;
-	height: 62px;
+	width: 72px;
+	height: 72px;
 	border-radius: 50%;
 	background: var(--accent);
 	/* color:; */
-	font-size: 1.25rem;
+	font-size: 1.6rem;
 	border: none;
 	cursor: pointer;
 	display: grid;
@@ -390,6 +396,11 @@
 		transform 0.18s,
 		box-shadow 0.18s;
 	flex-shrink: 0;
+}
+.dfp-ctrl-play > i {
+	display: block;
+	font-size: inherit;
+	line-height: 1;
 }
 .dfp-ctrl-play:hover {
 	transform: scale(1.07);
@@ -457,8 +468,8 @@
 	gap: 6px;
 }
 .dfp-extra-btn {
-	width: 36px;
-	height: 36px;
+	width: 44px;
+	height: 44px;
 	border-radius: 10px;
 	background: rgba(255, 255, 255, 0.07);
 	border: 1px solid rgba(255, 255, 255, 0.1);
@@ -731,4 +742,186 @@
 .dfp-queue-empty i {
 	font-size: 1.6rem;
 	opacity: 0.25;
+}
+
+/* ══════════════════════════════════════
+   STORE-SYNC ADDITIONS
+══════════════════════════════════════ */
+/* EQ bars only move while the store says audio is playing
+   (.player-is-playing is toggled on the page root by player.events.js) */
+.dfp-eq-bar {
+	animation-play-state: paused;
+}
+.player-is-playing .dfp-eq-bar {
+	animation-play-state: running;
+}
+.dfp-ctrl-play[data-state="loading"] {
+	cursor: progress;
+}
+
+/* Queue rows keep equal contrast; only the current track gets a highlight. */
+.dfp-queue-item.is-current {
+	background: rgba(255, 255, 255, 0.08);
+}
+.dfp-queue-item.is-current .dfp-qi-title {
+	font-weight: 700;
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE QUEUE + MARQUEE SUPPORT
+   .dfp-compact is toggled by player.events.js when the player area is
+   narrower than ~980px. The queue then floats over the player instead of
+   squeezing it.
+══════════════════════════════════════ */
+/* lets the title / artist column shrink so the marquee can measure overflow */
+.dfp-track-header > div:first-child {
+	flex: 1;
+	min-width: 0;
+}
+
+/* queue rows keep a fixed height: one line of artists, never a wrapped block */
+.dfp-qi-artist {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dfp-queue-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.dfp-queue-close {
+	display: none; /* only needed when the queue is an overlay */
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.07);
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	place-items: center;
+	font-size: 0.7rem;
+	color: var(--text-2);
+	cursor: pointer;
+	transition:
+		background 0.2s,
+		color 0.2s;
+}
+.dfp-queue-close:hover {
+	background: rgba(255, 255, 255, 0.13);
+	color: var(--text-1);
+}
+
+.dfp-queue-backdrop {
+	display: none;
+}
+
+/* Wide: the toggle button can hide the docked queue */
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed {
+	grid-template-columns: 1fr;
+}
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-queue {
+	display: none;
+}
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-center {
+	justify-content: center;
+	gap: clamp(36px, 5vw, 88px);
+}
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-artwork {
+	width: clamp(280px, min(34vw, 48vh), 460px);
+	height: auto;
+	aspect-ratio: 1;
+}
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-details {
+	flex: 0 1 620px;
+	max-width: 620px;
+}
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-progress-wrap,
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-controls,
+.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-extras {
+	width: 100%;
+	max-width: 560px;
+	align-self: center;
+}
+
+/* Keep the docked-queue layout balanced inside the player column. */
+.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-center {
+	justify-content: center;
+	gap: clamp(24px, 3vw, 48px);
+}
+.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-artwork {
+	width: clamp(220px, min(24vw, 42vh), 320px);
+	height: auto;
+	aspect-ratio: 1;
+}
+.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-details {
+	flex: 0 1 520px;
+	max-width: 520px;
+}
+.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-progress-wrap,
+.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-controls,
+.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-extras {
+	width: 100%;
+	max-width: 500px;
+	align-self: center;
+}
+
+@media (max-width: 1200px) and (min-width: 981px) {
+	.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-center {
+		gap: 32px;
+	}
+	.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-details {
+		flex-basis: 540px;
+	}
+}
+
+/* Narrow: queue becomes a slide-in overlay */
+.desktop-full-player.dfp-compact {
+	grid-template-columns: 1fr;
+}
+.dfp-compact .dfp-main {
+	border-right: none;
+}
+.dfp-compact .dfp-queue {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: min(380px, 88%);
+	z-index: 5;
+	/* it sits over content now, so it needs to be mostly opaque */
+	background: rgba(10, 12, 18, 0.94);
+	box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+	transform: translateX(100%);
+	visibility: hidden; /* closed queue can't be tabbed into */
+	transition:
+		transform 0.3s cubic-bezier(0.32, 0.72, 0, 1),
+		visibility 0s linear 0.3s;
+}
+.dfp-compact.dfp-queue-open .dfp-queue {
+	transform: translateX(0);
+	visibility: visible;
+	transition-delay: 0s;
+}
+.dfp-compact .dfp-queue-close {
+	display: grid;
+}
+.dfp-compact .dfp-queue-backdrop {
+	display: block;
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	background: rgba(0, 0, 0, 0.5);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.3s;
+}
+.dfp-compact.dfp-queue-open .dfp-queue-backdrop {
+	opacity: 1;
+	pointer-events: auto;
+}
+.player-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 300;
+	background: var(--bg, #09090b);
 }

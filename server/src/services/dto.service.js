@@ -45,6 +45,8 @@ function stripMongoMeta(value) {
 		return value;
 	}
 
+	if (value instanceof Date) return value;
+
 	// Unpopulated ref — return as a plain string instead of walking its internal buffer
 	if (
 		value._bsontype === "ObjectID" ||
@@ -69,17 +71,19 @@ function stripMongoMeta(value) {
 // Sanitizes track data for frontend consumption, removing Mongo metadata and cleaning populated user sub-docs.
 function sanitizeTrackData(data) {
 	if (Array.isArray(data)) return data.map(sanitizeTrackData);
+	if (!data) return null;
 
-	const cleaned = stripMongoMeta(data); // handles _id/__v/id recursively, including nested populated user
+	const cleaned = stripMongoMeta(data);
 
-	// populated user sub-doc, if present, still needs its own sensitive-field treatment
-	if (cleaned.user && typeof cleaned.user === "object") {
-		cleaned.user = stripMongoMeta(cleaned.user);
-	}
+	// Unpopulated refs come through as raw Mongo ids. Never send those.
+	if (typeof cleaned.user === "string") delete cleaned.user;
+	if (typeof cleaned.cover === "string") delete cleaned.cover;
+
+	// Audio storage details stay on the server
+	delete cleaned.storage;
 
 	return cleaned;
 }
-
 /**
  * Sanitizes user data for frontend consumption.
  * Removes sensitive fields, Mongo metadata, transforms roles, replaces arrays with counts, and cleans image objects.
@@ -115,6 +119,7 @@ function sanitizeUserData(data) {
 		"likedTracksIds",
 		"playlistIds",
 		"recentPlaysIds",
+		"recentTrackIds",
 	];
 
 	arrayToRemove.forEach((key) => {
@@ -202,7 +207,7 @@ function sanitizeUserSearchResult(data) {
 		username: doc.username,
 		displayName: doc.displayName ?? doc.username,
 		avatar: doc.avatar ?? null,
-		isVerified: doc.isVerified ?? false,
+		isVerified: doc.verified ?? false,
 	};
 }
 

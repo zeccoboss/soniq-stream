@@ -17,6 +17,22 @@ export const formatDuration = (seconds) => {
 	return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
+export const UPLOAD_GENRES = [
+	"Afrobeats", "Afropop", "Highlife", "Amapiano", "Fuji", "Juju",
+	"Afro-Gospel", "Hip-Hop", "R&B", "Pop", "Gospel", "Jazz",
+	"Electronic", "Reggae", "Classical", "Rock", "Soul", "Other",
+];
+
+export const escapeHtml = (value = "") =>
+	String(value).replace(/[&<>"']/g, (char) => ({
+		"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+	})[char]);
+
+export const renderGenreOptions = (selected = "") => `
+	<option value="" disabled ${!selected ? "selected" : ""}>Select a genre</option>
+	${UPLOAD_GENRES.map((genre) => `<option value="${escapeHtml(genre)}" ${selected === genre ? "selected" : ""}>${escapeHtml(genre)}</option>`).join("")}
+`;
+
 export const parseAudioMetadata = async (file) => {
 	try {
 		const mm = await import("music-metadata-browser");

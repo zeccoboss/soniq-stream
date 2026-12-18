@@ -6,9 +6,11 @@
 	"scripts": {
 		"start": "node index.js",
 		"dev": "nodemon index.js",
-		"mongo:start": " sudo systemctl stop mongod  && sudo systemctl disable mongod podman && sudo systemctl start mongod",
-		"minio:start": "minio server ./data --console-address ':9001'",
-		"minio:client": "mc alias set local http://127.0.0.1:9000 minioadmin minioadmin"
+		"mongo:start": "systemctl --user start mongodb",
+		"mongo:stop": "systemctl --user stop mongodb",
+		"mongo:status": "systemctl --user status mongodb",
+		"mongo:logs": "podman logs -f mongodb",
+		"minio:status": "systemctl status minio"
 	},
 	"keywords": [],
 	"author": "ZECCO",

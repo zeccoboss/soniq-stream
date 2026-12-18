@@ -51,6 +51,19 @@ class AppRouter {
 		const path = fullUrl.pathname;
 		const query = this.matcher.parseQuery(fullUrl.searchParams);
 
+		// The full player is a transient overlay, never a page/history entry.
+		if (path === "/player") {
+			try {
+				const { openPlayerOverlay } = await import(
+					"@zecco/pages/Player/PlayerPage.js"
+				);
+				openPlayerOverlay();
+			} finally {
+				this.isNavigating = false;
+			}
+			return;
+		}
+
 		if (historyMode === "push") {
 			const oldContainer = this.view.getScrollContainer();
 			this.history.saveScroll(

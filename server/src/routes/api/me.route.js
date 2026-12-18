@@ -7,6 +7,7 @@ const {
 	validatePlayerState,
 	validateSyncSearches,
 } = require("../../validators/me.validator");
+const libraryController = require("../../controllers/users/library.controller");
 
 // Apply Auth to all /me routes
 router.use(verifyJWT);
@@ -21,17 +22,24 @@ router.patch(
 	meController.updateSettings,
 );
 router.get("/library", meController.getMyLibrary); // Fetch user music library (liked tracks, playlists, upload)
+router.get("/library/summary", libraryController.getSummary);
+router.get("/library/liked", libraryController.getLiked);
+router.get("/library/uploads", libraryController.getUploads);
+router.get("/library/playlists", libraryController.getPlaylists);
+router.get("/library/following", libraryController.getFollowing);
+router.get("/library/recent", libraryController.getRecent);
+router.post("/library/recent", libraryController.recordPlay);
+
 router.post("/searches", meController.syncSearches); // Sync recent searches from client to server
 router.patch("/player", validatePlayerState, meController.savePlayerState); // Update the state (called on pause or heartbeat)
 router.get("/player", meController.getPlayerState); // Retrieve the last played track and progress
 
 // Get the user's liked tracks list
-router.get("/library/likes", verifyJWT, meController.fetchLikes);
+router.get("/library/likes", meController.fetchLikes);
 
 // Settings update (Theme, Quality, etc.)
 router.patch(
 	"/settings",
-	verifyJWT,
 	validate(updateSettingsSchema),
 	meController.updateSettings,
 );

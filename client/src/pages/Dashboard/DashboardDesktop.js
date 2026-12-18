@@ -184,7 +184,7 @@ export const DashboardDesktop = async ({ state, ctx, data = {} }) => {
 								<i class="bi bi-heart-fill"></i>
 							</div>
 							<div class="dash-stat-body">
-								<span class="dash-stat-label">Total Likes</span>
+								<span class="dash-stat-label">Liked tracks</span>
 								<span class="dash-stat-num" id="dash-stat-likes">${fmt(stats.likes)}</span>
 							</div>
 						</div>
@@ -219,7 +219,7 @@ export const DashboardDesktop = async ({ state, ctx, data = {} }) => {
 											<i class="bi bi-play-fill"></i> ${fmt(topTrack.plays)} plays
 										</span>
 										<span class="dash-top-meta">
-											<i class="bi bi-heart-fill"></i> ${fmt(topTrack.likes)} likes
+											<i class="bi bi-heart-fill"></i> ${topTrack.likes == null ? "—" : `${fmt(topTrack.likes)} likes`}
 										</span>
 									</div>
 								</div>
@@ -290,7 +290,7 @@ export const DashboardDesktop = async ({ state, ctx, data = {} }) => {
 												<span class="dash-genre-badge">${t.genre ?? "—"}</span>
 											</div>
 											<div class="dash-td dash-td--right dash-td--num">${fmt(t.plays)}</div>
-											<div class="dash-td dash-td--right dash-td--num">${fmt(t.likes)}</div>
+											<div class="dash-td dash-td--right dash-td--num">${t.likes == null ? "—" : fmt(t.likes)}</div>
 											<div class="dash-td dash-td--right dash-td--muted">
 												${
 													t.uploadedAt

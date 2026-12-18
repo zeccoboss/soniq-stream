@@ -5,6 +5,31 @@ import { adminEvents } from "@zecco/pages/Admin/admin.events.js";
 import { store } from "@zecco/store/index.js";
 import { router } from "@zecco/routes/router.js";
 import { adminService } from "@zecco/services/api/admin.service.js";
+import { getMediaUrl } from "./admin.helpers.js";
+
+const normalizeUser = (user) => ({
+	...user,
+	avatar: getMediaUrl(user?.avatar),
+	isVerified: user?.isVerified ?? user?.verified ?? false,
+	isActive: user?.isActive ?? true,
+	joinedAt: user?.joinedAt ?? user?.createdAt ?? null,
+});
+
+const normalizeTrack = (track) => ({
+	...track,
+	cover: getMediaUrl(track?.cover),
+	plays: track?.plays ?? track?.playCount ?? 0,
+	uploadedAt: track?.uploadedAt ?? track?.createdAt ?? null,
+	genre: Array.isArray(track?.genre) ? track.genre.join(", ") : track?.genre,
+});
+const normalizeReport = (report) => ({
+	...report,
+	reportedBy: report?.reportedBy?.username ?? report?.reportedBy ?? "unknown",
+	targetUuid: report?.targetUuid ?? report?.targetId?.uuid ?? "",
+	targetType: String(report?.targetType ?? report?.target?.type ?? "").toLowerCase(),
+});
+const normalizeItems = (tab, items = []) =>
+	items.map(tab === "users" ? normalizeUser : tab === "tracks" ? normalizeTrack : normalizeReport);
 
 /**
  * AdminPage — Admin control panel orchestrator
@@ -106,7 +131,7 @@ const AdminPage = async (ctx) => {
 			if (!res || !isMounted) return;
 
 			data[tab] = {
-				list: [...bucket.list, ...(res.data ?? [])],
+				list: [...bucket.list, ...normalizeItems(tab, res.data)],
 				nextCursor: res.nextCursor ?? null,
 				hasNextPage: res.hasNextPage ?? false,
 			};
@@ -153,9 +178,9 @@ const AdminPage = async (ctx) => {
 				// console.log("[AdminPage] Overview data:", res);
 
 				data.platformStats = overview.stats ?? {};
-				data.recentUsers = overview.recentUsers ?? [];
-				data.recentTracks = overview.recentTracks ?? [];
-				data.recentReports = overview.recentReports ?? [];
+				data.recentUsers = (overview.recentUsers ?? []).map(normalizeUser);
+				data.recentTracks = (overview.recentTracks ?? []).map(normalizeTrack);
+				data.recentReports = normalizeItems("reports", overview.recentReports);
 				data.users = { list: [], nextCursor: null, hasNextPage: false };
 				data.tracks = { list: [], nextCursor: null, hasNextPage: false };
 				data.reports = { list: [], nextCursor: null, hasNextPage: false };
@@ -170,7 +195,7 @@ const AdminPage = async (ctx) => {
 				const res = await fetchers[tab]?.();
 				if (res) {
 					data[tab] = {
-						list: res.data ?? [],
+					list: normalizeItems(tab, res.data),
 						nextCursor: res.nextCursor ?? null,
 						hasNextPage: res.hasNextPage ?? false,
 					};

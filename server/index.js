@@ -12,6 +12,7 @@ const { connectDB } = require("./src/config/db.config");
 const mongoose = require("mongoose");
 const appConfig = require("./src/config/app.config");
 const { seedTracks } = require("./src/services/seed.service");
+const { ensureBuckets } = require("./src/services/s3.service");
 
 connectDB(); // Connect to mongodb
 const app = express(); // Create App
@@ -36,35 +37,39 @@ app.use(cookieParser());
 // Server html page
 app.use("/", require("./src/routes/root.route"));
 
+// API routes
+const apiRouter = express.Router();
+
 // Health check
-app.use("/api/v1/health", require("./src/routes/health.route"));
+apiRouter.use("/health", require("./src/routes/health.route"));
 
 // API routes - Note: Routes that require authentication should use the verifyJWT middleware
-app.use("/api/v1/auth", require("./src/routes/api/auth.route")); // Authentication routes (Registration, Login, Logout, Token Refresh)
+apiRouter.use("/auth", require("./src/routes/api/auth.route")); // Authentication routes (Registration, Login, Logout, Token Refresh)
 // Note: express-rate-limit will likely be inside your auth.route file, which is perfectly fine as long as trust proxy is set here at the root level!
 
-app.use("/api/v1/oauth", require("./src/routes/api/oauth.route")); // OAuth routes (Google, GitHub, etc.)
-app.use("/api/v1/users", require("./src/routes/api/users.route")); // Admin user management
-app.use("/api/v1/me", require("./src/routes/api/me.route")); // Current user context routes (Profile, Settings, etc.)
-app.use("/api/v1/images", require("./src/routes/api/images.route")); // Image upload routes (avatar, banner, etc.)
-app.use("/api/v1/tracks", require("./src/routes/api/tracks.route")); // Music routes (Upload, Stream, Edit, Delete)
-app.use("/api/v1/feeds", require("./src/routes/api/feeds.route")); // Feeds routes (Discover, Explore, For You, etc.)
-app.use("/api/v1/admin", require("./src/routes/api/admin.route")); // Admin routes (Protected by Admin role middleware)
-app.use("/api/v1/search", require("./src/routes/api/search.route")); // Search routes
-app.use("/api/v1/playlists", require("./src/routes/api/playlist.route")); // Playlist routes (Create, Edit, Delete, Add/Remove Tracks)
-app.use("/api/v1/reports", require("./src/routes/api/reports.route")); // Report routes (Submit, View, Resolve)
-app.use("/api/v1/social", require("./src/routes/api/social.route")); // Social routes (Follow, Unfollow, etc.)
+apiRouter.use("/oauth", require("./src/routes/api/oauth.route")); // OAuth routes (Google, GitHub, etc.)
+apiRouter.use("/users", require("./src/routes/api/users.route")); // Admin user management
+apiRouter.use("/me", require("./src/routes/api/me.route")); // Current user context routes (Profile, Settings, etc.)
+apiRouter.use("/images", require("./src/routes/api/images.route")); // Image upload routes (avatar, banner, etc.)
+apiRouter.use("/tracks", require("./src/routes/api/tracks.route")); // Music routes (Upload, Stream, Edit, Delete)
+apiRouter.use("/feeds", require("./src/routes/api/feeds.route")); // Feeds routes (Discover, Explore, For You, etc.)
+apiRouter.use("/admin", require("./src/routes/api/admin.route")); // Admin routes (Protected by Admin role middleware)
+apiRouter.use("/search", require("./src/routes/api/search.route")); // Search routes
+apiRouter.use("/playlists", require("./src/routes/api/playlist.route")); // Playlist routes (Create, Edit, Delete, Add/Remove Tracks)
+apiRouter.use("/reports", require("./src/routes/api/reports.route")); // Report routes (Submit, View, Resolve)
+apiRouter.use("/social", require("./src/routes/api/social.route")); // Social routes (Follow, Unfollow, etc.)
 
 // Notifications routes (Create, Read, Mark as Read, Unread Count)
-app.use(
-	"/api/v1/notifications",
+apiRouter.use(
+	"/notifications",
 	require("./src/routes/api/notifications.route"),
 );
 
+// Mount API routes with the configured API version
+app.use(appConfig.apiPrefix, apiRouter);
+
 // Catch-all for undefined routes (404)
 app.use((req, res) => {
-	// const filePath = path.join(__dirname, "public", "views", "no-resource.html");
-	// res.status(404).sendFile(filePath);
 	res.status(404).json({
 		success: false,
 		message: "Route not found",
@@ -76,15 +81,18 @@ app.use((req, res) => {
 app.use(errorLogger);
 
 // Start server after successful DB connection
-mongoose.connection.once("open", () => {
-	// TODO: In production, consider moving seeding to a separate script or admin-only endpoint to avoid unintended data resets. For development/testing, this is fine. And only run this once.
-	// seedTracks(); // Seed tracks after DB connection is established
+mongoose.connection.once("open", async () => {
+	try {
+		await ensureBuckets();
 
-	// Create admin on server start
-	initAdmin(); // Initialize admin user if not exists
+		// Create admin on server start
+		initAdmin();
 
-	// Listen for request on port
-	app.listen(PORT, () => {
-		console.log(`🔥 Server running on "http://localhost:${PORT}"`);
-	});
+		app.listen(PORT, () => {
+			console.log(`🔥 Server running on "http://localhost:${PORT}"`);
+		});
+	} catch (err) {
+		console.error("[Startup] Initialization failed:", err);
+		process.exit(1);
+	}
 });

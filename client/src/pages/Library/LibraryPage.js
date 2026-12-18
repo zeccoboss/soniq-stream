@@ -2,192 +2,232 @@ import { mobileScreen } from "@zecco/core/screen-break-points";
 import { LibraryDesktop } from "./LibraryDesktop";
 import { LibraryMobile } from "./LibraryMobile";
 import { libraryEvents } from "@zecco/pages/Library/library.events";
-import meService from "@zecco/services/api/me.service";
+import { libraryService } from "@zecco/services/api/library.service";
+import { toast } from "@zecco/components/Toast/Toast";
 import { store } from "@zecco/store/";
 import {
-	renderTrackRow,
+	LIBRARY_SECTIONS,
+	renderSectionItems,
 	renderPlaylistCard,
 	renderPlaylistItemMobile,
-	renderArtistChip,
-	getUniqueArtists,
 } from "./library.helpers.js";
 import "./Library.styles.css";
+
+const PAGE_SIZE = 20;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const isAbort = (e) =>
+	e?.name === "AbortError" ||
+	e?.name === "CanceledError" ||
+	e?.code === "ERR_CANCELED";
+
+// summary count key → [id fragment used in the overview templates, noun]
+const HERO_META = {
+	liked: ["liked", "song"],
+	uploads: ["upload", "track"],
+	recent: ["recent", "song"],
+	following: ["following", "artist"],
+};
 
 export const LibraryPage = async (ctx) => {
 	const root = document.createElement("section");
 	root.className = "library-page";
 
+	// Router builds a fresh page per navigation, so the section is fixed per instance.
+	// Unknown ?section= falls back to the overview.
+	const requested = ctx?.query?.section ?? null;
+	const section = LIBRARY_SECTIONS[requested] ? requested : null;
+	const def = section ? LIBRARY_SECTIONS[section] : null;
+
 	let state = "loading";
 	let isMounted = true;
 	let controller = null;
-	let data = { sections: { likedTracks: [], playlists: [], upload: [] } };
 
-	const UI = () => (mobileScreen.matches ? LibraryMobile : LibraryDesktop);
+	let summary = null; // overview only: { counts, playlists }
+	let items = []; // section only: grows as pages load
+	let paging = { page: 1, hasNext: false, loading: false };
 
-	const hydrateOverview = (viewRoot) => {
-		const liked = data.sections.likedTracks || [];
-		const upload = data.sections.upload || [];
-		const playlists = data.sections.playlists || [];
-		const artists = getUniqueArtists([...liked, ...upload]);
+	const isMobile = () => mobileScreen.matches;
+	const UI = () => (isMobile() ? LibraryMobile : LibraryDesktop);
 
-		const set = (sel, text) => {
-			const el = viewRoot.querySelector(sel);
-			if (el) el.textContent = text;
-		};
-		set(
-			"#lib-liked-meta, #lib-liked-meta-mobile",
-			`${liked.length} song${liked.length === 1 ? "" : "s"}`,
-		);
-		set(
-			"#lib-upload-meta, #lib-upload-meta-mobile",
-			`${upload.length} track${upload.length === 1 ? "" : "s"}`,
-		);
-		set(
-			"#lib-recent-meta, #lib-recent-meta-mobile",
-			`${Math.min(liked.length, 8)} song${Math.min(liked.length, 8) === 1 ? "" : "s"}`,
-		);
-		set(
-			"#lib-following-meta, #lib-following-meta-mobile",
-			`${artists.length} artist${artists.length === 1 ? "" : "s"}`,
-		);
+	const request = (fn) => {
+		controller?.abort();
+		controller = new AbortController();
+		return fn(controller.signal);
+	};
 
-		const grid = viewRoot.querySelector("#lib-playlist-grid");
+	// ── Hydration ────────────────────────────────────────
+	const hydrateOverview = (view) => {
+		const { counts, playlists } = summary;
+
+		for (const [key, [idPart, noun]] of Object.entries(HERO_META)) {
+			const text = plural(counts[key] ?? 0, noun);
+			for (const el of view.querySelectorAll(
+				`#lib-${idPart}-meta, #lib-${idPart}-meta-mobile`,
+			)) {
+				el.textContent = text;
+			}
+		}
+
+		const grid = view.querySelector("#lib-playlist-grid");
 		if (grid) {
 			const addCard = grid.querySelector(".lib-playlist-card--add");
-			grid.innerHTML = `${playlists.slice(0, 7).map(renderPlaylistCard).join("")}${addCard ? addCard.outerHTML : ""}`;
+			grid.innerHTML =
+				playlists.map(renderPlaylistCard).join("") +
+				(addCard ? addCard.outerHTML : "");
 		}
-		const listMobile = viewRoot.querySelector("#lib-playlist-list-mobile");
+		const listMobile = view.querySelector("#lib-playlist-list-mobile");
 		if (listMobile) {
 			listMobile.innerHTML = playlists.length
-				? playlists.slice(0, 10).map(renderPlaylistItemMobile).join("")
+				? playlists.map(renderPlaylistItemMobile).join("")
 				: `<p class="lib-empty-sub">No playlists created yet.</p>`;
 		}
 	};
 
-	const hydrateSectionDetail = (viewRoot, section) => {
-		const liked = data.sections.likedTracks || [];
-		const upload = data.sections.upload || [];
-		const playlists = data.sections.playlists || [];
-		const artists = getUniqueArtists([...liked, ...upload]);
-
-		const listEl = viewRoot.querySelector(
-			"#lib-section-detail-list, #lib-section-detail-list-mobile",
-		);
-		const gridEl = viewRoot.querySelector(
-			"#lib-section-detail-grid, #lib-section-detail-list-mobile",
-		);
-		const artistsEl = viewRoot.querySelector(
-			"#lib-section-detail-artists, #lib-section-detail-artists-mobile",
-		);
-
-		if (section === "liked" && listEl) {
-			listEl.innerHTML = liked.length
-				? liked.map(renderTrackRow).join("")
-				: `<p class="lib-empty-sub">No liked songs yet.</p>`;
-		}
-		if (section === "upload" && listEl) {
-			listEl.innerHTML = upload.length
-				? upload.map(renderTrackRow).join("")
-				: `<p class="lib-empty-sub">No uploaded tracks yet.</p>`;
-		}
-		if (section === "recent" && listEl) {
-			// NOTE: not real recently-played data yet — reusing liked as a
-			// placeholder like the original code did. Your file tree has
-			// recent-plays-model.js sitting unused; wiring real history
-			// through there is a separate task, not touched here.
-			const recent = liked.slice(0, 20);
-			listEl.innerHTML = recent.length
-				? recent.map(renderTrackRow).join("")
-				: `<p class="lib-empty-sub">No recent plays yet.</p>`;
-		}
-		if (section === "playlists" && gridEl) {
-			gridEl.innerHTML = playlists.length
-				? playlists
-						.map(
-							mobileScreen.matches
-								? renderPlaylistItemMobile
-								: renderPlaylistCard,
-						)
-						.join("")
-				: `<p class="lib-empty-sub">No playlists yet.</p>`;
-		}
-		if (section === "following" && artistsEl) {
-			artistsEl.innerHTML = artists.length
-				? artists.map(renderArtistChip).join("")
-				: `<p class="lib-empty-sub">Not following anyone yet.</p>`;
+	const syncLoadMore = () => {
+		const wrap = root.querySelector("[data-lib-more]");
+		if (!wrap) return;
+		wrap.hidden = !paging.hasNext;
+		const btn = wrap.querySelector("#lib-load-more");
+		if (btn) {
+			btn.disabled = paging.loading;
+			btn.textContent = paging.loading ? "Loading…" : "Load more";
 		}
 	};
 
+	const hydrateSection = (view) => {
+		const list = view.querySelector("[data-lib-list]");
+		if (!list) return;
+		list.innerHTML = items.length
+			? renderSectionItems(def, items, isMobile())
+			: `<p class="lib-empty-sub">${def.empty}</p>`;
+		syncLoadMore();
+	};
+
+	// ── Local updates (no refetch) ───────────────────────
 	const addPlaylistLocally = (playlist) => {
-		data.sections.playlists = [playlist, ...(data.sections.playlists ?? [])];
+		if (def) {
+			items = [playlist, ...items];
+		} else if (summary) {
+			summary.playlists = [playlist, ...summary.playlists].slice(0, 7);
+			summary.counts.playlists += 1;
+		}
+		state = "content";
 		render();
 	};
 
+	const removeItemLocally = (uuid) => {
+		items = items.filter((t) => t.uuid !== uuid);
+		root.querySelector(`[data-track-uuid="${uuid}"]`)?.remove();
+		if (!items.length) hydrateSection(root);
+	};
+
+	// ── Render ───────────────────────────────────────────
 	const render = async () => {
 		if (!isMounted) return;
-		const section = ctx?.query?.section ?? null;
 		const view = await UI()({ state, section, ctx });
 		root.replaceChildren(view);
 
-		if (state === "content") {
-			section ? hydrateSectionDetail(view, section) : hydrateOverview(view);
-		}
-		libraryEvents(view, { data, onPlaylistCreated: addPlaylistLocally });
+		if (state === "content")
+			def ? hydrateSection(view) : hydrateOverview(view);
 
+		libraryEvents(view, {
+			section,
+			getItems: () => items,
+			onPlaylistCreated: addPlaylistLocally,
+			onTrackRemoved: removeItemLocally,
+			onRefresh: load,
+		});
+		view.querySelector("#lib-load-more")?.addEventListener("click", loadMore);
 		view
 			.querySelector("#lib-retry-btn, #lib-retry-btn-mobile")
-			?.addEventListener("click", loadData);
+			?.addEventListener("click", load);
 	};
 
-	const loadData = async () => {
-		try {
-			if (!isMounted) return;
-			if (!store?.auth?.isLoggedIn) {
-				state = "auth";
-				await render();
-				return;
-			}
-
-			state = "loading";
+	// ── Data ─────────────────────────────────────────────
+	async function load() {
+		if (!isMounted) return;
+		if (!store?.auth?.isLoggedIn) {
+			state = "auth";
 			await render();
+			return;
+		}
 
-			controller?.abort();
-			controller = new AbortController();
+		state = "loading";
+		await render();
 
-			const res = await meService.getLibrary({}, controller.signal);
-			const payload = res?.data ?? res ?? {};
-			const sections = payload?.sections ?? {};
-
-			data = {
-				sections: {
-					likedTracks: sections.likedTracks || [],
-					playlists: sections.playlists || [],
-					upload: sections.upload || [],
-				},
-			};
-
-			const hasAnyContent =
-				data.sections.likedTracks.length > 0 ||
-				data.sections.playlists.length > 0 ||
-				data.sections.upload.length > 0;
-
-			// A direct section deep-link should render its own empty state,
-			// not bounce to the generic "library is empty" gate.
-			state = hasAnyContent || ctx?.query?.section ? "content" : "empty";
+		try {
+			if (def) {
+				const res = await request((signal) =>
+					libraryService.getSection(
+						def.endpoint,
+						{ page: 1, limit: PAGE_SIZE },
+						signal,
+					),
+				);
+				const page = res?.data ?? res ?? {};
+				items = page.items ?? [];
+				paging = { page: 1, hasNext: !!page.hasNextPage, loading: false };
+				state = "content"; // a section always shows its own empty message
+			} else {
+				const res = await request((signal) =>
+					libraryService.getSummary(signal),
+				);
+				summary = res?.data ?? res;
+				const total = Object.values(summary.counts).reduce(
+					(a, b) => a + b,
+					0,
+				);
+				state = total > 0 ? "content" : "empty";
+			}
 			await render();
 		} catch (error) {
-			if (error?.name !== "AbortError" && isMounted) {
-				console.error("[LibraryPage] Load error:", error);
-				state =
-					error?.status === 401 || error?.status === 403
-						? "auth"
-						: "error";
-				await render();
-			}
+			if (isAbort(error) || !isMounted) return;
+			console.error("[LibraryPage] Load error:", error);
+			state =
+				error?.status === 401 || error?.status === 403 ? "auth" : "error";
+			await render();
 		}
-	};
+	}
 
-	loadData();
+	async function loadMore() {
+		if (!def || paging.loading || !paging.hasNext) return;
+		paging.loading = true;
+		syncLoadMore();
+
+		try {
+			const res = await request((signal) =>
+				libraryService.getSection(
+					def.endpoint,
+					{ page: paging.page + 1, limit: PAGE_SIZE },
+					signal,
+				),
+			);
+			const page = res?.data ?? res ?? {};
+			const fresh = page.items ?? [];
+			const start = items.length;
+
+			items = [...items, ...fresh];
+			paging = {
+				page: paging.page + 1,
+				hasNext: !!page.hasNextPage,
+				loading: false,
+			};
+
+			root
+				.querySelector("[data-lib-list]")
+				?.insertAdjacentHTML(
+					"beforeend",
+					renderSectionItems(def, fresh, isMobile(), start),
+				);
+		} catch (error) {
+			paging.loading = false;
+			if (!isAbort(error) && isMounted)
+				toast({ message: "Couldn't load more", type: "error" });
+		}
+		syncLoadMore();
+	}
+
+	load();
 
 	root.__onUnmount = () => {
 		isMounted = false;

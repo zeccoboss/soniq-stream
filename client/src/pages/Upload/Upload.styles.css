@@ -12,6 +12,7 @@
 .upload-section-mobile {
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	overflow: hidden;
 	height: 100%;
 }
@@ -272,16 +273,19 @@
 	display: flex;
 	flex-direction: column;
 	gap: 14px;
+	min-width: 0;
 }
 .upload-form-row {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 14px;
+	min-width: 0;
 }
 .upload-field {
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
+	min-width: 0;
 }
 .upload-field-label {
 	font-size: 0.56rem;
@@ -326,6 +330,24 @@
 	border-color: hsla(213, 80%, 58%, 0.45);
 	background: hsla(213, 80%, 58%, 0.04);
 }
+.upload-text-input {
+	width: 100%;
+	min-width: 0;
+	padding: 11px 12px;
+	border-radius: var(--radius-sm);
+	background: var(--glass);
+	border: 1px solid var(--glass-border);
+	color: var(--text-1);
+	font: 400 0.72rem var(--font-body);
+	outline: none;
+	transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.upload-text-input::placeholder { color: var(--text-3); }
+.upload-text-input:focus {
+	border-color: hsla(213, 80%, 58%, 0.55);
+	background: hsla(213, 80%, 58%, 0.04);
+	box-shadow: 0 0 0 3px hsla(213, 80%, 58%, 0.08);
+}
 .upload-select option,
 .upload-select optgroup {
 	background: hsl(228, 22%, 12%);
@@ -348,6 +370,7 @@
 }
 .upload-vis-btn {
 	flex: 1;
+	min-height: 44px;
 	padding: 9px 10px;
 	border-radius: var(--radius-sm);
 	background: var(--glass);
@@ -362,6 +385,12 @@
 	justify-content: center;
 	gap: 6px;
 	transition: all 0.2s;
+}
+.upload-vis-btn:focus-visible,
+.upload-select:focus-visible,
+.upload-text-input:focus-visible {
+	outline: 2px solid hsla(213, 80%, 65%, 0.75);
+	outline-offset: 2px;
 }
 .upload-vis-btn:hover {
 	background: var(--glass-hover);
@@ -827,4 +856,7 @@
 	.upload-submit-note {
 		max-width: 100%;
 	}
+	.upload-vis-toggle { gap: 8px; }
+	.upload-vis-btn { min-width: 0; }
+	.upload-mob-state { min-width: 0; }
 }

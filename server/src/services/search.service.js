@@ -8,7 +8,8 @@ const User = require("../models/user.model");
  */
 const getGlobalSearch = async (query, filter = "all") => {
 	try {
-		const searchRegex = new RegExp(query, "i"); // 'i' for case-insensitive
+		const safeQuery = String(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const searchRegex = new RegExp(safeQuery, "i");
 
 		// 1. Define the search tasks based on the filter
 		const searchTasks = [];
@@ -19,6 +20,14 @@ const getGlobalSearch = async (query, filter = "all") => {
 				Track.find({ title: searchRegex, visibility: "public" })
 					.limit(10)
 					.populate("user", "username fullname avatar")
+					.populate("cover")
+					.lean(),
+			);
+		} else if (filter === "genres") {
+			searchTasks.push(
+				Track.find({ genre: searchRegex, visibility: "public" })
+					.limit(10)
+					.populate("user", "username fullname uuid avatar")
 					.populate("cover")
 					.lean(),
 			);

@@ -9,6 +9,18 @@
 	pointer-events: none;
 } /* decorative now — the whole card is the link */
 
+.lib-artist-row--wrap {
+	flex-wrap: wrap;
+}
+.lib-load-more {
+	display: flex;
+	justify-content: center;
+	padding: 16px 0 4px;
+}
+.lib-load-more[hidden] {
+	display: none;
+} /* display:flex would otherwise beat [hidden] */
+
 .lib-back-btn {
 	display: inline-flex;
 	align-items: center;

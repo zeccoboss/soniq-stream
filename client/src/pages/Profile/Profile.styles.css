@@ -14,6 +14,8 @@
 	flex-direction: column;
 	overflow: hidden;
 	height: 100%;
+	width: 100%;
+	min-width: 0;
 }
 
 /* ══════════════════════════════════════
@@ -21,6 +23,8 @@
 ══════════════════════════════════════ */
 .profile-state {
 	flex: 1;
+	width: 100%;
+	min-width: 0;
 	overflow: hidden;
 	display: flex;
 	flex-direction: column;
@@ -38,6 +42,8 @@
 .profile-scroll,
 .profile-mob-scroll {
 	flex: 1;
+	width: 100%;
+	min-width: 0;
 	overflow-y: auto;
 	scrollbar-width: none;
 	display: flex;
@@ -414,6 +420,9 @@
 .profile-content {
 	display: flex;
 	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
 	border-top: 1px solid var(--glass-border);
 }
 .profile-tabs {
@@ -457,6 +466,9 @@
 .profile-panel {
 	display: none;
 	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
 	padding: 16px 24px;
 	gap: 8px;
 }
@@ -512,6 +524,30 @@
 .profile-track-list {
 	display: flex;
 	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	overflow-x: clip;
+}
+.profile-track-list .music_card {
+	display: grid;
+	grid-template-columns: 50px minmax(0, 1fr) auto;
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow: hidden;
+}
+.profile-track-list .card_music_details {
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+	grid-column: 2;
+}
+.profile-track-list .card_artist_name,
+.profile-track-list .card_music_title {
+	max-width: 100%;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .profile-track-row {
 	display: flex;

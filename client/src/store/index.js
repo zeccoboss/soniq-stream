@@ -9,6 +9,9 @@ class AppStore extends BaseStore {
 
 		this.auth = new AuthStore();
 		this.player = new PlayerStore();
+		this.auth.on("auth_store:auth_changed", (user) => {
+			if (user) this.player.restoreSavedState();
+		});
 		this.ui = new UiStore();
 
 		// if you actually have it, otherwise remove this line entirely
@@ -77,7 +80,7 @@ class AppStore extends BaseStore {
 	init() {
 		this.ui.init();
 		this.auth.init();
-		// this.player.init();
+		this.player.restoreSavedState();
 		this.initDeepLink();
 	}
 }

@@ -2,7 +2,7 @@ const { v4: uuidV4 } = require("uuid");
 
 class AppConfig {
 	#appName = "SoniqStream";
-
+	#apiVersion = "v1";
 	#port =
 		process.env.NODE_ENV === "production" ? (process.env.PORT ?? 3500) : 3500;
 
@@ -10,6 +10,14 @@ class AppConfig {
 		return process.env.NODE_ENV === "production"
 			? process.env.BASE_URL
 			: `http://localhost:${this.port}`;
+	}
+
+	get apiVersion() {
+		return this.#apiVersion;
+	}
+
+	get apiPrefix() {
+		return `/api/${this.#apiVersion}`;
 	}
 
 	get appName() {

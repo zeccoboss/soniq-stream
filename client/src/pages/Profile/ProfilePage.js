@@ -81,13 +81,13 @@ export const ProfilePage = async (ctx) => {
 			await render();
 
 			const currentUser = store?.auth.user;
-			if (!store?.auth.isLoggedIn || !currentUser) {
+			const targetIdentifier = ctx?.query?.identifier ?? currentUser?.uuid;
+			if (!targetIdentifier) {
 				state = "auth";
 				await render();
 				return;
 			}
 
-			const targetIdentifier = ctx?.query?.identifier ?? currentUser.uuid;
 			const isViewMode = ctx?.query?.view === true; // router auto-coerces "true"/"false" to real booleans
 
 			controller?.abort();
@@ -98,34 +98,39 @@ export const ProfilePage = async (ctx) => {
 			});
 			if (!isMounted) return;
 
-			const profile = res?.data;
+			const profile = res?.data?.data ?? res?.data;
 			if (!profile) {
 				state = "error";
 				await render();
 				return;
 			}
 
+			const identity = profile.identity ?? profile.user ?? {};
+			const stats = profile.stats ?? {};
+			const viewer = profile.viewer ?? {};
+			const content = profile.content ?? {};
 			data = {
 				user: {
-					uuid: profile.identity.uuid,
-					username: profile.identity.username,
-					bio: profile.identity.bio,
-					avatar: profile.identity.avatar
-						? { url: profile.identity.avatar }
+					uuid: identity.uuid,
+					username: identity.username,
+					displayName: identity.displayName ?? identity.fullname ?? identity.username,
+					bio: identity.bio,
+					avatar: identity.avatar
+						? (typeof identity.avatar === "string" ? { url: identity.avatar } : identity.avatar)
 						: null,
-					banner: profile.identity.banner
-						? { url: profile.identity.banner }
+					banner: identity.banner
+						? (typeof identity.banner === "string" ? { url: identity.banner } : identity.banner)
 						: null,
-					followingCount: profile.stats.followingCount,
-					followersCount: profile.stats.followersCount,
-					uploadsCount: profile.stats.totalUploads,
-					createdAt: profile.identity.createdAt ?? null,
+					followingCount: stats.followingCount ?? 0,
+					followersCount: stats.followersCount ?? 0,
+					uploadsCount: stats.totalUploads ?? 0,
+					createdAt: identity.createdAt ?? null,
 				},
-				isOwner: profile.viewer.isOwnProfile,
-				isFollowingViewer: profile.viewer.isFollowing,
+				isOwner: viewer.isOwnProfile ?? false,
+				isFollowingViewer: viewer.isFollowing ?? false,
 				isViewMode, // NEW — drives back button, tells the sidebar (once patched) to leave nav alone
-				tracks: profile.content.publicTracks ?? [],
-				playlists: profile.content.publicPlaylists ?? [],
+				tracks: content.publicTracks ?? profile.tracks ?? [],
+				playlists: content.publicPlaylists ?? profile.playlists ?? [],
 			};
 
 			state = "content";

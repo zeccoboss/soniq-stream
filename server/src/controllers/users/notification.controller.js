@@ -41,9 +41,6 @@ const getMyNotifications = async (req, res) => {
 			userId: req.user._id,
 			cursor,
 			limit: limit ? Number(limit) : undefined,
-		}).populate({
-			path: "targetId",
-			select: "uuid title name username content",
 		});
 		res.status(200).json({
 			success: true,

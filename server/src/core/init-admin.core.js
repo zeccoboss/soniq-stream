@@ -55,6 +55,7 @@ const initAdmin = async () => {
 			verificationToken: null,
 		});
 
+		console.log("Creating Admin avater...");
 		const avatarConfig = {
 			user: admin._id,
 			format: `image/${getImageExtension(adminAvatarKey)}`,
@@ -66,6 +67,8 @@ const initAdmin = async () => {
 				type: "local",
 			},
 		};
+
+		console.log("Creating Admin banner...");
 		const bannerConfig = {
 			user: admin._id,
 			format: `image/${getImageExtension(adminBannerKey)}`,
@@ -78,6 +81,8 @@ const initAdmin = async () => {
 			},
 		};
 
+		console.log("Storing avater...");
+		console.log("Storing banner...");
 		const [avatar, banner] = await Promise.all([
 			avaterImageHandler(avatarConfig),
 			bannerImageHandler(bannerConfig),
@@ -86,8 +91,12 @@ const initAdmin = async () => {
 		admin.avatar = avatar._id;
 		admin.banner = banner._id; // Updated from 'cover' to 'banner'
 
+		console.log("Creating admin settings...");
+
 		const newSettings = await SettingsModel.create({ user: admin._id });
 		admin.settings = newSettings._id;
+
+		console.log("Finalizing Admin data...");
 
 		await admin.save();
 		welcomeAdmin(admin.email);

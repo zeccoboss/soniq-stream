@@ -69,7 +69,8 @@ const getPlayerState = async (userId) => {
 		.select("playerState")
 		.populate({
 			path: "playerState.currentTrack",
-			select: "title artist coverUrl duration trackUrl",
+			select: "uuid title name artist artists duration cover",
+			populate: { path: "cover", select: "storage name uuid" },
 		});
 
 	if (!user) throw new Error("User not found");

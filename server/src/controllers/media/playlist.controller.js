@@ -3,6 +3,43 @@ const Image = require("../../models/image.model");
 const User = require("../../models/user.model");
 const { v4: uuidV4 } = require("uuid");
 const { sanitizePlaylistData } = require("../../services/dto.service");
+const mongoose = require("mongoose");
+const Track = require("../../models/track.model");
+
+// GET /playlists/picker?track=<uuid> — lightweight list for the "Add to playlist" menu
+const getPlaylistPicker = async (req, res) => {
+	try {
+		const track = await Track.findOne({ uuid: req.query.track }).select(
+			"_id",
+		);
+		if (!track) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Track not found" });
+		}
+
+		const playlists = await Playlist.find({ user: req.user._id })
+			.select("uuid name trackIds")
+			.sort({ createdAt: -1 })
+			.lean();
+
+		res.status(200).json({
+			success: true,
+			data: playlists.map((p) => ({
+				uuid: p.uuid,
+				name: p.name,
+				trackCount: p.trackIds.length,
+				hasTrack: p.trackIds.some((id) => id.equals(track._id)),
+			})),
+		});
+	} catch (error) {
+		console.error("[Playlist] getPlaylistPicker:", error);
+		res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
+	}
+};
 
 const createPlaylist = async (req, res) => {
 	try {
@@ -153,19 +190,45 @@ const deletePlaylist = async (req, res) => {
 
 const toggleTrackInPlaylist = async (req, res) => {
 	try {
-		const { playlistUuid, trackId, action } = req.body;
-		const userId = req.user._id; // Fixed: was req.user.id
+		const { playlistUuid, trackUuid, trackId, action } = req.body;
+		const userId = req.user._id;
 
-		const update =
-			action === "add"
-				? { $addToSet: { trackIds: trackId } }
-				: { $pull: { trackIds: trackId } };
+		if (!playlistUuid || !["add", "remove"].includes(action)) {
+			return res.status(400).json({
+				success: false,
+				message: "playlistUuid and a valid action are required",
+			});
+		}
+
+		// uuid is the public id. trackId (_id) only stays so an older caller doesn't break.
+		let track = null;
+		if (trackUuid) {
+			track = await Track.findOne({ uuid: trackUuid }).select(
+				"_id user visibility",
+			);
+		} else if (mongoose.isValidObjectId(trackId)) {
+			track = await Track.findById(trackId).select("_id user visibility");
+		}
+		if (!track) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Track not found" });
+		}
+
+		const ownsTrack = String(track.user) === String(userId);
+		if (action === "add" && track.visibility !== "public" && !ownsTrack) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Track not found" });
+		}
 
 		const playlist = await Playlist.findOneAndUpdate(
 			{ uuid: playlistUuid, user: userId },
-			update,
-			{ new: true }, // Fixed: was returnDocument: "after"
-		).populate("trackIds");
+			action === "add"
+				? { $addToSet: { trackIds: track._id } }
+				: { $pull: { trackIds: track._id } },
+			{ new: true },
+		).select("uuid trackIds");
 
 		if (!playlist) {
 			return res
@@ -175,11 +238,18 @@ const toggleTrackInPlaylist = async (req, res) => {
 
 		res.status(200).json({
 			success: true,
-			data: sanitizePlaylistData(playlist.toObject()),
+			data: {
+				playlistUuid: playlist.uuid,
+				trackCount: playlist.trackIds.length,
+				hasTrack: action === "add",
+			},
 		});
 	} catch (error) {
 		console.error("[Playlist] toggleTrackInPlaylist:", error);
-		res.status(500).json({ success: false, message: error.message });
+		res.status(500).json({
+			success: false,
+			message: "Internal server error",
+		});
 	}
 };
 
@@ -197,12 +267,10 @@ const toggleSavePlaylist = async (req, res) => {
 				.json({ success: false, message: "Playlist not found" });
 		}
 		if (String(playlist.user) === String(userId)) {
-			return res
-				.status(400)
-				.json({
-					success: false,
-					message: "You can't save your own playlist.",
-				});
+			return res.status(400).json({
+				success: false,
+				message: "You can't save your own playlist.",
+			});
 		}
 		if (playlist.visibility !== "public") {
 			return res
@@ -335,5 +403,6 @@ module.exports = {
 	toggleTrackInPlaylist,
 	toggleSavePlaylist,
 	getMyPlaylists,
+	getPlaylistPicker,
 	getPlaylist,
 };
