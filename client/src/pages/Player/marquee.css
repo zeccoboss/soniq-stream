@@ -1,0 +1,27 @@
+/* Long titles / artists: single line, scrolled by marquee.js when they
+   don't fit. Short text just sits still. */
+.marquee {
+	display: block;
+	max-width: 100%;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+/* beats .dfp-track-title's two-line clamp (display: -webkit-box) */
+.dfp-track-title.marquee {
+	display: block;
+}
+.marquee-inner {
+	display: inline-block;
+	will-change: transform;
+}
+/* an ellipsis would fight the scrolling text */
+.marquee.is-overflowing {
+	text-overflow: clip;
+}
+/* prefers-reduced-motion: no scrolling, plain ellipsis instead */
+.marquee.is-truncated .marquee-inner {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

@@ -2,49 +2,153 @@
 import { store } from "@zecco/store/index.js";
 import { router } from "@zecco/routes/router.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
+import defaultCover from "@zecco/assets/images/track-cover.png";
+import { createMarquee } from "./marquee.js";
+import { trackService } from "@zecco/services/api/track.service.js";
 
 /**
- * playerEvents — Wires both the footer mini player and the full player pages.
+ * playerEvents — wires the footer mini player and the full player pages
+ * to the PlayerStore.
  *
- * Mobile/iOS fix
- * ──────────────
- * The critical rule for iOS is: ensureAudioContext() MUST be called
- * synchronously inside the event handler, before any await. We enforce
- * this by restructuring every button listener so that ensureAudioContext()
- * is the very first statement, then we handle the async work after.
+ * One rule keeps everything in sync:
+ *   The UI never keeps its own copy of player state. Every handler either
+ *   (a) tells the store to do something, or (b) re-renders FROM the store.
  *
- * Equally important: we attach listeners with { passive: false } where we
- * need preventDefault(), and { passive: true } for scroll/visual-only
- * touch events so we don't block the browser's touch pipeline.
- *
- * What changed vs the original:
- *  1. ensureAudioContext() moved to be the FIRST call in every play/seek
- *     listener — before any conditional logic or async gap.
- *  2. All button listeners now use "click" (not "touchend"). "click" fires
- *     after a complete tap and is recognised as a user gesture on all
- *     mobile browsers. "touchend" can miss the gesture token on some iOS
- *     versions when the touch target is small.
- *  3. Progress/volume scrub now supports both mouse and touch correctly,
- *     with pointer events for a unified code path.
- *  4. isMini handlers deduplicated — there were two copies in the original.
- *  5. startProgressLoop / stopProgressLoop guard added: we only run rAF
- *     when the player is visible and playing, avoiding battery drain on mobile.
- *  6. Smart playback fallback: If play is clicked with no track loaded,
- *     auto-loads first available track from home page data. Falls back to
- *     Discover if nothing available.
+ * What changed vs the previous version
+ * ────────────────────────────────────
+ *  1. Shuffle / repeat / volume / play / loading are now rendered from store
+ *     state, on every relevant event AND on mount (before, shuffle + repeat
+ *     were only synced once at mount, so they never reflected clicks).
+ *  2. The queue panel renders the WHOLE queue in a fixed order and only
+ *     moves a highlight on next/prev (it used to list only upcoming tracks,
+ *     so every skip made rows vanish). It is rebuilt from scratch each time
+ *     (the old code destroyed its own empty-state node via innerHTML).
+ *  3. Track titles / artists / covers are HTML-escaped before going into
+ *     innerHTML (user-uploaded titles could inject markup).
+ *  4. Queue rows play by uuid through one delegated click listener, so an
+ *     index that went stale after a queue change can't play the wrong song.
+ *  5. `$()` is scoped to this instance's root. Before, the mini player
+ *     could grab the FULL player's seek/volume bars through a document
+ *     fallback and double-handle every click.
+ *  6. The play button is no longer disabled while loading, so the user can
+ *     cancel (the store now understands "pause while loading").
+ *  7. Progress UI resets on track change (it used to show the old track's
+ *     position/duration until playback started) and reacts to the store's
+ *     new `duration_changed` event.
+ *  8. Seek bar scrubs visually while dragging and commits ONE seek on
+ *     release. The rAF loop no longer fights the thumb.
+ *  9. Artwork fallback is reset between tracks, and the cover field accepts
+ *     both `cover` and `coverUrl` (the store's Media Session used coverUrl).
+ * 10. Keyboard: ignores key-repeat and focused buttons for Space, and
+ *     ignores Ctrl/Alt/Meta combos.
+ * 11. Swipe-down-to-collapse ignores sliders, the queue view and mostly
+ *     horizontal swipes (scrubbing used to be able to collapse the player).
+ * 12. Toasts for blocked / failed playback are de-duplicated so the mini
+ *     and full player instances don't both fire one.
  */
+
+// ── Module helpers ───────────────────────────────────────────
+
+const SPINNER = `
+	<svg class="player-spinner" width="18" height="18" viewBox="0 0 24 24" fill="none"
+		style="animation: spin 1s linear infinite;">
+		<circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5"
+			stroke-dasharray="45" stroke-linecap="round"/>
+	</svg>`;
+
+const ARTWORK_IMG_SELECTOR =
+	".player-thumb-image, #dfp-artwork-img, #mfp-artwork-img, #dfp-queue-now-img, #mfp-queue-now-img";
+
+const escapeHtml = (value = "") =>
+	String(value).replace(
+		/[&<>"']/g,
+		(c) =>
+			({
+				"&": "&amp;",
+				"<": "&lt;",
+				">": "&gt;",
+				'"': "&quot;",
+				"'": "&#39;",
+			})[c],
+	);
+
+const formatTime = (seconds = 0) => {
+	const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+	const s = Math.floor(safe);
+	const m = Math.floor(s / 60);
+	return `${m}:${(s % 60).toString().padStart(2, "0")}`;
+};
+
+const trackCover = (track) => track?.coverUrl ?? track?.cover ?? defaultCover;
+
+const clamp01 = (n) => Math.min(1, Math.max(0, n));
+
+// The mini player and the full player both subscribe to the store. Without
+// this, one blocked-play event would show two identical toasts.
+const lastToastAt = new Map();
+const notifyOnce = (key, options) => {
+	const now = Date.now();
+	if (now - (lastToastAt.get(key) ?? 0) < 1000) return;
+	lastToastAt.set(key, now);
+	toast(options);
+};
+
+// Re-find an element if the DOM it pointed at was replaced.
+const lazy = (find) => {
+	let el = null;
+	return () => (el?.isConnected ? el : (el = find()));
+};
+
+// ── Main ─────────────────────────────────────────────────────
+
 export const playerEvents = (
 	root,
 	{ isMini = false, isMobile = false, collapse = null } = {},
 ) => {
 	if (!root) return;
 
-	// ── Utility ────────────────────────────────────────────────
+	// Scoped lookup. Full-player ids (dfp-/mfp-) are NEVER resolved outside
+	// this root. Only the mini player may fall back to the document, and only
+	// for its own ids.
 	const $ = (id) =>
-		root.querySelector(`#${id}`) ?? document.getElementById(id);
+		root.querySelector(`#${id}`) ??
+		(isMini && !/^(dfp|mfp)-/.test(id) ? document.getElementById(id) : null);
+
+	const player = () => store.player;
+	const sub = (event, handler) =>
+		store.player.on(`player_store:${event}`, handler);
+
+	const goBack = () => {
+		if (collapse) collapse();
+		else router.replace("/");
+	};
+
+	// ── Marquee: long titles / artists scroll instead of wrapping ─
+	// Only the full player's own text. The mini player's markup is left alone.
+	const marquees = new Map();
+	const MARQUEE_SELECTOR =
+		"#dfp-track-title, #dfp-track-artist, #mfp-track-title, #mfp-track-artist, " +
+		"#dfp-queue-now-title, #dfp-queue-now-artist, #mfp-queue-now-title, #mfp-queue-now-artist";
+
+	const setLine = (el, text) => {
+		if (!el.matches(MARQUEE_SELECTOR)) {
+			el.textContent = text;
+			return;
+		}
+		let m = marquees.get(el);
+		if (!m) {
+			m = createMarquee(el);
+			marquees.set(el, m);
+		}
+		m.set(text);
+	};
+
+	// Desktop queue overlay: returns true if it closed something (for Escape)
+	let closeDesktopQueue = () => false;
 
 	// ── RAF progress loop ──────────────────────────────────────
 	let rafId = null;
+	let isScrubbing = false; // while true, the loop must not touch the bar
 
 	const startProgressLoop = () => {
 		if (rafId) return;
@@ -56,261 +160,386 @@ export const playerEvents = (
 	};
 
 	const stopProgressLoop = () => {
-		if (rafId) {
-			cancelAnimationFrame(rafId);
-			rafId = null;
-		}
+		if (!rafId) return;
+		cancelAnimationFrame(rafId);
+		rafId = null;
 	};
 
-	// ── Progress display ───────────────────────────────────────
-	const updateProgress = () => {
-		const progress = store.player.progress;
-		const duration = store.player.duration ?? 0;
-		if (!duration) return;
+	// ── Progress rendering ─────────────────────────────────────
+	const progressFill = lazy(() =>
+		isMini
+			? ($("player-track-fill") ?? root.querySelector(".track-fill"))
+			: ($("dfp-progress-fill") ?? $("mfp-progress-fill")),
+	);
+	const progressCurrent = lazy(() =>
+		isMini
+			? root.querySelector(".time")
+			: ($("dfp-time-current") ?? $("mfp-time-current")),
+	);
+	const progressTotal = lazy(() =>
+		isMini ? null : ($("dfp-time-total") ?? $("mfp-time-total")),
+	);
 
-		const pct = Math.min((progress / duration) * 100, 100);
+	const setText = (el, text) => {
+		if (el && el.textContent !== text) el.textContent = text;
+	};
 
-		if (isMini) {
-			const fill =
-				$("player-track-fill") ?? root.querySelector(".track-fill");
-			if (fill) fill.style.width = `${pct}%`;
+	// Pure renderer: give it numbers, it draws them. Zero duration (track
+	// still loading) draws an empty bar instead of leaving stale values.
+	const renderProgress = (progress, duration) => {
+		const pct = duration
+			? Math.min(100, Math.max(0, (progress / duration) * 100))
+			: 0;
 
-			const currentTime = root.querySelector(".time");
-			if (currentTime) currentTime.textContent = formatTime(progress);
-			return;
-		}
-
-		const fill = $("dfp-progress-fill") ?? $("mfp-progress-fill");
+		const fill = progressFill();
 		if (fill) fill.style.width = `${pct}%`;
 
-		const current = $("dfp-time-current") ?? $("mfp-time-current");
-		if (current) current.textContent = formatTime(progress);
+		setText(progressCurrent(), formatTime(progress));
+		setText(progressTotal(), formatTime(duration));
+	};
 
-		const total = $("dfp-time-total") ?? $("mfp-time-total");
-		if (total) total.textContent = formatTime(duration);
+	const updateProgress = () => {
+		if (isScrubbing) return;
+		renderProgress(player().progress, player().duration);
 	};
 
 	// ── Track info ─────────────────────────────────────────────
 	const updateTrackInfo = (track) => {
 		if (!track) return;
 
-		root
-			.querySelectorAll(
-				".player-thumb-image, #dfp-artwork-img, #mfp-artwork-img, #dfp-queue-now-img, #mfp-queue-now-img",
-			)
-			.forEach((img) => {
-				img.src = track.cover ?? "";
-				img.style.display = "block";
-			});
+		const cover = trackCover(track);
+		root.querySelectorAll(ARTWORK_IMG_SELECTOR).forEach((img) => {
+			if (img.getAttribute("src") !== cover) img.src = cover;
+			img.style.display = "block";
+			// the inline onerror may have revealed the fallback icon for a
+			// previous track; hide it again
+			const fallback = img.nextElementSibling;
+			if (
+				fallback?.matches(".dfp-artwork-fallback, .mfp-artwork-fallback")
+			) {
+				fallback.style.display = "none";
+			}
+		});
 
 		root
 			.querySelectorAll(
 				".player-title, #dfp-track-title, #mfp-track-title, #dfp-queue-now-title, #mfp-queue-now-title",
 			)
 			.forEach((el) => {
-				el.textContent = track.title ?? "—";
+				setLine(el, track.title ?? "—");
 			});
 
 		root
 			.querySelectorAll(
-				".player-artist, #dfp-track-artist, #mfp-track-artist, #dfp-queue-now-artist, #mfp-queue-now-artist",
+				".player-artist, #dfp-track-artist, #dfp-queue-now-artist, #mfp-queue-now-artist",
 			)
 			.forEach((el) => {
-				el.textContent = track.artist ?? "—";
+				setLine(el, track.artist ?? "—");
 			});
 
-		const genreLabel = $("dfp-track-genre");
-		if (genreLabel) genreLabel.textContent = track.genre ?? "Unknown";
-
-		const dur = $("dfp-time-total") ?? $("mfp-time-total");
-		if (dur) dur.textContent = formatTime(store.player.duration ?? 0);
-	};
-
-	// ── Play button sync ───────────────────────────────────────
-	const syncPlayButton = (isPlaying) => {
-		const playIcons = root.querySelectorAll("#dfp-play-icon, #mfp-play-icon");
-		playIcons.forEach((icon) => {
-			icon.className = isPlaying ? "bi bi-pause-fill" : "bi bi-play-fill";
-		});
-
-		const miniPlay = root.querySelector(".ctrl.main");
-		if (miniPlay) {
-			miniPlay.innerHTML = isPlaying
-				? `<i class="bi bi-pause-fill"></i>`
-				: `<i class="bi bi-play-fill"></i>`;
+		// mobile shows "Artist · Genre" on one line
+		const mobileArtist = $("mfp-track-artist");
+		if (mobileArtist) {
+			setLine(
+				mobileArtist,
+				track.genre
+					? `${track.artist ?? "—"} · ${track.genre}`
+					: (track.artist ?? "—"),
+			);
 		}
 
-		isPlaying ? startProgressLoop() : stopProgressLoop();
+		const genreLabel = $("dfp-track-genre");
+		if (genreLabel) {
+			genreLabel.textContent = track.genre ?? "";
+			genreLabel.style.display = track.genre ? "inline-block" : "none";
+		}
+		renderLikeState(track);
 	};
 
-	// ── Shuffle / Repeat / Loading / Volume ────────────────────
-	const syncShuffleBtn = (isShuffle) => {
-		root
-			.querySelectorAll("#dfp-shuffle-btn, #mfp-shuffle-btn, .ctrl-shuffle")
-			.forEach((btn) => btn.classList.toggle("active", isShuffle));
+	const renderLikeState = (track = player().currentTrack) => {
+		const liked = track ? (likedState.has(track.uuid) ? likedState.get(track.uuid) : Boolean(track.isLiked)) : false;
+		root.querySelectorAll("#dfp-like-btn, #mfp-like-btn, .player-like").forEach((button) => {
+			button.classList.toggle("liked", liked);
+			button.setAttribute("aria-pressed", String(liked));
+			const icon = button.querySelector("i");
+			if (icon) icon.className = `bi bi-heart${liked ? "-fill" : ""}`;
+		});
+	};
+	const likedState = new Map();
+
+	const toggleCurrentTrackLike = async (button) => {
+		const track = player().currentTrack;
+		if (!track?.uuid) return;
+		if (!store.auth?.isLoggedIn) {
+			toast({ message: "Log in to like tracks.", type: "info" });
+			return;
+		}
+		if (button?.disabled) return;
+		if (button) button.disabled = true;
+		try {
+			const result = await trackService.likeTrack(track.uuid);
+			likedState.set(track.uuid, Boolean(result?.liked));
+			renderLikeState(track);
+		} catch (error) {
+			toast({ message: error?.message || "Couldn't update your likes.", type: "error" });
+		} finally {
+			if (button) button.disabled = false;
+		}
 	};
 
-	const syncRepeatBtn = (mode) => {
-		root
-			.querySelectorAll("#dfp-repeat-btn, #mfp-repeat-btn, .ctrl-repeat")
-			.forEach((btn) => {
-				btn.classList.remove("active");
-				const icon = btn.querySelector("i");
+	root.addEventListener("click", (event) => {
+		const likeButton = event.target.closest("#dfp-like-btn, #mfp-like-btn, .player-like");
+		if (!likeButton || !root.contains(likeButton)) return;
+		event.stopPropagation();
+		toggleCurrentTrackLike(likeButton);
+	});
 
-				if (mode === "one") {
-					btn.classList.add("active");
-					if (icon) icon.className = "bi bi-repeat-1";
-				} else if (mode === "all") {
-					btn.classList.add("active");
-					if (icon) icon.className = "bi bi-repeat";
-				} else {
-					if (icon) icon.className = "bi bi-repeat";
-				}
-			});
-	};
+	// ── Play button (play / pause / spinner) ───────────────────
+	// One function derives the whole look from store state, so the loading
+	// spinner and the play/pause icon can never overwrite each other.
+	const renderPlayButtons = () => {
+		const { isPlaying, isLoading } = player();
+		const state = isLoading ? "loading" : isPlaying ? "playing" : "paused";
 
-	const syncLoadingState = (isLoading) => {
 		root
 			.querySelectorAll("#dfp-play-btn, #mfp-play-btn, .ctrl.main")
 			.forEach((btn) => {
-				btn.disabled = isLoading;
+				if (btn.dataset.state === state) return;
+				btn.dataset.state = state;
+				btn.setAttribute("aria-busy", String(isLoading));
+
 				if (isLoading) {
-					btn.innerHTML = `
-						<svg class="player-spinner" width="18" height="18" viewBox="0 0 24 24" fill="none"
-							style="animation: spin 1s linear infinite;">
-							<circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5"
-								stroke-dasharray="45" stroke-linecap="round"/>
-						</svg>`;
-				} else {
-					const isPlaying = store.player.isPlaying;
-					const iconId = btn.id ? btn.id.replace("btn", "icon") : "";
-					btn.innerHTML = `<i class="${isPlaying ? "bi bi-pause-fill" : "bi bi-play-fill"}"
-						${iconId ? `id="${iconId}"` : ""}></i>`;
+					btn.innerHTML = SPINNER;
+					return;
+				}
+
+				btn.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+				const iconId = btn.id ? btn.id.replace("btn", "icon") : "";
+				btn.innerHTML = `<i class="bi ${isPlaying ? "bi-pause-fill" : "bi-play-fill"}"${
+					iconId ? ` id="${iconId}"` : ""
+				}></i>`;
+			});
+
+		// lets CSS pause the EQ bars when nothing is playing
+		root.classList.toggle("player-is-playing", isPlaying);
+
+		if (isPlaying) startProgressLoop();
+		else stopProgressLoop();
+	};
+
+	// ── Shuffle / Repeat / Volume ──────────────────────────────
+	const syncShuffleBtn = () => {
+		const on = player().isShuffle;
+		root
+			.querySelectorAll("#dfp-shuffle-btn, #mfp-shuffle-btn, .ctrl-shuffle")
+			.forEach((btn) => {
+				btn.classList.toggle("active", on);
+				btn.setAttribute("aria-pressed", String(on));
+			});
+	};
+
+	const syncRepeatBtn = () => {
+		const mode = player().repeatMode;
+		root
+			.querySelectorAll("#dfp-repeat-btn, #mfp-repeat-btn, .ctrl-repeat")
+			.forEach((btn) => {
+				btn.classList.toggle("active", mode !== "none");
+				btn.setAttribute("aria-pressed", String(mode !== "none"));
+				const icon = btn.querySelector("i");
+				if (icon) {
+					icon.className =
+						mode === "one" ? "bi bi-repeat-1" : "bi bi-repeat";
 				}
 			});
 	};
 
-	const syncVolume = (vol) => {
-		const miniVolFill = root.querySelector(".vol-fill");
-		if (miniVolFill) miniVolFill.style.width = `${vol * 100}%`;
+	const syncVolume = () => {
+		const vol = player().volume;
 
-		const volFill = $("dfp-vol-fill") ?? $("mfp-vol-fill");
-		if (volFill) volFill.style.width = `${vol * 100}%`;
+		const miniFill = root.querySelector(".vol-fill");
+		if (miniFill) miniFill.style.width = `${vol * 100}%`;
+
+		const fill = $("dfp-vol-fill") ?? $("mfp-vol-fill");
+		if (fill) fill.style.width = `${vol * 100}%`;
+
+		// left speaker icon shows the muted state
+		const lowIcon = root.querySelector(".dfp-vol-icon, .mfp-vol-icon");
+		if (lowIcon) {
+			lowIcon.classList.toggle("bi-volume-mute", vol === 0);
+			lowIcon.classList.toggle("bi-volume-down", vol > 0);
+		}
 	};
 
 	// ── Queue panel ────────────────────────────────────────────
-	const updateQueuePanel = () => {
-		const queueList = $("dfp-queue-list") ?? $("mfp-queue-list");
-		if (!queueList) return;
+	const queueListEl = isMini
+		? null
+		: ($("dfp-queue-list") ?? $("mfp-queue-list"));
 
-		const queue = store.player.queue;
-		const currentIndex = store.player.queueIndex ?? 0;
+	const updateQueuePanel = ({
+		preserveScroll = false,
+		scrollToCurrent = false,
+	} = {}) => {
+		if (!queueListEl) return;
 
-		const countLabel = $("dfp-queue-count");
-		if (countLabel)
-			countLabel.textContent = `${queue.length} track${queue.length === 1 ? "" : "s"}`;
+		// derive the CSS prefix from the list we actually found, not from
+		// a flag the caller might get wrong
+		const prefix = queueListEl.id.startsWith("mfp") ? "mfp" : "dfp";
 
-		const pillSub = $("mfp-queue-sub");
-		if (pillSub)
-			pillSub.textContent =
-				queue.length > 0
-					? `${queue.length} tracks up next`
-					: "Nothing queued";
+		const queue = player().queue; // already a copy
+		const index = player().queueIndex ?? 0;
+		const hasTrack = !!player().currentTrack;
+		const upcomingCount = Math.max(0, queue.length - index - 1);
 
-		const emptyState = $("dfp-queue-empty") ?? $("mfp-queue-empty");
+		setText(
+			$("dfp-queue-count"),
+			`${queue.length} track${queue.length === 1 ? "" : "s"}`,
+		);
+		setText(
+			$("mfp-queue-sub"),
+			upcomingCount
+				? `${upcomingCount} track${upcomingCount === 1 ? "" : "s"} up next`
+				: "Nothing queued",
+		);
 
-		if (queue.length <= 1) {
-			if (emptyState) emptyState.style.display = "flex";
-			const labels = queueList.querySelectorAll(
-				".dfp-queue-section-label, .mfp-queue-section-label",
-			);
-			queueList.replaceChildren(...labels, emptyState);
-			return;
-		}
+		const previousScroll = queueListEl.scrollTop;
 
-		if (emptyState) emptyState.style.display = "none";
+		const label = `<p class="${prefix}-queue-section-label ${prefix}-queue-next-label">Queue</p>`;
 
-		const prefix = isMobile ? "mfp" : "dfp";
-		const upcomingTracks = queue.slice(currentIndex + 1);
-
-		const itemsHtml = upcomingTracks
-			.map((track, i) => {
-				const trueIndex = currentIndex + 1 + i;
-				return `
-					<div class="${prefix}-queue-item" data-index="${trueIndex}">
-						<div class="${prefix}-qi-drag"><i class="bi bi-grip-vertical"></i></div>
-						<div class="${prefix}-qi-cover">
-							<img src="${track.cover ?? ""}" alt="" onerror="this.style.display='none'" />
-						</div>
-						<div class="${prefix}-qi-info">
-							<div class="${prefix}-qi-title">${track.title ?? "—"}</div>
-							<div class="${prefix}-qi-artist">${track.artist ?? "—"}</div>
-						</div>
-						<span class="${prefix}-qi-dur">--:--</span>
-						<button class="${prefix}-qi-more"><i class="bi bi-three-dots"></i></button>
+		// The WHOLE queue, always in the same order. Next / Prev only move
+		// the highlight, so rows never appear, vanish or jump around.
+		const body = queue.length
+			? queue
+					.map((track, i) => {
+						const state =
+							hasTrack && i === index
+								? "is-current"
+								: i < index
+									? "is-played"
+									: "";
+						return `
+				<div class="${prefix}-queue-item ${state}" data-uuid="${escapeHtml(track.uuid)}"${
+					state === "is-current" ? ' aria-current="true"' : ""
+				}>
+					<div class="${prefix}-qi-drag"><i class="bi bi-grip-vertical"></i></div>
+					<div class="${prefix}-qi-cover">
+						<img src="${escapeHtml(trackCover(track))}" alt="" onerror="this.style.display='none'" />
 					</div>
-				`;
-			})
-			.join("");
+					<div class="${prefix}-qi-info">
+						<div class="${prefix}-qi-title">${escapeHtml(track.title ?? "—")}</div>
+						<div class="${prefix}-qi-artist">${escapeHtml(track.artist ?? "—")}</div>
+					</div>
+					<span class="${prefix}-qi-dur">--:--</span>
+					<button class="${prefix}-qi-more" aria-label="More options"><i class="bi bi-three-dots"></i></button>
+				</div>`;
+					})
+					.join("")
+			: `<div class="${prefix}-queue-empty">
+					<i class="bi bi-music-note-list"></i>
+					<span>Queue is empty</span>
+				</div>`;
 
-		const labelMarkup = `<p class="${prefix}-queue-section-label ${prefix}-queue-next-label">Up Next</p>`;
-		queueList.innerHTML = labelMarkup + itemsHtml;
+		queueListEl.innerHTML = label + body;
 
-		queueList.querySelectorAll(`.${prefix}-queue-item`).forEach((item) => {
-			item.addEventListener("click", (e) => {
-				if (
-					e.target.closest(`.${prefix}-qi-more`) ||
-					e.target.closest(`.${prefix}-qi-drag`)
-				)
-					return;
+		if (scrollToCurrent) {
+			const row = queueListEl.querySelector(".is-current");
+			if (row) {
+				const rowTop =
+					row.getBoundingClientRect().top -
+					queueListEl.getBoundingClientRect().top +
+					queueListEl.scrollTop;
+				queueListEl.scrollTop = Math.max(
+					0,
+					rowTop - queueListEl.clientHeight / 3,
+				);
+			}
+		} else if (preserveScroll) {
+			queueListEl.scrollTop = previousScroll;
+		}
+	};
 
-				// ── MOBILE-CRITICAL ──────────────────────────────────
-				// ensureAudioContext() MUST be called here, synchronously,
-				// inside the click handler before any async work.
-				store.player.ensureAudioContext();
+	// One delegated listener instead of one per row per render.
+	queueListEl?.addEventListener("click", (e) => {
+		const item = e.target.closest("[data-uuid]");
+		if (!item || !queueListEl.contains(item)) return;
+		if (
+			e.target.closest(
+				".dfp-qi-more, .mfp-qi-more, .dfp-qi-drag, .mfp-qi-drag",
+			)
+		)
+			return;
 
-				const index = Number(item.dataset.index);
-				store.player.playAt(index).catch(() => {
-					toast({ message: "Error changing tracks", type: "error" });
+		// MOBILE-CRITICAL: synchronous, before any async work
+		player().ensureAudioContext();
+
+		player()
+			.playByUuid(item.dataset.uuid)
+			.catch(() => {
+				notifyOnce("change-error", {
+					message: "Error changing tracks",
+					type: "error",
 				});
 			});
-		});
-	};
+	});
 
 	// ── Store event subscriptions ──────────────────────────────
 	const unsubs = [
-		store.player.on("player_store:play_state_changed", ({ isPlaying }) =>
-			syncPlayButton(isPlaying),
-		),
-		store.player.on("player_store:track_changed", (track) => {
-			updateTrackInfo(track);
-			updateQueuePanel();
-			updateProgress();
-		}),
-		store.player.on("player_store:track_loading", (isLoading) =>
-			syncLoadingState(isLoading),
-		),
-		store.player.on("player_store:volume_changed", (vol) => syncVolume(vol)),
-		store.player.on("player_store:queue_changed", () => updateQueuePanel()),
-		store.player.on("player_store:seeked", () => updateProgress()),
+		sub("play_state_changed", renderPlayButtons),
+		sub("track_loading", renderPlayButtons),
 
-		// Notify the user when autoplay was blocked (iOS only scenario)
-		store.player.on("player_store:play_blocked", () => {
-			toast({
+		sub("track_changed", (track) => {
+			if (!track) {
+				// store was cleared: nothing left to show
+				renderProgress(0, 0);
+				renderPlayButtons();
+				updateQueuePanel();
+				if (!isMini) goBack();
+				return;
+			}
+			updateTrackInfo(track);
+			updateQueuePanel({ scrollToCurrent: true });
+			updateProgress(); // the store reports 0 while the new track loads
+		}),
+
+		sub("duration_changed", updateProgress),
+		sub("progress", () => {
+			// the rAF loop handles it while playing; this covers paused states
+			if (!rafId) updateProgress();
+		}),
+		sub("seeked", updateProgress),
+
+		sub("volume_changed", syncVolume),
+		sub("repeat_changed", syncRepeatBtn),
+
+		// queue_changed also fires for shuffle toggles
+		sub("queue_changed", () => {
+			syncShuffleBtn();
+			updateQueuePanel({ preserveScroll: true });
+		}),
+
+		sub("play_blocked", () => {
+			notifyOnce("play-blocked", {
 				message: "Tap play to start audio",
 				type: "info",
 				duration: 3000,
 			});
 		}),
+
+		sub("playback_error", ({ track, offline } = {}) => {
+			notifyOnce("playback-error", {
+				message: offline
+					? "You're offline. Playback will resume when you're back online"
+					: `Couldn't play ${track?.title ?? "this track"}`,
+				type: "error",
+				duration: 3000,
+			});
+		}),
 	];
 
-	// ── Smart playback fallback ──────────────────────────────────
-	// If play is clicked with no track loaded, try to auto-load first available track
+	// ── Smart playback fallback ────────────────────────────────
+	// Play pressed with no track loaded: try the first available track.
 	const handlePlayWithoutTrack = async () => {
-		// Try to get track data from store or window context
 		const homeData = window.__homePageData ?? null;
 
-		// List of pools to check in order of priority
 		const pools = [
 			homeData?.newUploads,
 			homeData?.trending,
@@ -323,15 +552,14 @@ export const playerEvents = (
 			homeData?.genreRecs,
 		].filter(Boolean);
 
-		// Find first available track
 		for (const pool of pools) {
 			if (Array.isArray(pool) && pool.length > 0) {
 				const firstTrack = pool[0];
 				if (firstTrack?.uuid) {
 					try {
-						await store.player.loadTrack(firstTrack);
+						await player().loadTrack(firstTrack);
 						toast({
-							message: "Now playing " + firstTrack.title,
+							message: `Now playing ${firstTrack.title}`,
 							type: "success",
 							duration: 2000,
 						});
@@ -343,7 +571,6 @@ export const playerEvents = (
 			}
 		}
 
-		// No track found on current page — navigate to Discover
 		toast({
 			message: "Pick a song from Discover to start playing",
 			type: "info",
@@ -352,25 +579,18 @@ export const playerEvents = (
 		router.navigate("/?tab=discover");
 	};
 
+	const togglePlayOrFallback = () => {
+		// MUST be the very first call (iOS gesture rule)
+		player().ensureAudioContext();
+		if (!player().currentTrack) handlePlayWithoutTrack();
+		else player().togglePlay();
+	};
+
 	// ── Play / Pause ───────────────────────────────────────────
-	// We use "click" (not touchend/touchstart) because:
-	//   • "click" is always recognised as a user gesture by iOS.
-	//   • "touchend" can lose the gesture token if there's any async
-	//     work before the AudioContext.resume() call.
 	root
 		.querySelectorAll("#dfp-play-btn, #mfp-play-btn, .ctrl.main")
 		.forEach((btn) => {
-			btn.addEventListener("click", () => {
-				// MUST be the very first call — before any conditional or async
-				store.player.ensureAudioContext();
-
-				// If no track loaded, try to auto-load first available track
-				if (!store.player.currentTrack) {
-					handlePlayWithoutTrack();
-				} else {
-					store.player.togglePlay();
-				}
-			});
+			btn.addEventListener("click", togglePlayOrFallback);
 		});
 
 	// ── Next / Prev ────────────────────────────────────────────
@@ -378,8 +598,8 @@ export const playerEvents = (
 		.querySelectorAll("#dfp-next-btn, #mfp-next-btn, .ctrl-next")
 		.forEach((btn) => {
 			btn.addEventListener("click", () => {
-				store.player.ensureAudioContext();
-				store.player.nextTrack();
+				player().ensureAudioContext();
+				player().nextTrack();
 			});
 		});
 
@@ -387,70 +607,74 @@ export const playerEvents = (
 		.querySelectorAll("#dfp-prev-btn, #mfp-prev-btn, .ctrl-prev")
 		.forEach((btn) => {
 			btn.addEventListener("click", () => {
-				store.player.ensureAudioContext();
-				store.player.prevTrack();
+				player().ensureAudioContext();
+				player().prevTrack();
 			});
 		});
 
 	// ── Shuffle / Repeat ───────────────────────────────────────
+	// No manual class toggling here: the store emits an event and the
+	// subscriptions above re-render the buttons.
 	root
 		.querySelectorAll("#dfp-shuffle-btn, #mfp-shuffle-btn")
 		.forEach((btn) => {
-			btn.addEventListener("click", () => store.player.toggleShuffle());
+			btn.addEventListener("click", () => player().toggleShuffle());
 		});
 
 	root.querySelectorAll("#dfp-repeat-btn, #mfp-repeat-btn").forEach((btn) => {
-		btn.addEventListener("click", () => store.player.toggleRepeat());
+		btn.addEventListener("click", () => player().toggleRepeat());
 	});
 
 	// ── Seek bar ───────────────────────────────────────────────
-	// Uses pointer events for a single unified code path on both
-	// mouse (desktop) and touch (mobile) without passive-listener issues.
+	// Drag = preview only. Release = one real seek. This avoids hammering
+	// audio.currentTime (stutter on streams) and stops the rAF loop from
+	// fighting the thumb.
 	const progressTrack =
 		$("dfp-progress-bar") ??
 		$("mfp-progress-bar") ??
 		root.querySelector(".track");
 
 	if (progressTrack) {
-		let isScrubbing = false;
+		// without this, touch drags become page pans and fire pointercancel
+		progressTrack.style.touchAction = "none";
 
-		const handleSeek = (clientX) => {
-			// Ensure audio is unlocked when the user seeks on mobile
-			store.player.ensureAudioContext();
+		const pctAt = (clientX) => {
 			const rect = progressTrack.getBoundingClientRect();
-			const pct = Math.min(
-				1,
-				Math.max(0, (clientX - rect.left) / rect.width),
-			);
-			const dur = store.player.duration ?? 0;
-			if (dur) store.player.seekTo(pct * dur);
+			return rect.width ? clamp01((clientX - rect.left) / rect.width) : 0;
+		};
+
+		const preview = (clientX) => {
+			const dur = player().duration;
+			renderProgress(pctAt(clientX) * dur, dur);
 		};
 
 		progressTrack.addEventListener("pointerdown", (e) => {
+			if (e.button !== 0) return;
+			player().ensureAudioContext();
 			isScrubbing = true;
 			progressTrack.setPointerCapture(e.pointerId);
-			handleSeek(e.clientX);
+			preview(e.clientX);
 		});
 
 		progressTrack.addEventListener("pointermove", (e) => {
-			if (!isScrubbing) return;
-			handleSeek(e.clientX);
+			if (isScrubbing) preview(e.clientX);
 		});
 
 		progressTrack.addEventListener("pointerup", (e) => {
 			if (!isScrubbing) return;
 			isScrubbing = false;
-			handleSeek(e.clientX);
+			const dur = player().duration;
+			if (dur) player().seekTo(pctAt(e.clientX) * dur);
+			updateProgress();
 		});
 
-		progressTrack.addEventListener("pointercancel", () => {
+		const cancelScrub = () => {
+			if (!isScrubbing) return;
 			isScrubbing = false;
-		});
-
-		// Fallback click for browsers without pointer events
-		progressTrack.addEventListener("click", (e) => {
-			if (!isScrubbing) handleSeek(e.clientX);
-		});
+			updateProgress();
+		};
+		progressTrack.addEventListener("pointercancel", cancelScrub);
+		progressTrack.addEventListener("lostpointercapture", cancelScrub);
 	}
 
 	// ── Volume bar ─────────────────────────────────────────────
@@ -459,90 +683,163 @@ export const playerEvents = (
 
 	if (volumeTrack) {
 		let isVolScrubbing = false;
+		volumeTrack.style.touchAction = "none";
 
-		const handleVolume = (clientX) => {
+		const setVolumeAt = (clientX) => {
 			const rect = volumeTrack.getBoundingClientRect();
-			const pct = Math.min(
-				1,
-				Math.max(0, (clientX - rect.left) / rect.width),
-			);
-			store.player.volume = pct;
+			if (!rect.width) return;
+			player().volume = clamp01((clientX - rect.left) / rect.width);
 		};
 
 		volumeTrack.addEventListener("pointerdown", (e) => {
+			if (e.button !== 0) return;
 			isVolScrubbing = true;
 			volumeTrack.setPointerCapture(e.pointerId);
-			handleVolume(e.clientX);
+			setVolumeAt(e.clientX);
 		});
 
 		volumeTrack.addEventListener("pointermove", (e) => {
-			if (!isVolScrubbing) return;
-			handleVolume(e.clientX);
+			if (isVolScrubbing) setVolumeAt(e.clientX);
 		});
 
+		const endVolScrub = () => {
+			isVolScrubbing = false;
+		};
 		volumeTrack.addEventListener("pointerup", (e) => {
 			if (!isVolScrubbing) return;
-			isVolScrubbing = false;
-			handleVolume(e.clientX);
+			setVolumeAt(e.clientX);
+			endVolScrub();
 		});
-
-		volumeTrack.addEventListener("pointercancel", () => {
-			isVolScrubbing = false;
-		});
-
-		volumeTrack.addEventListener("click", (e) => {
-			if (!isVolScrubbing) handleVolume(e.clientX);
-		});
+		volumeTrack.addEventListener("pointercancel", endVolScrub);
+		volumeTrack.addEventListener("lostpointercapture", endVolScrub);
 	}
 
 	// ── Mute toggle ────────────────────────────────────────────
 	root
 		.querySelectorAll(".vol-icon, .dfp-vol-icon, .mfp-vol-icon")
 		.forEach((icon) => {
-			icon.addEventListener("click", () => store.player.toggleMute());
+			icon.addEventListener("click", () => player().toggleMute());
 		});
 
 	// ── Mini player → full player ──────────────────────────────
 	if (isMini) {
 		const openFullPlayer = () => {
-			if (store.player.currentTrack) router.navigate("/player");
-		};
-
-		const thumb = root.querySelector(".player-thumb");
-		const title = root.querySelector(".player-title");
-		const miniPlayerBar = root.querySelector(".mini-player-row-wrap");
-
-		thumb?.addEventListener("click", openFullPlayer);
-		title?.addEventListener("click", openFullPlayer);
-		miniPlayerBar?.addEventListener("click", (e) => {
-			// Don't open full player when tapping control buttons
-			if (!e.target.closest(".ctrl") && !e.target.closest(".player-like")) {
-				openFullPlayer();
+			if (player().currentTrack) {
+				import("@zecco/pages/Player/PlayerPage.js").then(({ openPlayerOverlay }) => openPlayerOverlay());
 			}
-		});
+		};
+		const mobileMiniPlayer = root.closest("#mini-player");
+		if (mobileMiniPlayer) {
+			mobileMiniPlayer.addEventListener("click", (e) => {
+				if (!e.target.closest(".mini-player-ctrl")) openFullPlayer();
+			});
+		}
+
+		root
+			.querySelector(".player-thumb")
+			?.addEventListener("click", openFullPlayer);
+		root
+			.querySelector(".player-title")
+			?.addEventListener("click", openFullPlayer);
+		root
+			.querySelector(".mini-player-row-wrap")
+			?.addEventListener("click", (e) => {
+				// don't open when tapping control buttons
+				if (
+					!e.target.closest(".ctrl") &&
+					!e.target.closest(".player-like")
+				) {
+					openFullPlayer();
+				}
+			});
 	}
 
 	// ── Full player navigation ─────────────────────────────────
-	$("dfp-back-btn")?.addEventListener("click", () => collapse?.());
-	$("mfp-collapse-btn")?.addEventListener("click", () => router.replace("/"));
+	$("dfp-back-btn")?.addEventListener("click", goBack);
+	// same destination as the desktop back button and swipe-down
+	$("mfp-collapse-btn")?.addEventListener("click", goBack);
+
+	// ── Desktop queue: docked when wide, floating overlay when narrow ─
+	// Decided by the width of the PLAYER area (not the window), so it also
+	// reacts to the sidebar collapsing / expanding.
+	const COMPACT_WIDTH = 980;
+	const fullPlayerEl = root.querySelector(".desktop-full-player");
+	const queueToggleBtn = $("dfp-queue-toggle-btn");
+
+	if (fullPlayerEl) {
+		const isCompact = () => fullPlayerEl.classList.contains("dfp-compact");
+		const isOverlayOpen = () =>
+			fullPlayerEl.classList.contains("dfp-queue-open");
+
+		const setQueueOpen = (open) => {
+			fullPlayerEl.classList.toggle("dfp-queue-open", open);
+			queueToggleBtn?.setAttribute("aria-expanded", String(open));
+			if (open) updateQueuePanel({ scrollToCurrent: true });
+		};
+
+		closeDesktopQueue = () => {
+			if (!isCompact() || !isOverlayOpen()) return false;
+			setQueueOpen(false);
+			return true;
+		};
+
+		const applyCompact = (width) => {
+			if (!width) return; // not laid out yet
+			const compact = width < COMPACT_WIDTH;
+			if (compact === isCompact()) return;
+			fullPlayerEl.classList.toggle("dfp-compact", compact);
+			if (!compact) setQueueOpen(false); // docked again: drop overlay state
+		};
+
+		const resizeObserver = new ResizeObserver(([entry]) =>
+			applyCompact(entry.contentRect.width),
+		);
+		resizeObserver.observe(fullPlayerEl);
+		applyCompact(fullPlayerEl.clientWidth);
+		unsubs.push(() => resizeObserver.disconnect());
+
+		// Wide: the button collapses/expands the docked panel.
+		// Narrow: it opens/closes the overlay.
+		queueToggleBtn?.addEventListener("click", () => {
+			if (isCompact()) setQueueOpen(!isOverlayOpen());
+			else fullPlayerEl.classList.toggle("dfp-queue-collapsed");
+		});
+
+		$("dfp-queue-backdrop")?.addEventListener("click", () =>
+			setQueueOpen(false),
+		);
+		$("dfp-queue-close-btn")?.addEventListener("click", () =>
+			setQueueOpen(false),
+		);
+	}
 
 	// ── Mobile queue panel ─────────────────────────────────────
+	const queueView = $("mfp-queue-view");
+	const isQueueOpen = () => !!queueView?.classList.contains("active-mfp-view");
+
 	$("mfp-queue-pill-btn")?.addEventListener("click", () => {
-		$("mfp-queue-view")?.classList.add("active-mfp-view");
+		queueView?.classList.add("active-mfp-view");
 	});
 
 	$("mfp-queue-close-btn")?.addEventListener("click", () => {
-		$("mfp-queue-view")?.classList.remove("active-mfp-view");
+		queueView?.classList.remove("active-mfp-view");
 	});
 
 	// ── Mobile swipe-down to collapse ─────────────────────────
 	if (isMobile && !isMini) {
-		let touchStartY = 0;
+		let startX = 0;
+		let startY = 0;
+		let ignoreSwipe = false;
 
 		root.addEventListener(
 			"touchstart",
 			(e) => {
-				touchStartY = e.touches[0].clientY;
+				startX = e.touches[0].clientX;
+				startY = e.touches[0].clientY;
+				// sliders and the queue view own their own gestures
+				ignoreSwipe = !!e.target.closest(
+					".mfp-progress-bar, .mfp-vol-bar, #mfp-queue-view",
+				);
 			},
 			{ passive: true },
 		);
@@ -550,10 +847,11 @@ export const playerEvents = (
 		root.addEventListener(
 			"touchend",
 			(e) => {
-				const diff = e.changedTouches[0].clientY - touchStartY;
-				if (diff > 80 && !e.target.closest("#mfp-queue-list")) {
-					collapse?.();
-				}
+				if (ignoreSwipe) return;
+				const dy = e.changedTouches[0].clientY - startY;
+				const dx = e.changedTouches[0].clientX - startX;
+				// clearly downward, not a sideways drag
+				if (dy > 80 && Math.abs(dx) < dy * 0.6) goBack();
 			},
 			{ passive: true },
 		);
@@ -562,27 +860,30 @@ export const playerEvents = (
 	// ── Keyboard shortcuts (full player only) ─────────────────
 	if (!isMini) {
 		const onKeyDown = (e) => {
-			if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
+			if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+			const t = e.target;
+			if (t?.closest?.("input, textarea, select, [contenteditable='true']"))
 				return;
 
 			switch (e.code) {
 				case "Space":
+					// a focused button handles Space natively (via its own
+					// click listener); acting here too would double-toggle
+					if (t?.closest?.("button") || e.repeat) return;
 					e.preventDefault();
-					store.player.ensureAudioContext();
-					if (!store.player.currentTrack) {
-						handlePlayWithoutTrack();
-					} else {
-						store.player.togglePlay();
-					}
+					togglePlayOrFallback();
 					break;
 				case "ArrowRight":
-					store.player.seekTo(store.player.progress + 5);
+					player().seekTo(player().progress + 5);
 					break;
 				case "ArrowLeft":
-					store.player.seekTo(store.player.progress - 5);
+					player().seekTo(player().progress - 5);
 					break;
 				case "Escape":
-					collapse?.();
+					if (closeDesktopQueue()) break;
+					if (isQueueOpen()) queueView.classList.remove("active-mfp-view");
+					else goBack();
 					break;
 			}
 		};
@@ -592,29 +893,23 @@ export const playerEvents = (
 	}
 
 	// ── Initial sync ───────────────────────────────────────────
-	const track = store.player.currentTrack;
-	if (track) {
-		updateTrackInfo(track);
-		syncPlayButton(store.player.isPlaying);
-		syncShuffleBtn(store.player.isShuffle);
-		syncRepeatBtn(store.player.repeatMode);
-		syncVolume(store.player.volume);
-		updateQueuePanel();
-		updateProgress();
-		if (store.player.isPlaying) startProgressLoop();
-	}
+	// Always render from the store, even with no track, so the volume,
+	// shuffle and repeat controls are correct from the first frame.
+	const initialTrack = player().currentTrack;
+	if (initialTrack) updateTrackInfo(initialTrack);
+	renderPlayButtons();
+	syncShuffleBtn();
+	syncRepeatBtn();
+	syncVolume();
+	updateQueuePanel({ scrollToCurrent: true });
+	updateProgress();
 
 	// ── Cleanup / unmount ─────────────────────────────────────
 	return () => {
 		stopProgressLoop();
-		unsubs.forEach((unsub) => typeof unsub === "function" && unsub());
+		marquees.forEach((m) => m.destroy());
+		unsubs.forEach((unsub) => {
+			if (typeof unsub === "function") unsub();
+		});
 	};
-};
-
-// ── Helpers ────────────────────────────────────────────────────
-const formatTime = (seconds = 0) => {
-	const s = Math.floor(seconds);
-	const m = Math.floor(s / 60);
-	const rem = s % 60;
-	return `${m}:${rem.toString().padStart(2, "0")}`;
 };

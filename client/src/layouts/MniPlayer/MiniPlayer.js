@@ -30,6 +30,7 @@ const MiniPlayer = () => {
 	const titleElement = el.querySelector("#player-title");
 	const artistElement = el.querySelector("#player-artist");
 	const ctrlIcon = el.querySelector("#player-ctrl i");
+	let openingPlayer = false;
 
 	const progressBarContainer = el.querySelector(".mini-player-progress");
 	const progressFill = el.querySelector("#m-progress-fill");
@@ -61,11 +62,12 @@ const MiniPlayer = () => {
 	const render = () => {
 		const track = store.player.currentTrack;
 		const isPlaying = store.player.isPlaying;
+		el.classList.toggle("mini-player--empty", !track);
 
 		if (track) {
-			imgElement.src = track.cover || defaultCover;
-			titleElement.textContent = track.title;
-			artistElement.textContent = track.artist;
+			imgElement.src = track.coverUrl || track.cover || defaultCover;
+			titleElement.textContent = track.title || track.name || "Untitled track";
+			artistElement.textContent = track.artist || "Unknown artist";
 		} else {
 			imgElement.src = defaultCover;
 			titleElement.textContent = "No track selected";
@@ -119,6 +121,11 @@ const MiniPlayer = () => {
 	el.addEventListener("click", (e) => {
 		if (e.target.closest(".mini-player-ctrl")) {
 			store.player.togglePlay();
+		} else if (!openingPlayer && store.player.currentTrack) {
+			openingPlayer = true;
+			import("@zecco/pages/Player/PlayerPage.js")
+				.then(({ openPlayerOverlay }) => openPlayerOverlay())
+				.finally(() => { openingPlayer = false; });
 		}
 	});
 

@@ -51,8 +51,8 @@
 	flex-shrink: 0;
 }
 .mfp-icon-btn {
-	width: 34px;
-	height: 34px;
+	width: 44px;
+	height: 44px;
 	border-radius: 50%;
 	background: var(--glass);
 	border: 1px solid var(--glass-border);
@@ -169,8 +169,8 @@
 	margin-top: 2px;
 }
 .mfp-like-btn {
-	width: 36px;
-	height: 36px;
+	width: 48px;
+	height: 48px;
 	border-radius: 50%;
 	background: var(--glass);
 	border: 1px solid var(--glass-border);
@@ -254,8 +254,8 @@
 	gap: 6px;
 }
 .mfp-ctrl {
-	width: 38px;
-	height: 38px;
+	width: 48px;
+	height: 48px;
 	border-radius: 50%;
 	background: none;
 	border: none;
@@ -266,6 +266,11 @@
 	place-items: center;
 	transition: color 0.2s;
 }
+.mfp-ctrl > i {
+	display: block;
+	font-size: 1.1rem;
+	line-height: 1;
+}
 .mfp-ctrl:hover {
 	color: var(--text-1);
 }
@@ -273,12 +278,12 @@
 	color: var(--text-1);
 }
 .mfp-ctrl-play {
-	width: 58px;
-	height: 58px;
+	width: 68px;
+	height: 68px;
 	border-radius: 50%;
 	background: var(--accent);
 	color: hsl(228, 22%, 10%);
-	font-size: 1.1rem;
+	font-size: 1.6rem;
 	border: none;
 	cursor: pointer;
 	display: grid;
@@ -286,6 +291,11 @@
 	box-shadow: 0 6px 24px rgba(255, 255, 255, 0.15);
 	transition: transform 0.2s;
 	flex-shrink: 0;
+}
+.mfp-ctrl-play > i {
+	display: block;
+	font-size: inherit;
+	line-height: 1;
 }
 .mfp-ctrl-play:hover {
 	transform: scale(1.06);
@@ -335,6 +345,9 @@
 	flex-shrink: 0;
 }
 .mfp-extra-btn {
+	min-width: 48px;
+	min-height: 48px;
+	justify-content: center;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -345,8 +358,8 @@
 	padding: 0;
 }
 .mfp-extra-icon {
-	width: 38px;
-	height: 38px;
+	width: 44px;
+	height: 44px;
 	border-radius: 11px;
 	background: var(--glass);
 	border: 1px solid var(--glass-border);
@@ -624,4 +637,49 @@
 .mfp-queue-empty i {
 	font-size: 1.6rem;
 	opacity: 0.4;
+}
+
+/* ══════════════════════════════════════
+   STORE-SYNC ADDITIONS
+══════════════════════════════════════ */
+/* EQ bars only move while the store says audio is playing
+   (.player-is-playing is toggled on the page root by player.events.js) */
+.mfp-eq-bar {
+	animation-play-state: paused;
+}
+.player-is-playing .mfp-eq-bar {
+	animation-play-state: running;
+}
+.mfp-ctrl-play[data-state="loading"] {
+	cursor: progress;
+}
+
+/* The bars are only 3px tall, which is nearly impossible to hit with a
+   thumb. Invisible taller hit area, same visual size. */
+.mfp-progress-bar::before,
+.mfp-vol-bar::before {
+	content: "";
+	position: absolute;
+	inset: -14px 0;
+}
+
+/* Queue rows keep equal contrast; only the current track gets a highlight. */
+.mfp-queue-item.is-current {
+	background: var(--glass);
+}
+.mfp-queue-item.is-current .mfp-qi-title {
+	font-weight: 700;
+}
+
+/* queue rows keep a fixed height: one line of artists, never a wrapped block */
+.mfp-qi-artist {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.player-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 300;
+	background: var(--bg, #09090b);
 }

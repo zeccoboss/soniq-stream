@@ -1,12 +1,28 @@
 import { store } from "@zecco/store";
 import CreateElement from "@zecco/utils/dom/create-element.js";
 import TRACK_COVER from "@zecco/assets/images/track-cover.png";
+import { createMarquee } from "@zecco/pages/Player/marquee.js";
+import { trackService } from "@zecco/services/api/track.service.js";
+import { toast } from "@zecco/components/Toast/Toast.js";
 
 const formatTime = (seconds) => {
-	if (!seconds || isNaN(seconds) || seconds < 0) return "0:00";
+	if (!seconds || Number.isNaN(seconds) || seconds < 0) return "0:00";
 	const mins = Math.floor(seconds / 60);
 	const secs = Math.floor(seconds % 60);
 	return `${mins}:${secs.toString().padStart(2, "0")}`;
+};
+
+const SPINNER = `
+	<svg class="player-spinner" width="16" height="16" viewBox="0 0 24 24" fill="none"
+		style="animation: spin 1s linear infinite;">
+		<circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5"
+			stroke-dasharray="45" stroke-linecap="round"/>
+	</svg>`;
+
+const clamp01 = (n) => Math.min(1, Math.max(0, n));
+
+const setText = (el, text) => {
+	if (el && el.textContent !== text) el.textContent = text;
 };
 
 const FooterDesktop = () => {
@@ -54,6 +70,29 @@ const FooterDesktop = () => {
    `;
 
 	const el = footerInstance.getElement();
+	const likeControl = el.querySelector(".player-like");
+	likeControl?.setAttribute("role", "button");
+	likeControl?.setAttribute("tabindex", "0");
+	likeControl?.setAttribute("aria-label", "Like track");
+	let isOpeningFullPlayer = false;
+	el.addEventListener("click", (event) => {
+		if (
+			!store.player.currentTrack ||
+			event.target.closest("button, .player-like, .queue-btn, .vol, .track") ||
+			isOpeningFullPlayer
+		) return;
+		isOpeningFullPlayer = true;
+		import("@zecco/pages/Player/PlayerPage.js")
+			.then(({ openPlayerOverlay }) => openPlayerOverlay())
+			.finally(() => { isOpeningFullPlayer = false; });
+	});
+	// The footer hides by sliding down AND collapsing its own grid row
+	// (negative bottom margin equal to its height), so the page above
+	// grows smoothly into the freed space. CSS needs the height for that.
+	const heightObserver = new ResizeObserver(() => {
+		el.style.setProperty("--footer-h", `${el.offsetHeight}px`);
+	});
+	heightObserver.observe(el);
 
 	const thumb = el.querySelector("#f-thumb");
 	const title = el.querySelector("#f-title");
@@ -71,207 +110,296 @@ const FooterDesktop = () => {
 	const volFill = el.querySelector("#f-vol-fill");
 	const volIcon = el.querySelector("#f-vol-icon i");
 
+	// Long titles / artists scroll instead of wrapping or blowing out the layout
+	const titleLine = createMarquee(title);
+	const artistLine = createMarquee(artist);
+
 	let animationFrameId = null;
 	let isDraggingProgress = false;
 
-	const updateProgressFrame = () => {
-		if (!store.player.isPlaying || isDraggingProgress) return;
+	// ── Renderers: each one draws ONE thing, straight from store state ──
 
-		const currentProgress = store.player.progress;
-		const duration = store.player.duration || 1;
-		const progressPercent = (currentProgress / duration) * 100;
-
-		curTimeEl.textContent = formatTime(currentProgress);
-		progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
-
-		animationFrameId = requestAnimationFrame(updateProgressFrame);
-	};
-
-	const startProgressLoop = () => {
-		if (animationFrameId) cancelAnimationFrame(animationFrameId);
-		updateProgressFrame();
-	};
-
-	const stopProgressLoop = () => {
-		if (animationFrameId) {
-			cancelAnimationFrame(animationFrameId);
-			animationFrameId = null;
-		}
-	};
-
-	const render = () => {
+	const renderTrack = () => {
 		const track = store.player.currentTrack;
-		const isPlaying = store.player.isPlaying;
-		const isShuffle = store.player.isShuffle;
-		const repeatMode = store.player.repeatMode;
+		// no track (fresh load, or the store was cleared): footer stays hidden
+		el.classList.toggle("player--empty", !track);
+		const cover = track?.coverUrl ?? track?.cover ?? TRACK_COVER;
+		if (thumb.getAttribute("src") !== cover) thumb.src = cover;
+		titleLine.set(track ? (track.title ?? "—") : "No track selected");
+		artistLine.set(track ? (track.artist ?? "—") : "Unknown artist");
+		likeControl?.classList.toggle("liked", Boolean(track?.isLiked));
+		likeControl?.setAttribute("aria-pressed", String(Boolean(track?.isLiked)));
+		const icon = likeControl?.querySelector("i");
+		if (icon) icon.className = `bi bi-heart${track?.isLiked ? "-fill" : ""}`;
+	};
+
+	const toggleLike = async () => {
+		const track = store.player.currentTrack;
+		if (!track?.uuid) return;
+		if (!store.auth?.isLoggedIn) {
+			toast({ message: "Log in to like tracks.", type: "info" });
+			return;
+		}
+		if (likeControl?.getAttribute("aria-busy") === "true") return;
+		likeControl?.setAttribute("aria-busy", "true");
+		try {
+			const res = await trackService.likeTrack(track.uuid);
+			track.isLiked = Boolean(res?.liked);
+			renderTrack();
+		} catch (error) {
+			toast({ message: error?.message || "Couldn't update your likes.", type: "error" });
+		} finally {
+			likeControl?.setAttribute("aria-busy", "false");
+		}
+	};
+	likeControl?.addEventListener("click", (event) => {
+		event.stopPropagation();
+		toggleLike();
+	});
+	likeControl?.addEventListener("keydown", (event) => {
+		if (event.key === "Enter" || event.key === " ") {
+			event.preventDefault();
+			toggleLike();
+		}
+	});
+
+	// Progress bar + times. While a track is loading the store reports
+	// duration 0, so that's the "full shimmer" state. A mid-song rebuffer
+	// keeps its position and only shimmers.
+	const renderProgress = () => {
+		if (isDraggingProgress) return;
+
+		const { progress, duration, isLoading } = store.player;
+		trackContainer.classList.toggle("shimmer-loading", isLoading);
+
+		if (isLoading && !duration) {
+			progressFill.style.width = "100%";
+			setText(curTimeEl, "--:--");
+			setText(totTimeEl, "--:--");
+			return;
+		}
+
+		const pct = duration ? clamp01(progress / duration) * 100 : 0;
+		progressFill.style.width = `${pct}%`;
+		setText(curTimeEl, formatTime(progress));
+		setText(totTimeEl, formatTime(duration));
+	};
+
+	const renderPlayButton = () => {
+		const { isPlaying, isLoading } = store.player;
+		const state = isLoading ? "loading" : isPlaying ? "playing" : "paused";
+		if (playBtn.dataset.state === state) return;
+		playBtn.dataset.state = state;
+		playBtn.setAttribute("aria-busy", String(isLoading));
+		playBtn.innerHTML = isLoading
+			? SPINNER
+			: `<i class="bi bi-${isPlaying ? "pause-fill" : "play-fill"}"></i>`;
+	};
+
+	const renderModes = () => {
+		shuffleBtn.classList.toggle("active", store.player.isShuffle);
+
+		const mode = store.player.repeatMode;
+		repeatBtn.classList.toggle("active", mode !== "none");
+		if (repeatBtn.dataset.mode !== mode) {
+			repeatBtn.dataset.mode = mode;
+			repeatBtn.innerHTML = `<i class="bi bi-repeat${mode === "one" ? "-1" : ""}"></i>`;
+		}
+	};
+
+	const renderVolume = () => {
 		const volume = store.player.volume;
-
-		if (track) {
-			thumb.src = track.cover || TRACK_COVER;
-			title.textContent = track.title;
-			artist.textContent = track.artist;
-			if (!isDraggingProgress)
-				totTimeEl.textContent = formatTime(store.player.duration);
-		} else {
-			thumb.src = TRACK_COVER;
-			title.textContent = "No track selected";
-			artist.textContent = "Unknown artist";
-			totTimeEl.textContent = "0:00";
-			curTimeEl.textContent = "0:00";
-			progressFill.style.width = "0%";
-		}
-
-		playBtn.innerHTML = `<i class="bi bi-${isPlaying ? "pause-fill" : "play-fill"}"></i>`;
-
-		if (isShuffle) shuffleBtn.classList.add("active");
-		else shuffleBtn.classList.remove("active");
-
-		if (repeatMode === "one") {
-			repeatBtn.innerHTML = `<i class="bi bi-repeat-1"></i>`;
-			repeatBtn.classList.add("active");
-		} else if (repeatMode === "all") {
-			repeatBtn.innerHTML = `<i class="bi bi-repeat"></i>`;
-			repeatBtn.classList.add("active");
-		} else {
-			repeatBtn.innerHTML = `<i class="bi bi-repeat"></i>`;
-			repeatBtn.classList.remove("active");
-		}
-
 		volFill.style.width = `${volume * 100}%`;
 		if (volume === 0) volIcon.className = "bi bi-volume-mute-fill";
 		else if (volume < 0.5) volIcon.className = "bi bi-volume-down-fill";
 		else volIcon.className = "bi bi-volume-up-fill";
-
-		if (isPlaying && !isDraggingProgress) {
-			startProgressLoop();
-		} else if (!isPlaying && !isDraggingProgress) {
-			stopProgressLoop();
-			const duration = store.player.duration || 1;
-			curTimeEl.textContent = formatTime(store.player.progress);
-			const progressPercent = (store.player.progress / duration) * 100;
-			progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
-		}
 	};
 
-	const handleLoadingState = (isLoading) => {
-		if (isLoading) {
-			trackContainer.classList.add("shimmer-loading");
-			progressFill.style.width = "100%";
-			curTimeEl.textContent = "--:--";
-			totTimeEl.textContent = "--:--";
-		} else {
-			trackContainer.classList.remove("shimmer-loading");
-			progressFill.style.width = "0%";
-			render();
-		}
+	// ── Progress loop (smooth bar while audio plays) ────────────────
+	const tick = () => {
+		renderProgress();
+		animationFrameId = requestAnimationFrame(tick);
 	};
 
-	// ── Interactive Seeking Engine (Scrubbing Layer) ────────────────
+	const startProgressLoop = () => {
+		if (!animationFrameId) animationFrameId = requestAnimationFrame(tick);
+	};
+
+	const stopProgressLoop = () => {
+		if (!animationFrameId) return;
+		cancelAnimationFrame(animationFrameId);
+		animationFrameId = null;
+	};
+
+	const syncProgressLoop = () => {
+		if (store.player.isPlaying) startProgressLoop();
+		else stopProgressLoop();
+	};
+
+	// ── Seeking (pointer events: mouse, touch and pen, one code path) ──
 	const calculateScrubPercentage = (clientX) => {
 		const rect = trackContainer.getBoundingClientRect();
-		const offsetX = clientX - rect.left;
-		return Math.min(1, Math.max(0, offsetX / rect.width));
+		return rect.width ? clamp01((clientX - rect.left) / rect.width) : 0;
 	};
 
 	const updateVisualScrub = (clientX) => {
-		if (!store.player.currentTrack) return 0;
+		const duration = store.player.duration;
 		const percentage = calculateScrubPercentage(clientX);
 		progressFill.style.width = `${percentage * 100}%`;
-		curTimeEl.textContent = formatTime(percentage * store.player.duration);
-		return percentage;
+		setText(curTimeEl, formatTime(percentage * duration));
 	};
 
-	const handleProgressMouseDown = (e) => {
-		if (!store.player.currentTrack || store.player.isLoading) return;
+	trackContainer.style.touchAction = "none";
 
+	const onSeekDown = (e) => {
+		if (e.button !== 0) return;
+		// nothing to seek in until the track's duration is known
+		if (!store.player.currentTrack || !store.player.duration) return;
+		store.player.ensureAudioContext();
 		isDraggingProgress = true;
-		stopProgressLoop();
-		updateVisualScrub(e.clientX);
-
-		document.addEventListener("mousemove", handleProgressMouseMove);
-		document.addEventListener("mouseup", handleProgressMouseUp);
-	};
-
-	const handleProgressMouseMove = (e) => {
-		if (!isDraggingProgress) return;
+		trackContainer.setPointerCapture(e.pointerId);
 		updateVisualScrub(e.clientX);
 	};
 
-	const handleProgressMouseUp = (e) => {
+	const onSeekMove = (e) => {
+		if (isDraggingProgress) updateVisualScrub(e.clientX);
+	};
+
+	const onSeekUp = (e) => {
 		if (!isDraggingProgress) return;
 		isDraggingProgress = false;
-
-		const percentage = calculateScrubPercentage(e.clientX);
-		const targetSeconds = percentage * store.player.duration;
-
-		store.player.seekTo(targetSeconds);
-
-		document.removeEventListener("mousemove", handleProgressMouseMove);
-		document.removeEventListener("mouseup", handleProgressMouseUp);
-
-		if (store.player.isPlaying) {
-			startProgressLoop();
+		const duration = store.player.duration;
+		if (duration) {
+			store.player.seekTo(calculateScrubPercentage(e.clientX) * duration);
 		}
+		renderProgress();
 	};
 
-	const handleVolumeModification = (e) => {
+	const onSeekCancel = () => {
+		if (!isDraggingProgress) return;
+		isDraggingProgress = false;
+		renderProgress();
+	};
+
+	// ── Volume (click AND drag) ─────────────────────────────────────
+	let isDraggingVolume = false;
+	volTrack.style.touchAction = "none";
+
+	const setVolumeAt = (clientX) => {
 		const rect = volTrack.getBoundingClientRect();
-		const clickX = e.clientX - rect.left;
-		const calculatedVolume = Math.min(1, Math.max(0, clickX / rect.width));
-		store.player.volume = calculatedVolume;
+		if (!rect.width) return;
+		store.player.volume = clamp01((clientX - rect.left) / rect.width);
 	};
 
-	// ── Core Event Bindings ──────────────────────────────────────────
-	const onTrackChange = () => render();
-	const onPlayStateChange = () => render();
-	const onVolumeChange = () => render();
-	const onQueueChange = () => render();
-	const onRepeatChange = () => render();
-	const onLoadingChange = (isLoading) => handleLoadingState(isLoading);
-	const onSeek = () => {
-		if (isDraggingProgress) return;
-		const duration = store.player.duration || 1;
-		curTimeEl.textContent = formatTime(store.player.progress);
-		const progressPercent = (store.player.progress / duration) * 100;
-		progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
+	const onVolDown = (e) => {
+		if (e.button !== 0) return;
+		isDraggingVolume = true;
+		volTrack.setPointerCapture(e.pointerId);
+		setVolumeAt(e.clientX);
+	};
+	const onVolMove = (e) => {
+		if (isDraggingVolume) setVolumeAt(e.clientX);
+	};
+	const onVolEnd = () => {
+		isDraggingVolume = false;
 	};
 
-	store.player.on("player_store:track_changed", onTrackChange);
-	store.player.on("player_store:play_state_changed", onPlayStateChange);
-	store.player.on("player_store:volume_changed", onVolumeChange);
-	store.player.on("player_store:queue_changed", onQueueChange);
-	store.player.on("player_store:repeat_changed", onRepeatChange);
-	store.player.on("player_store:track_loading", onLoadingChange);
-	store.player.on("player_store:seeked", onSeek);
+	// ── Store subscriptions ─────────────────────────────────────────
+	const subscriptions = [];
+	const subscribe = (event, handler) => {
+		store.player.on(event, handler);
+		subscriptions.push([event, handler]);
+	};
 
-	el.addEventListener("click", (e) => {
-		if (e.target.closest("#btn-play")) store.player.togglePlay();
-		if (e.target.closest("#btn-next")) store.player.nextTrack();
-		if (e.target.closest("#btn-prev")) store.player.prevTrack();
-		if (e.target.closest("#btn-shuffle")) store.player.toggleShuffle();
-		if (e.target.closest("#btn-loop")) store.player.toggleRepeat();
+	subscribe("player_store:track_changed", () => {
+		renderTrack();
+		renderPlayButton();
+		renderProgress();
+		syncProgressLoop();
 	});
 
-	volTrack.addEventListener("click", handleVolumeModification);
-	trackContainer.addEventListener("mousedown", handleProgressMouseDown);
+	const onPlaybackStateChange = () => {
+		renderPlayButton();
+		renderProgress();
+		syncProgressLoop();
+	};
+	subscribe("player_store:play_state_changed", onPlaybackStateChange);
+	subscribe("player_store:track_loading", onPlaybackStateChange);
 
-	render();
-	handleLoadingState(store.player.isLoading);
+	// duration arrives after the track is ready; without this the total
+	// time stayed 0:00 for a track that loaded paused
+	subscribe("player_store:duration_changed", renderProgress);
+	subscribe("player_store:seeked", renderProgress);
+	subscribe("player_store:progress", () => {
+		if (!animationFrameId) renderProgress(); // the loop covers it while playing
+	});
+
+	subscribe("player_store:volume_changed", renderVolume);
+	subscribe("player_store:repeat_changed", renderModes);
+	subscribe("player_store:queue_changed", renderModes); // also fires on shuffle
+
+	// ── DOM listeners ───────────────────────────────────────────────
+	const onClick = (e) => {
+		if (e.target.closest("#btn-play")) {
+			store.player.ensureAudioContext();
+			store.player.togglePlay();
+		}
+		if (e.target.closest("#btn-next")) {
+			store.player.ensureAudioContext();
+			store.player.nextTrack();
+		}
+		if (e.target.closest("#btn-prev")) {
+			store.player.ensureAudioContext();
+			store.player.prevTrack();
+		}
+		if (e.target.closest("#btn-shuffle")) store.player.toggleShuffle();
+		if (e.target.closest("#btn-loop")) store.player.toggleRepeat();
+		if (e.target.closest("#f-vol-icon")) store.player.toggleMute();
+	};
+	el.addEventListener("click", onClick);
+
+	trackContainer.addEventListener("pointerdown", onSeekDown);
+	trackContainer.addEventListener("pointermove", onSeekMove);
+	trackContainer.addEventListener("pointerup", onSeekUp);
+	trackContainer.addEventListener("pointercancel", onSeekCancel);
+	trackContainer.addEventListener("lostpointercapture", onSeekCancel);
+
+	volTrack.addEventListener("pointerdown", onVolDown);
+	volTrack.addEventListener("pointermove", onVolMove);
+	volTrack.addEventListener("pointerup", onVolEnd);
+	volTrack.addEventListener("pointercancel", onVolEnd);
+	volTrack.addEventListener("lostpointercapture", onVolEnd);
+
+	// ── Initial paint (mounted mid-playback is fine) ────────────────
+	renderTrack();
+	renderModes();
+	renderVolume();
+	renderPlayButton();
+	renderProgress();
+	syncProgressLoop();
 
 	el.cleanup = () => {
 		stopProgressLoop();
-		volTrack.removeEventListener("click", handleVolumeModification);
-		trackContainer.removeEventListener("mousedown", handleProgressMouseDown);
-		document.removeEventListener("mousemove", handleProgressMouseMove);
-		document.removeEventListener("mouseup", handleProgressMouseUp);
+		heightObserver.disconnect();
+		titleLine.destroy();
+		artistLine.destroy();
 
-		store.player.off("player_store:track_changed", onTrackChange);
-		store.player.off("player_store:play_state_changed", onPlayStateChange);
-		store.player.off("player_store:volume_changed", onVolumeChange);
-		store.player.off("player_store:queue_changed", onQueueChange);
-		store.player.off("player_store:repeat_changed", onRepeatChange);
-		store.player.off("player_store:track_loading", onLoadingChange);
-		store.player.off("player_store:seeked", onSeek);
+		el.removeEventListener("click", onClick);
+		trackContainer.removeEventListener("pointerdown", onSeekDown);
+		trackContainer.removeEventListener("pointermove", onSeekMove);
+		trackContainer.removeEventListener("pointerup", onSeekUp);
+		trackContainer.removeEventListener("pointercancel", onSeekCancel);
+		trackContainer.removeEventListener("lostpointercapture", onSeekCancel);
+		volTrack.removeEventListener("pointerdown", onVolDown);
+		volTrack.removeEventListener("pointermove", onVolMove);
+		volTrack.removeEventListener("pointerup", onVolEnd);
+		volTrack.removeEventListener("pointercancel", onVolEnd);
+		volTrack.removeEventListener("lostpointercapture", onVolEnd);
+
+		for (const [event, handler] of subscriptions) {
+			store.player.off(event, handler);
+		}
+		subscriptions.length = 0;
 	};
 
 	return el;

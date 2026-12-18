@@ -106,21 +106,18 @@ const toast = ({
 	el.dataset.id = id;
 
 	el.innerHTML = `
-		<div class="toast-icon">
-			<i class="bi ${icon}"></i>
-		</div>
-		<span class="toast-message">${message}</span>
+		<div class="toast-icon"><i class="bi ${icon}"></i></div>
+		<span class="toast-message"></span>
 		<div class="toast-right">
-			${
-				action
-					? `<button class="toast-action-btn" type="button">${action.label}</button>`
-					: ""
-			}
+			${action ? `<button class="toast-action-btn" type="button"></button>` : ""}
 			<button class="toast-close-btn" type="button" aria-label="Dismiss">
 				<i class="bi bi-x"></i>
 			</button>
 		</div>
 	`;
+
+	el.querySelector(".toast-message").textContent = message;
+	if (action) el.querySelector(".toast-action-btn").textContent = action.label;
 
 	// Wire action button
 	if (action) {

@@ -4,6 +4,9 @@ import {
 	formatTrackCount,
 	isOwnerOfPlaylist,
 	hasSavedPlaylist,
+	getPlaylistImageUrl,
+	getPlaylistTrackTitle,
+	getPlaylistTrackArtist,
 } from "./playlist.helpers.js";
 import "./Playlist.styles.css";
 
@@ -25,12 +28,12 @@ export const PlaylistDesktop = async ({ state, playlist, ctx }) => {
 		<div class="playlist-track-row" data-playlist-track-index="${i}">
 			<span class="playlist-track-num">${i + 1}</span>
 			<div class="playlist-track-cover">
-				<img src="${t.cover?.storage?.baseUrl ?? ""}" alt="" onerror="this.style.display='none'" />
+			<img src="${getPlaylistImageUrl(t.cover)}" alt="" onerror="this.style.display='none'" />
 				<i class="bi bi-music-note-beamed"></i>
 			</div>
 			<div class="playlist-track-info">
-				<p class="playlist-track-title">${t.title}</p>
-				<p class="playlist-track-artist">${t.artist}</p>
+				<p class="playlist-track-title">${getPlaylistTrackTitle(t)}</p>
+				<p class="playlist-track-artist">${getPlaylistTrackArtist(t)}</p>
 			</div>
 		</div>
 	`;
@@ -51,8 +54,8 @@ export const PlaylistDesktop = async ({ state, playlist, ctx }) => {
 					<div class="playlist-hero">
 						<div class="playlist-cover-lg">
 							${
-								playlist.cover?.storage?.baseUrl
-									? `<img src="${playlist.cover.storage.baseUrl}" alt="" />`
+				getPlaylistImageUrl(playlist.cover)
+					? `<img src="${getPlaylistImageUrl(playlist.cover)}" alt="" />`
 									: `<i class="bi bi-music-note-list"></i>`
 							}
 						</div>
@@ -64,7 +67,7 @@ export const PlaylistDesktop = async ({ state, playlist, ctx }) => {
 							<h1 class="playlist-name">${playlist.name}</h1>
 							${playlist.description ? `<p class="playlist-description">${playlist.description}</p>` : ""}
 							<div class="playlist-meta-row" data-playlist-creator>
-								<img src="${playlist.user?.avatar?.storage?.baseUrl ?? ""}" alt=""
+							<img src="${getPlaylistImageUrl(playlist.user?.avatar)}" alt=""
 									class="playlist-creator-avatar" onerror="this.style.visibility='hidden'" />
 								<span class="playlist-creator-name">${playlist.user?.username ?? "Unknown"}</span>
 								<span class="playlist-meta-dot"></span>

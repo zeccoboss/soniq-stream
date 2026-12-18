@@ -1,49 +1,40 @@
 import { trackService } from "@zecco/services/api/track.service";
+import { libraryService } from "@zecco/services/api/library.service";
+import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
 
 /**
- * PlayerStore — Audio playback engine with full Media Session support
+ * PlayerStore — audio playback engine with Media Session (SMTC) support
  *
- * SMTC (System Media Transport Controls):
- * ──────────────────────────────────────
- * On Windows, macOS, iOS, and Android, the browser shows a notification
- * with playback controls. These buttons (play, pause, next, prev, seek)
- * are wired via the Media Session API.
- *
- * Key fixes in this version:
- *
- * 1. SMTC next/prev buttons now call ensureAudioContext() before the
- *    playback method, ensuring the gesture is inside the handler.
- *
- * 2. playbackState is set to "playing" or "paused" so the SMTC UI
- *    reflects the actual playback state correctly.
- *
- * 3. setPositionState() is called on every progress event so the
- *    SMTC scrubber bar shows the correct position in real-time.
- *
- * 4. Background playback audio mute fix: When the browser tab is
- *    hidden/minimized, we explicitly resume the AudioContext on the
- *    next play() call, and we DON'T pause automatically. This keeps
- *    audio flowing when the app is in the background.
- *
- * 5. Added visibilitychange listener that re-resumes the AudioContext
- *    when the tab becomes visible again, ensuring smooth continuation.
- *
- * Background playback audio mute root cause:
- * ──────────────────────────────────────────
- * When a tab is hidden, the browser automatically suspends the AudioContext
- * for battery savings. If we don't explicitly resume it, the <audio>
- * element plays but the Web Audio graph stays silent → sound dies in
- * background. The fix: always await audioCtx.resume() in play() and
- * also inside the visibilitychange handler when the tab comes back.
+ * Design rules
+ * ────────────
+ * 1. QUEUE = paper playlist, #queueIndex = finger pointing at a line.
+ *    next / prev / playAt ONLY move the finger. They never splice, sort
+ *    or replace the array.
+ * 2. The queue only changes through: loadTrack, loadQueue, playNext,
+ *    addToQueue, toggleShuffle, clear.
+ * 3. Nothing outside this class ever receives the internal arrays.
+ *    Getters and events hand out copies.
+ * 4. Every async load is tagged with a session id. If a newer load
+ *    starts, the older one quietly dies and never touches state.
+ * 5. Track uuids in a queue are assumed unique (loadQueue dedupes).
  */
+
+const SYNC_DEBOUNCE_MS = 500;
+const SYNC_HEARTBEAT_MS = 30_000;
+const STREAM_URL_TTL_MS = 5 * 60 * 1000;
+const STREAM_CACHE_MAX = 20;
+const MAX_CONSECUTIVE_FAILURES = 3;
+const CAN_PLAY_TIMEOUT_MS = 10_000;
+const HISTORY_MAX = 200;
+const PREV_RESTART_THRESHOLD_S = 3;
 
 class PlayerStore extends BaseStore {
 	// ── Queue / track ────────────────────────────────────────
 	#currentTrack = null;
-	#originalQueue = [];
-	#queue = [];
+	#originalQueue = []; // un-shuffled order
+	#queue = []; // live order (shuffled when shuffle is on)
 	#queueIndex = 0;
 
 	// ── Playback state ────────────────────────────────────────
@@ -64,27 +55,34 @@ class PlayerStore extends BaseStore {
 	#sourceNode = null;
 	#gainNode = null;
 	#analyserNode = null;
+	#graphFailed = false;
 
-	// ── iOS unlock ────────────────────────────────────────────
-	#audioUnlocked = false;
-
-	// ── Stability / abort ────────────────────────────────────
+	// ── Load / abort bookkeeping ──────────────────────────────
 	#sessionId = 0;
-	#syncing = false;
-	#prefetchCache = new Map();
+	#preparingSession = 0; // non-zero while a track is being loaded
+	#autoplayIntent = false; // "should it play when ready?"
+	#pendingStartAt = 0; // seconds to jump to once loaded
+	#recoverAttempts = 0;
+	#failures = 0; // consecutive load failures
+	#prefetchCache = new Map(); // uuid -> { url, ts }
 	#broadcastChannel = null;
+	#remotePause = false;
 
 	// ── Smart features ────────────────────────────────────────
 	#smartAutoplay = false;
 	#playHistory = [];
 
+	// ── Play counting ─────────────────────────────────────────
+	#playRecordedFor = null; // uuid already reported to the server
+
 	// ── Sleep timer ───────────────────────────────────────────
 	#sleepTimeoutId = null;
-	#sleepTimeRemaining = 0;
+	#sleepEndsAt = 0;
 
 	// ── DB sync ───────────────────────────────────────────────
-	#dbSyncIntervalId = null;
-	#SYNC_HEARTBEAT_MS = 30000;
+	#syncTimerId = null;
+	#heartbeatId = null;
+	#restoreStarted = false;
 
 	constructor() {
 		super();
@@ -93,27 +91,11 @@ class PlayerStore extends BaseStore {
 		this.#setupCrossTabCommunication();
 		this.#setupNetworkListeners();
 		this.#setupMediaSessionControls();
+		this.#setupLifecycleListeners();
 
-		this.volume = this.storageGet("volume") ?? 1;
-
-		window.addEventListener("beforeunload", () => this.#handleUnload());
-
-		// ── Background playback fix ────────────────────────────
-		// When tab becomes visible again after being minimized,
-		// resume the AudioContext so audio doesn't stay muted.
-		document.addEventListener("visibilitychange", () => {
-			if (document.visibilityState === "visible") {
-				// Tab is now visible — ensure audio context is running
-				if (this.#audioCtx && this.#audioCtx.state === "suspended") {
-					this.#audioCtx.resume().catch(() => {});
-				}
-				this.#syncPlayState();
-			} else {
-				// Tab is now hidden — don't pause, just let it play in background
-				// The browser will suspend the context for battery, but we'll
-				// resume it when the user comes back.
-			}
-		});
+		const raw = this.storageGet("volume");
+		const saved = raw == null ? NaN : Number(raw);
+		this.volume = Number.isFinite(saved) ? saved : 1;
 	}
 
 	// ═══════════════════════════════════════════════════════════
@@ -121,95 +103,197 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	#setupAudio() {
-		this.#audio.preload = "metadata";
-		this.#audio.crossOrigin = "anonymous";
-		this.#audio.setAttribute("playsinline", "");
+		const audio = this.#audio;
+		audio.preload = "metadata";
+		audio.crossOrigin = "anonymous";
+		audio.setAttribute("playsinline", "");
 
-		this.#audio.addEventListener("ended", () => {
+		audio.addEventListener("ended", () => {
+			this.#playRecordedFor = null; // so "repeat one" counts every loop
 			this.markCompleted();
 			if (this.#repeatMode === "one") {
 				this.seekTo(0);
 				this.play();
 				return;
 			}
-			this.nextTrack();
+			this.nextTrack({ auto: true });
 		});
 
-		this.#audio.addEventListener("play", () => {
+		audio.addEventListener("play", () => {
 			this.#isPlaying = true;
-			this.#audioUnlocked = true;
 			this.emit("player_store:play_state_changed", { isPlaying: true });
 			this.#broadcastChannel?.postMessage({ type: "PLAYING" });
+			this.#startHeartbeat();
+			this.#updatePlaybackState();
+			this.#updatePositionState();
+			this.#syncPlayState();
 		});
 
-		this.#audio.addEventListener("pause", () => {
+		audio.addEventListener("playing", () => {
+			this.#failures = 0;
+			this.#recoverAttempts = 0;
+			this.#setLoading(false);
+		});
+
+		audio.addEventListener("pause", () => {
 			this.#isPlaying = false;
 			this.emit("player_store:play_state_changed", { isPlaying: false });
+			this.#stopHeartbeat();
+			this.#updatePlaybackState();
+			this.#updatePositionState();
+			// A pause caused by another tab must not write to the DB,
+			// or it can overwrite the other tab's "playing" state.
+			if (this.#remotePause) this.#remotePause = false;
+			else this.#syncPlayState();
 		});
 
-		this.#audio.addEventListener("waiting", () => {
-			this.#isLoading = true;
-			this.emit("player_store:track_loading", true);
+		audio.addEventListener("waiting", () => this.#setLoading(true));
+
+		audio.addEventListener("canplay", () => {
+			if (!this.#preparingSession) this.#setLoading(false);
 		});
 
-		this.#audio.addEventListener("canplay", () => {
-			this.#isLoading = false;
-			this.emit("player_store:track_loading", false);
-		});
+		audio.addEventListener("error", () => this.#handleMediaError());
 
-		this.#audio.addEventListener("error", (e) => {
-			console.warn("[PlayerStore] Audio element error:", e);
-		});
-
-		this.#audio.addEventListener("timeupdate", () => {
+		audio.addEventListener("timeupdate", () => {
 			this.emit("player_store:progress", this.progress);
+			this.#maybeRecordPlay();
+			this.#updatePositionState();
+			// Backup for the sleep timer: setTimeout can be throttled in
+			// background tabs, timeupdate keeps firing while audio plays.
+			if (this.#sleepEndsAt && Date.now() >= this.#sleepEndsAt) {
+				this.#fireSleep();
+			}
+		});
+
+		audio.addEventListener("loadedmetadata", () =>
+			this.#updatePositionState(),
+		);
+		audio.addEventListener("durationchange", () => {
+			if (this.#preparingSession) return; // announced when the track is ready
+			this.#updatePositionState();
+			this.emit("player_store:duration_changed", this.duration);
 		});
 	}
 
+	#setLoading(value) {
+		if (this.#isLoading === value) return;
+		this.#isLoading = value;
+		this.emit("player_store:track_loading", value);
+	}
+
+	// Counts a play once it has been listened to for a while.
+	// Runs on every timeupdate, so the guards at the top keep it cheap.
+	#maybeRecordPlay() {
+		const track = this.#currentTrack;
+		if (
+			!track ||
+			this.#playRecordedFor === track.uuid ||
+			!this.#isAuthenticated()
+		) {
+			return;
+		}
+
+		// 30 seconds, or halfway for very short tracks
+		const threshold = Math.min(30, (this.duration || 60) / 2);
+		if (this.progress < threshold) return;
+
+		this.#playRecordedFor = track.uuid;
+		libraryService.recordPlay(track.uuid).catch(() => {}); // non-critical
+	}
+
+	// An expired signed stream URL or a dropped connection ends up here.
+	// Try ONE silent reload from the same position before giving up.
+	#handleMediaError() {
+		const err = this.#audio.error;
+		console.warn("[PlayerStore] Audio element error:", err);
+
+		if (
+			!this.#currentTrack ||
+			this.#preparingSession ||
+			!this.#audio.getAttribute("src")
+		) {
+			return;
+		}
+
+		const wasPlaying = !this.#audio.paused || this.#isPlaying;
+
+		if (navigator.onLine === false) {
+			this.#wasPlayingBeforeOffline = wasPlaying;
+			return;
+		}
+
+		if (this.#recoverAttempts >= 1) return;
+		this.#recoverAttempts++;
+		this.#reloadCurrent(wasPlaying);
+	}
+
+	async #reloadCurrent(shouldPlay) {
+		const track = this.#currentTrack;
+		if (!track) return;
+		const position = this.progress;
+		this.#prefetchCache.delete(track.uuid);
+		await this.prepare(track, false, shouldPlay, position);
+	}
+
 	// ═══════════════════════════════════════════════════════════
-	// WEB AUDIO CONTEXT — MOBILE-SAFE INITIALISATION
+	// WEB AUDIO CONTEXT
 	// ═══════════════════════════════════════════════════════════
 
 	ensureAudioContext() {
-		// ── 1. Build the context once ─────────────────────────
-		if (!this.#audioCtx) {
-			const AudioContextClass =
-				window.AudioContext || window.webkitAudioContext;
-			this.#audioCtx = new AudioContextClass();
+		if (!this.#audioCtx && !this.#graphFailed) {
+			let ctx = null;
+			try {
+				const AudioContextClass =
+					window.AudioContext || window.webkitAudioContext;
+				ctx = new AudioContextClass();
 
-			this.#sourceNode = this.#audioCtx.createMediaElementSource(
-				this.#audio,
-			);
-			this.#gainNode = this.#audioCtx.createGain();
-			this.#analyserNode = this.#audioCtx.createAnalyser();
+				const source = ctx.createMediaElementSource(this.#audio);
+				const gain = ctx.createGain();
+				const analyser = ctx.createAnalyser();
 
-			this.#sourceNode.connect(this.#analyserNode);
-			this.#analyserNode.connect(this.#gainNode);
-			this.#gainNode.connect(this.#audioCtx.destination);
+				source.connect(analyser);
+				analyser.connect(gain);
+				gain.connect(ctx.destination);
 
-			this.#gainNode.gain.value = this.#volume;
+				this.#audioCtx = ctx;
+				this.#sourceNode = source;
+				this.#gainNode = gain;
+				this.#analyserNode = analyser;
+
+				// Once the graph owns the sound, volume lives on the gain
+				// node only. If both the element and the gain are turned
+				// down, volume gets applied twice (0.5 becomes 0.25), and
+				// iOS ignores audio.volume anyway.
+				this.#gainNode.gain.value = this.#volume;
+				this.#audio.volume = 1;
+			} catch (err) {
+				// The element then plays natively, just without analyser/gain.
+				console.warn("[PlayerStore] Web Audio setup failed:", err);
+				this.#graphFailed = true;
+				ctx?.close?.().catch(() => {});
+			}
 		}
 
-		// ── 2. Always resume — may be suspended by browser ───
-		if (this.#audioCtx.state === "suspended") {
+		// Browsers suspend the context (hidden tab, iOS interruptions).
+		// Never await this: on iOS the promise can stay pending until a
+		// gesture, and awaiting it would freeze play().
+		if (this.#audioCtx && this.#audioCtx.state !== "running") {
 			this.#audioCtx.resume().catch(() => {});
 		}
+	}
 
-		// ── 3. Unlock the <audio> element on iOS ─────────────
-		if (!this.#audioUnlocked) {
-			const silentUnlock = this.#audio.play();
-			if (silentUnlock) {
-				silentUnlock
-					.then(() => {
-						if (!this.#currentTrack || !this.#isPlaying) {
-							this.#audio.pause();
-						}
-						this.#audioUnlocked = true;
-					})
-					.catch(() => {
-						this.#audioUnlocked = true;
-					});
-			}
+	#applyVolume() {
+		if (this.#gainNode && this.#audioCtx) {
+			this.#audio.volume = 1;
+			// short ramp instead of a hard jump, avoids clicks
+			this.#gainNode.gain.setTargetAtTime(
+				this.#volume,
+				this.#audioCtx.currentTime,
+				0.015,
+			);
+		} else {
+			this.#audio.volume = this.#volume;
 		}
 	}
 
@@ -218,129 +302,147 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	#setupCrossTabCommunication() {
-		if ("BroadcastChannel" in window) {
-			this.#broadcastChannel = new BroadcastChannel("soniqstream_player");
-			this.#broadcastChannel.onmessage = (event) => {
-				if (event.data.type === "PLAYING" && this.#isPlaying) {
-					this.pause();
-				}
-			};
-		}
+		if (!("BroadcastChannel" in window)) return;
+
+		this.#broadcastChannel = new BroadcastChannel("soniqstream_player");
+		this.#broadcastChannel.onmessage = (event) => {
+			if (event.data?.type === "PLAYING" && this.#isPlaying) {
+				this.#remotePause = true;
+				this.pause();
+			}
+		};
 	}
 
 	#setupNetworkListeners() {
+		// Going offline does NOT pause anymore: the browser keeps playing
+		// whatever is buffered. We only remember the intent, and if the
+		// stream actually stalled, we reload it from the same spot when
+		// the network is back.
 		on("NETWORK_OFFLINE", () => {
-			console.warn("[PlayerStore] Network lost. Pausing playback.");
-			if (this.#isPlaying) {
-				this.#wasPlayingBeforeOffline = true;
-				this.pause();
-			}
+			this.#wasPlayingBeforeOffline =
+				this.#isPlaying ||
+				(!!this.#preparingSession && this.#autoplayIntent);
 		});
 
 		on("NETWORK_ONLINE", () => {
-			console.log("[PlayerStore] Network restored.");
-			if (this.#wasPlayingBeforeOffline) {
-				this.play();
-				this.#wasPlayingBeforeOffline = false;
-			}
+			if (!this.#wasPlayingBeforeOffline) return;
+			this.#wasPlayingBeforeOffline = false;
+			if (!this.#currentTrack) return;
+
+			const a = this.#audio;
+			const needsReload =
+				!a.getAttribute("src") ||
+				!!a.error ||
+				a.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+
+			if (needsReload && !this.#preparingSession) this.#reloadCurrent(true);
+			else this.play();
 		});
 	}
 
-	/**
-	 * Media Session API (SMTC) setup
-	 *
-	 * SMTC = System Media Transport Controls
-	 * This is the notification/lock-screen player on Windows, macOS, iOS, Android.
-	 *
-	 * Key improvements:
-	 * 1. All action handlers (play, pause, next, prev) call ensureAudioContext()
-	 *    FIRST, before the playback method, ensuring gesture context is alive.
-	 * 2. playbackState is set to reflect the actual playback state so the SMTC
-	 *    UI (button icons) matches reality.
-	 * 3. setPositionState() is called on every progress event, so the scrubber
-	 *    bar in the SMTC UI updates in real-time.
-	 */
+	#setupLifecycleListeners() {
+		document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "visible") {
+				// Tab is back: wake the Web Audio graph if the browser
+				// suspended it, otherwise <audio> plays but nothing is heard.
+				if (this.#isPlaying) this.ensureAudioContext();
+				this.#updatePositionState();
+			} else {
+				// Tab hidden: do NOT pause. Just make sure the latest
+				// position is saved, since mobile browsers may kill the
+				// page without a clean unload.
+				this.#flushSync();
+			}
+		});
+
+		// pagehide is the reliable "leaving" event (beforeunload is
+		// skipped on mobile).
+		window.addEventListener("pagehide", () => this.#handleUnload());
+	}
+
+	// ── Media Session (SMTC) ──────────────────────────────────
+
 	#setupMediaSessionControls() {
 		if (!("mediaSession" in navigator)) return;
 
-		// ── Sync playback state to SMTC UI ─────────────────────
-		const updatePlaybackState = () => {
-			navigator.mediaSession.playbackState = this.#isPlaying
-				? "playing"
-				: "paused";
+		// Handlers run inside the OS button press, so the audio context
+		// is woken up first.
+		const handlers = {
+			play: () => {
+				this.ensureAudioContext();
+				this.play();
+			},
+			pause: () => this.pause(),
+			previoustrack: () => {
+				this.ensureAudioContext();
+				this.prevTrack();
+			},
+			nexttrack: () => {
+				this.ensureAudioContext();
+				this.nextTrack();
+			},
+			seekto: (details) => {
+				if (details.seekTime != null) this.seekTo(details.seekTime);
+			},
 		};
 
-		// Update whenever play/pause changes
-		this.emit("player_store:play_state_changed", updatePlaybackState);
-
-		// Update position scrubber in real-time
-		this.emit("player_store:progress", () => {
-			if (navigator.mediaSession.setPositionState) {
-				navigator.mediaSession.setPositionState({
-					duration: this.duration,
-					playbackRate: 1,
-					position: this.progress,
-				});
+		for (const [action, handler] of Object.entries(handlers)) {
+			try {
+				navigator.mediaSession.setActionHandler(action, handler);
+			} catch {
+				/* action not supported on this browser */
 			}
-		});
+		}
 
-		// ── Action handlers — wired to SMTC buttons ────────────
-		// These are called when the user taps the button in the SMTC UI
-		// (lock screen, notification panel, etc.)
+		this.#updatePlaybackState();
+	}
 
-		navigator.mediaSession.setActionHandler("play", () => {
-			// CRITICAL: ensureAudioContext must be first
-			this.ensureAudioContext();
-			this.play();
-		});
+	#updatePlaybackState() {
+		if (!("mediaSession" in navigator)) return;
+		navigator.mediaSession.playbackState = !this.#currentTrack
+			? "none"
+			: this.#isPlaying
+				? "playing"
+				: "paused";
+	}
 
-		navigator.mediaSession.setActionHandler("pause", () => {
-			this.pause();
-		});
+	#updatePositionState() {
+		if (!("mediaSession" in navigator)) return;
+		if (!navigator.mediaSession.setPositionState) return;
 
-		navigator.mediaSession.setActionHandler("previoustrack", () => {
-			// CRITICAL: ensure context before playback
-			this.ensureAudioContext();
-			this.prevTrack();
-		});
+		const duration = this.duration;
+		// setPositionState throws on NaN / 0 / Infinity durations
+		if (!Number.isFinite(duration) || duration <= 0) return;
 
-		navigator.mediaSession.setActionHandler("nexttrack", () => {
-			// CRITICAL: ensure context before playback
-			this.ensureAudioContext();
-			this.nextTrack();
-		});
-
-		navigator.mediaSession.setActionHandler("seekto", (details) => {
-			if (details.seekTime != null) {
-				this.seekTo(details.seekTime);
-				if (navigator.mediaSession.setPositionState) {
-					navigator.mediaSession.setPositionState({
-						duration: this.duration,
-						playbackRate: 1,
-						position: this.progress,
-					});
-				}
-			}
-		});
-
-		// ── Initialize SMTC playback state ─────────────────────
-		updatePlaybackState();
+		try {
+			navigator.mediaSession.setPositionState({
+				duration,
+				playbackRate: this.#audio.playbackRate || 1,
+				position: Math.min(Math.max(0, this.progress), duration),
+			});
+		} catch {
+			/* ignore bad state */
+		}
 	}
 
 	#updateMediaSessionMetadata(track) {
-		if (!("mediaSession" in navigator) || !track) return;
+		if (!("mediaSession" in navigator)) return;
+
+		if (!track) {
+			navigator.mediaSession.metadata = null;
+			return;
+		}
+
+		const cover = track.coverUrl ?? track.cover;
 
 		navigator.mediaSession.metadata = new MediaMetadata({
 			title: track.title || "Unknown Title",
 			artist: track.artist || "Unknown Artist",
-			artwork: track.coverUrl
+			artwork: cover
 				? [
-						{ src: track.coverUrl, sizes: "96x96", type: "image/jpeg" },
-						{ src: track.coverUrl, sizes: "128x128", type: "image/jpeg" },
-						{ src: track.coverUrl, sizes: "192x192", type: "image/jpeg" },
-						{ src: track.coverUrl, sizes: "256x256", type: "image/jpeg" },
-						{ src: track.coverUrl, sizes: "384x384", type: "image/jpeg" },
-						{ src: track.coverUrl, sizes: "512x512", type: "image/jpeg" },
+						{ src: cover, sizes: "96x96" },
+						{ src: cover, sizes: "256x256" },
+						{ src: cover, sizes: "512x512" },
 					]
 				: [],
 		});
@@ -353,8 +455,9 @@ class PlayerStore extends BaseStore {
 	get currentTrack() {
 		return this.#currentTrack;
 	}
+	// Copy: the UI can sort/splice it all day without touching the store.
 	get queue() {
-		return this.#queue;
+		return [...this.#queue];
 	}
 	get isPlaying() {
 		return this.#isPlaying;
@@ -375,33 +478,32 @@ class PlayerStore extends BaseStore {
 		return this.#isLoading;
 	}
 	get playState() {
-		return this.#playState;
+		return this.#playState ? { ...this.#playState } : null;
 	}
 	get queueIndex() {
 		return this.#queueIndex;
 	}
 	get progress() {
-		return this.#audio.currentTime || 0;
+		// while a track is loading the element still holds the previous one
+		return this.#preparingSession
+			? this.#pendingStartAt
+			: this.#audio.currentTime || 0;
 	}
 	get duration() {
-		return this.#audio.duration || 0;
+		if (this.#preparingSession) return 0;
+		const d = this.#audio.duration;
+		return Number.isFinite(d) ? d : 0;
 	}
 	get sleepTimeRemaining() {
-		return this.#sleepTimeRemaining;
+		return this.#sleepEndsAt
+			? Math.max(0, this.#sleepEndsAt - Date.now())
+			: 0;
 	}
 
 	set volume(value) {
-		if (typeof value !== "number") return;
+		if (typeof value !== "number" || Number.isNaN(value)) return;
 		this.#volume = Math.min(1, Math.max(0, value));
-		this.#audio.volume = this.#volume;
-
-		if (this.#gainNode && this.#audioCtx) {
-			this.#gainNode.gain.setValueAtTime(
-				this.#volume,
-				this.#audioCtx.currentTime,
-			);
-		}
-
+		this.#applyVolume();
 		this.storageSet("volume", this.#volume);
 		this.emit("player_store:volume_changed", this.#volume);
 	}
@@ -423,35 +525,106 @@ class PlayerStore extends BaseStore {
 		return !!this.storageGet("token");
 	}
 
-	async #syncPlayState() {
-		if (this.#syncing) return;
-		this.#syncing = true;
-		setTimeout(() => (this.#syncing = false), 500);
+	async restoreSavedState() {
+		if (this.#restoreStarted || this.#currentTrack) return;
+		this.#restoreStarted = true;
+		try {
+			let state = null;
+			if (this.#isAuthenticated()) {
+				try {
+					const response = await meService.getPlayerState();
+					state = response?.data ?? response;
+				} catch (error) {
+					console.warn("[PlayerStore] Could not restore server play state:", error?.message);
+				}
+			}
 
-		this.#playState = {
+			let track = state?.currentTrack;
+			let progressMs = state?.progressMs ?? 0;
+			if (!track?.uuid) {
+				const local = this.storageGet("play_state");
+				if (local?.trackUuid) {
+					const response = await trackService.getTrackByUuid(local.trackUuid);
+					track = response?.data?.data ?? response?.data ?? null;
+					progressMs = local.progressMs ?? 0;
+				}
+			}
+			if (!track?.uuid) return;
+
+			const cover = track.cover;
+			const coverUrl = cover?.url || (cover?.storage?.baseUrl && cover?.storage?.key
+				? new URL(cover.storage.key, cover.storage.baseUrl).href
+				: cover);
+			await this.prepare({
+				...track,
+				cover: coverUrl || null,
+				coverUrl: coverUrl || null,
+			}, false, false, Math.max(0, progressMs) / 1000);
+		} finally {
+			this.#restoreStarted = false;
+		}
+	}
+
+	#currentProgressMs() {
+		// While a track is loading, audio.currentTime still belongs to the
+		// PREVIOUS track, so never report it for the new one.
+		return this.#preparingSession
+			? Math.round(this.#pendingStartAt * 1000)
+			: Math.round(this.progress * 1000);
+	}
+
+	#snapshot() {
+		return {
 			trackUuid: this.#currentTrack?.uuid || null,
-			progressMs: Math.round(this.progress * 1000),
+			progressMs: this.#currentProgressMs(),
 			isPlaying: this.#isPlaying,
 		};
+	}
 
+	// Local copy is instant. The DB call is a trailing debounce: bursts
+	// (rapid skipping, seek + pause) collapse into ONE request that sends
+	// the final state. The old version dropped everything within 500ms,
+	// so the last state change could be lost.
+	#syncPlayState() {
+		this.#playState = this.#snapshot();
 		this.storageSet("play_state", this.#playState);
 
 		if (!this.#isAuthenticated()) return;
 
+		if (this.#syncTimerId) clearTimeout(this.#syncTimerId);
+		this.#syncTimerId = setTimeout(() => this.#flushSync(), SYNC_DEBOUNCE_MS);
+	}
+
+	async #flushSync() {
+		if (this.#syncTimerId) {
+			clearTimeout(this.#syncTimerId);
+			this.#syncTimerId = null;
+		}
+		if (!this.#isAuthenticated()) return;
+
 		try {
-			await trackService.syncPlayerStateWithDatabase(this.#playState);
+			await trackService.syncPlayerStateWithDatabase(this.#snapshot());
 		} catch (err) {
-			console.warn("[PlayerStore] Sync failed:", err.message);
+			console.warn("[PlayerStore] Sync failed:", err?.message);
 		}
 	}
 
-	#handleUnload() {
-		const state = {
-			trackUuid: this.#currentTrack?.uuid || null,
-			progressMs: Math.round(this.progress * 1000),
-			isPlaying: false,
-		};
+	#startHeartbeat() {
+		if (this.#heartbeatId) return;
+		this.#heartbeatId = setInterval(
+			() => this.#syncPlayState(),
+			SYNC_HEARTBEAT_MS,
+		);
+	}
 
+	#stopHeartbeat() {
+		if (!this.#heartbeatId) return;
+		clearInterval(this.#heartbeatId);
+		this.#heartbeatId = null;
+	}
+
+	#handleUnload() {
+		const state = { ...this.#snapshot(), isPlaying: false };
 		this.storageSet("play_state", state);
 
 		if (this.#isAuthenticated()) {
@@ -463,29 +636,139 @@ class PlayerStore extends BaseStore {
 	}
 
 	// ═══════════════════════════════════════════════════════════
+	// QUEUE HELPERS (the only code allowed to reorder arrays)
+	// ═══════════════════════════════════════════════════════════
+
+	#emitQueueChanged() {
+		this.emit("player_store:queue_changed", {
+			queue: [...this.#queue], // copy, listeners can't mutate us
+			queueIndex: this.#queueIndex,
+			isShuffle: this.#isShuffle,
+		});
+	}
+
+	#removeByUuid(list, uuid) {
+		const i = list.findIndex((t) => t.uuid === uuid);
+		if (i !== -1) list.splice(i, 1);
+		return i;
+	}
+
+	// Put `track` directly after the playing song, in both queues.
+	// Works whether the track is new or already somewhere in the queue.
+	#insertAfterCurrent(track) {
+		const curUuid = this.#currentTrack.uuid;
+
+		// live queue
+		const removedAt = this.#removeByUuid(this.#queue, track.uuid);
+		if (removedAt !== -1 && removedAt < this.#queueIndex) {
+			this.#queueIndex--; // finger stays on the same song
+		}
+		this.#queue.splice(this.#queueIndex + 1, 0, track);
+
+		// un-shuffled queue, so turning shuffle off doesn't lose/misplace it
+		this.#removeByUuid(this.#originalQueue, track.uuid);
+		const oCur = this.#originalQueue.findIndex((t) => t.uuid === curUuid);
+		this.#originalQueue.splice(
+			oCur === -1 ? this.#originalQueue.length : oCur + 1,
+			0,
+			track,
+		);
+	}
+
+	#shuffleWithPivot(list, pivotUuid) {
+		const pivot = pivotUuid ? list.find((t) => t.uuid === pivotUuid) : null;
+		const rest = list.filter((t) => t !== pivot);
+		for (let i = rest.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[rest[i], rest[j]] = [rest[j], rest[i]];
+		}
+		return pivot ? [pivot, ...rest] : rest;
+	}
+
+	// Replace the whole queue (load* only). Respects the shuffle toggle so
+	// the flag never lies about the actual order.
+	#setQueue(tracks, startIndex) {
+		const valid = tracks.filter((t) => t?.uuid);
+		const unique = [...new Map(valid.map((t) => [t.uuid, t])).values()];
+		const startUuid = tracks[startIndex]?.uuid;
+		let start = unique.findIndex((t) => t.uuid === startUuid);
+		if (start === -1) start = 0;
+
+		this.#originalQueue = [...unique];
+
+		if (this.#isShuffle) {
+			this.#queue = this.#shuffleWithPivot(unique, unique[start]?.uuid);
+			this.#queueIndex = 0;
+		} else {
+			this.#queue = [...unique];
+			this.#queueIndex = start;
+		}
+	}
+
+	/** @returns {"started"|"next"|"current"} */
+	playNext(track) {
+		if (!track?.uuid) return "current";
+
+		if (!this.#currentTrack) {
+			this.ensureAudioContext();
+			this.loadTrack(track);
+			return "started";
+		}
+		if (track.uuid === this.#currentTrack.uuid) return "current";
+
+		this.#insertAfterCurrent(track);
+		this.#emitQueueChanged();
+		return "next";
+	}
+
+	/** @returns {"started"|"added"|"moved"|"current"} */
+	addToQueue(track) {
+		if (!track?.uuid) return "current";
+
+		if (!this.#currentTrack) {
+			this.ensureAudioContext();
+			this.loadTrack(track);
+			return "started";
+		}
+		if (track.uuid === this.#currentTrack.uuid) return "current";
+
+		// Already queued (ahead OR already played) -> bring it up next
+		if (this.#queue.some((t) => t.uuid === track.uuid)) {
+			this.#insertAfterCurrent(track);
+			this.#emitQueueChanged();
+			return "moved";
+		}
+
+		this.#queue.push(track);
+		this.#originalQueue.push(track);
+		this.#emitQueueChanged();
+		return "added";
+	}
+
+	// ═══════════════════════════════════════════════════════════
 	// QUEUE & LOAD
 	// ═══════════════════════════════════════════════════════════
 
 	async loadTrack(track) {
 		if (!track?.uuid) return;
-		this.#originalQueue = [track];
-		this.#queue = [track];
-		this.#queueIndex = 0;
+		this.#setQueue([track], 0);
+		this.#emitQueueChanged();
 		await this.prepare(track, false, true);
 	}
 
 	async loadQueue(tracks = [], startIndex = 0) {
 		if (!tracks.length) return;
-		this.#originalQueue = [...tracks];
-		this.#queue = [...tracks];
-		this.#queueIndex = startIndex;
-		await this.prepare(tracks[startIndex], false, true);
+		const idx = Math.min(Math.max(0, startIndex | 0), tracks.length - 1);
+		this.#setQueue(tracks, idx);
+		if (!this.#queue.length) return;
+		this.#emitQueueChanged();
+		await this.prepare(this.#queue[this.#queueIndex], false, true);
 	}
 
+	// Pointer move only
 	async playAt(index) {
 		if (index < 0 || index >= this.#queue.length) return;
 		this.#queueIndex = index;
-		this.#sessionId++;
 		await this.prepare(this.#queue[index], false, true);
 	}
 
@@ -498,40 +781,63 @@ class PlayerStore extends BaseStore {
 	// PREPARE & STREAM
 	// ═══════════════════════════════════════════════════════════
 
+	#getCachedUrl(uuid) {
+		const entry = this.#prefetchCache.get(uuid);
+		if (!entry) return null;
+		if (Date.now() - entry.ts > STREAM_URL_TTL_MS) {
+			this.#prefetchCache.delete(uuid);
+			return null;
+		}
+		return entry.url;
+	}
+
+	#cacheUrl(uuid, url) {
+		this.#prefetchCache.set(uuid, { url, ts: Date.now() });
+		while (this.#prefetchCache.size > STREAM_CACHE_MAX) {
+			this.#prefetchCache.delete(this.#prefetchCache.keys().next().value);
+		}
+	}
+
 	async #prefetchNext() {
 		const next = this.#queue[this.#queueIndex + 1];
-		if (!next || this.#prefetchCache.has(next.uuid)) return;
+		if (!next || this.#getCachedUrl(next.uuid)) return;
 		try {
 			const res = await trackService.streamTrack(next.uuid);
-			this.#prefetchCache.set(next.uuid, res.data.streamUrl);
+			this.#cacheUrl(next.uuid, res.data.streamUrl);
 		} catch {
 			/* non-critical */
 		}
 	}
 
-	async prepare(track, isRetry = false, shouldPlay = false) {
+	async prepare(track, isRetry = false, shouldPlay = false, startAt = 0) {
 		if (!track?.uuid) return;
 
-		console.log(track);
-
 		const session = ++this.#sessionId;
-
-		this.#isLoading = true;
-		this.emit("player_store:track_loading", true);
+		this.#preparingSession = session;
+		this.#autoplayIntent = shouldPlay;
+		this.#pendingStartAt = Math.max(0, startAt) || 0;
+		this.#setLoading(true);
 
 		if (!this.#audio.paused) this.#audio.pause();
 
-		this.#currentTrack = track;
-		this.emit("player_store:track_changed", track);
-		this.#updateMediaSessionMetadata(track);
+		// Only announce when the track actually changed (a reload of the
+		// same track after a network hiccup shouldn't make the UI flash).
+		if (this.#currentTrack?.uuid !== track.uuid) {
+			this.#currentTrack = track;
+			this.#playRecordedFor = null; // a new track gets its own play count
+			this.#recoverAttempts = 0;
+			this.emit("player_store:track_changed", track);
+			this.#updateMediaSessionMetadata(track);
+			this.#updatePlaybackState();
+		}
 		this.#syncPlayState();
 
 		try {
-			let url = this.#prefetchCache.get(track.uuid);
+			let url = this.#getCachedUrl(track.uuid);
 			if (!url) {
 				const res = await trackService.streamTrack(track.uuid);
 				url = res.data.streamUrl;
-				this.#prefetchCache.set(track.uuid, url);
+				this.#cacheUrl(track.uuid, url);
 			}
 
 			if (session !== this.#sessionId) return;
@@ -540,35 +846,74 @@ class PlayerStore extends BaseStore {
 			this.#audio.load();
 
 			await this.#waitForCanPlay(session);
-
 			if (session !== this.#sessionId) return;
 
-			if (shouldPlay) {
-				await this.play();
-				this.emit("player_store:player_status_changed", true);
-			} else {
-				this.#isLoading = false;
-				this.emit("player_store:track_loading", false);
+			if (this.#pendingStartAt > 0) {
+				this.#audio.currentTime = this.#pendingStartAt;
 			}
+			this.#pendingStartAt = 0;
+			this.#preparingSession = 0;
+
+			this.#updatePositionState();
+			this.emit("player_store:duration_changed", this.duration);
+
+			// Read the intent NOW: the user may have hit play/pause while
+			// the track was loading.
+			if (this.#autoplayIntent) {
+				await this.#startPlayback();
+				if (!this.#audio.paused) {
+					this.emit("player_store:player_status_changed", true);
+				}
+			}
+			if (this.#audio.paused) this.#setLoading(false);
 
 			this.#prefetchNext();
 		} catch (err) {
-			const isExpiredStream = err && (err.code === 2 || err.code === 4);
+			// A newer load took over. Say nothing, touch nothing.
+			// (Before, this path flipped isLoading to false while the
+			// newer track was still loading.)
+			if (session !== this.#sessionId) return;
 
-			if (!isRetry && (isExpiredStream || !err)) {
+			if (!isRetry) {
+				// One retry with a fresh stream URL (covers expired URLs)
 				this.#prefetchCache.delete(track.uuid);
-				return this.prepare(track, true, shouldPlay);
+				return this.prepare(
+					track,
+					true,
+					this.#autoplayIntent,
+					this.#pendingStartAt,
+				);
 			}
 
 			console.error("[PlayerStore] prepare failed permanently:", err);
-
-			this.#isLoading = false;
-			this.emit("player_store:track_loading", false);
-
-			if (session === this.#sessionId && this.#queue.length > 1) {
-				this.nextTrack();
-			}
+			this.#preparingSession = 0;
+			this.#pendingStartAt = 0;
+			this.#setLoading(false);
+			this.#handleTrackFailure(track);
+		} finally {
+			if (this.#preparingSession === session) this.#preparingSession = 0;
 		}
+	}
+
+	#handleTrackFailure(track) {
+		const offline = navigator.onLine === false;
+		this.emit("player_store:playback_error", { track, offline });
+
+		// Offline: skipping through the queue is pointless, every track
+		// would fail. Wait for NETWORK_ONLINE to recover.
+		if (offline) {
+			this.#wasPlayingBeforeOffline = this.#autoplayIntent;
+			return;
+		}
+
+		// Stop the "skip, fail, skip, fail" loop through a bad queue.
+		this.#failures++;
+		if (this.#failures >= MAX_CONSECUTIVE_FAILURES) {
+			this.#failures = 0;
+			return;
+		}
+
+		if (this.#queue.length > 1) this.nextTrack({ auto: true });
 	}
 
 	#waitForCanPlay(session) {
@@ -577,8 +922,6 @@ class PlayerStore extends BaseStore {
 		}
 
 		return new Promise((resolve, reject) => {
-			const TIMEOUT_MS = 10_000;
-
 			const cleanup = () => {
 				this.#audio.removeEventListener("canplay", onReady);
 				this.#audio.removeEventListener("error", onError);
@@ -587,11 +930,8 @@ class PlayerStore extends BaseStore {
 
 			const onReady = () => {
 				cleanup();
-				if (session !== this.#sessionId) {
-					reject(new Error("Superseded"));
-				} else {
-					resolve();
-				}
+				if (session !== this.#sessionId) reject(new Error("Superseded"));
+				else resolve();
 			};
 
 			const onError = () => {
@@ -602,7 +942,7 @@ class PlayerStore extends BaseStore {
 			const timer = setTimeout(() => {
 				cleanup();
 				resolve();
-			}, TIMEOUT_MS);
+			}, CAN_PLAY_TIMEOUT_MS);
 
 			this.#audio.addEventListener("canplay", onReady, { once: true });
 			this.#audio.addEventListener("error", onError, { once: true });
@@ -614,90 +954,111 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	async play() {
-		if (!this.#audio.src) return;
+		if (!this.#currentTrack) return;
 
-		// Background playback fix: always resume the context,
-		// even if it's already running. The browser auto-suspends
-		// when the tab is hidden, so we explicitly wake it up.
-		if (this.#audioCtx) {
-			try {
-				await this.#audioCtx.resume();
-			} catch {
-				/* non-fatal */
-			}
-		} else {
-			this.ensureAudioContext();
+		// Track still loading: don't play the OLD audio that's still in
+		// the element. Just record "play when ready".
+		if (this.#preparingSession) {
+			this.#autoplayIntent = true;
+			return;
 		}
+
+		await this.#startPlayback();
+	}
+
+	async #startPlayback() {
+		if (!this.#audio.getAttribute("src")) return;
+
+		this.ensureAudioContext(); // builds/resumes, never blocks
 
 		try {
 			const p = this.#audio.play();
 			if (p) await p;
 		} catch (err) {
-			console.warn("[PlayerStore] play() blocked:", err.name, err.message);
+			// AbortError = a newer load/pause interrupted us. That's normal
+			// when skipping quickly, not a "blocked" situation.
+			if (err?.name === "AbortError") return;
+			console.warn("[PlayerStore] play() blocked:", err?.name, err?.message);
 			this.emit("player_store:play_blocked", err);
 		}
 	}
 
 	pause() {
+		this.#wasPlayingBeforeOffline = false; // user intent wins over auto-resume
+		if (this.#preparingSession) this.#autoplayIntent = false; // cancel play-when-ready
 		this.#audio.pause();
-		if (this.#dbSyncIntervalId) {
-			clearInterval(this.#dbSyncIntervalId);
-			this.#dbSyncIntervalId = null;
-		}
 		this.#syncPlayState();
 	}
 
 	togglePlay() {
-		this.#isPlaying ? this.pause() : this.play();
+		const active = this.#preparingSession
+			? this.#autoplayIntent
+			: this.#isPlaying;
+		if (active) this.pause();
+		else this.play();
 	}
 
 	seekTo(seconds) {
-		if (!this.duration) return;
-		this.#audio.currentTime = Math.min(Math.max(0, seconds), this.duration);
+		// Loading: the element still holds the previous track, so just
+		// remember where to start the new one.
+		if (this.#preparingSession) {
+			this.#pendingStartAt = Math.max(0, Number(seconds) || 0);
+			return;
+		}
+		const duration = this.duration;
+		if (!duration) return;
+		this.#audio.currentTime = Math.min(Math.max(0, seconds), duration);
 		this.emit("player_store:seeked", this.progress);
+		this.#updatePositionState();
 		this.#syncPlayState();
 	}
 
 	// ═══════════════════════════════════════════════════════════
-	// NEXT / PREV
+	// NEXT / PREV (pointer moves only, the queue is never touched)
 	// ═══════════════════════════════════════════════════════════
 
-	async nextTrack() {
+	async nextTrack({ auto = false } = {}) {
 		if (!this.#queue.length) return;
-		this.#isLoading = false;
 
-		if (this.#smartAutoplay) {
-			const predicted = this.#predictNext();
-			if (predicted) {
-				this.#queueIndex++;
-				this.#sessionId++;
-				return this.prepare(predicted, false, true);
+		// A skip is only a skip when the user caused it
+		if (!auto) this.markSkipped();
+
+		let next = this.#queueIndex + 1;
+		if (next >= this.#queue.length) {
+			if (this.#repeatMode === "all") {
+				next = 0;
+			} else {
+				// End of queue: stop and rewind
+				this.pause();
+				this.seekTo(0);
+				return;
 			}
 		}
 
-		if (this.#queueIndex < this.#queue.length - 1) {
-			this.#queueIndex++;
-		} else if (this.#repeatMode === "all") {
-			this.#queueIndex = 0;
-		} else {
-			this.pause();
-			this.seekTo(0);
-			return;
-		}
-
-		this.#sessionId++;
-		await this.prepare(this.#queue[this.#queueIndex], false, true);
+		this.#queueIndex = next;
+		await this.prepare(this.#queue[next], false, true);
 	}
 
 	async prevTrack() {
 		if (!this.#queue.length) return;
-		if (this.progress > 3) return this.seekTo(0);
+
+		// Restart the current song first (standard player behaviour)
+		if (!this.#preparingSession && this.progress > PREV_RESTART_THRESHOLD_S) {
+			return this.seekTo(0);
+		}
+
+		let prev = this.#queueIndex - 1;
+		if (prev < 0) {
+			if (this.#repeatMode === "all") {
+				prev = this.#queue.length - 1;
+			} else {
+				return this.seekTo(0); // already at the first track
+			}
+		}
 
 		this.markSkipped();
-		this.#isLoading = false;
-		this.#queueIndex = Math.max(0, this.#queueIndex - 1);
-		this.#sessionId++;
-		await this.prepare(this.#queue[this.#queueIndex], false, true);
+		this.#queueIndex = prev;
+		await this.prepare(this.#queue[prev], false, true);
 	}
 
 	// ═══════════════════════════════════════════════════════════
@@ -706,30 +1067,21 @@ class PlayerStore extends BaseStore {
 
 	toggleShuffle() {
 		this.#isShuffle = !this.#isShuffle;
+		const curUuid = this.#currentTrack?.uuid;
 
 		if (this.#isShuffle) {
-			const rest = this.#originalQueue.filter(
-				(t) => t.uuid !== this.#currentTrack?.uuid,
-			);
-			for (let i = rest.length - 1; i > 0; i--) {
-				const j = Math.floor(Math.random() * (i + 1));
-				[rest[i], rest[j]] = [rest[j], rest[i]];
-			}
-			this.#queue = this.#currentTrack
-				? [this.#currentTrack, ...rest]
-				: rest;
+			// current song stays first, everything else gets shuffled
+			this.#queue = this.#shuffleWithPivot(this.#originalQueue, curUuid);
 			this.#queueIndex = 0;
 		} else {
 			this.#queue = [...this.#originalQueue];
-			this.#queueIndex = this.#originalQueue.findIndex(
-				(t) => t.uuid === this.#currentTrack?.uuid,
+			this.#queueIndex = Math.max(
+				0,
+				this.#queue.findIndex((t) => t.uuid === curUuid),
 			);
 		}
 
-		this.emit("player_store:queue_changed", {
-			queue: this.#queue,
-			isShuffle: this.#isShuffle,
-		});
+		this.#emitQueueChanged();
 	}
 
 	toggleRepeat() {
@@ -740,42 +1092,31 @@ class PlayerStore extends BaseStore {
 	}
 
 	// ═══════════════════════════════════════════════════════════
-	// SMART AUTOPLAY
+	// PLAY HISTORY / SMART AUTOPLAY
 	// ═══════════════════════════════════════════════════════════
+	// History is recorded, but nothing reads it for ordering yet.
+	// The old #predictNext always ended up playing the next track
+	// anyway, so it was removed instead of pretending to do something.
 
 	enableSmartAutoplay(state = true) {
 		this.#smartAutoplay = state;
 	}
 
-	#predictNext() {
-		const next = this.#queue[this.#queueIndex + 1];
-		if (!next) return null;
-
-		const history = this.#playHistory.slice(-10);
-		let score = 0;
-		for (const h of history) {
-			if (h.completed && h.uuid === next.uuid) score += 2;
-			if (h.skipped) score -= 1;
+	#recordHistory(entry) {
+		this.#playHistory.push({ ...entry, ts: Date.now() });
+		if (this.#playHistory.length > HISTORY_MAX) {
+			this.#playHistory.splice(0, this.#playHistory.length - HISTORY_MAX);
 		}
-		return score >= 0 ? next : null;
 	}
 
 	markCompleted() {
 		if (!this.#currentTrack) return;
-		this.#playHistory.push({
-			uuid: this.#currentTrack.uuid,
-			completed: true,
-			ts: Date.now(),
-		});
+		this.#recordHistory({ uuid: this.#currentTrack.uuid, completed: true });
 	}
 
 	markSkipped() {
 		if (!this.#currentTrack) return;
-		this.#playHistory.push({
-			uuid: this.#currentTrack.uuid,
-			skipped: true,
-			ts: Date.now(),
-		});
+		this.#recordHistory({ uuid: this.#currentTrack.uuid, skipped: true });
 	}
 
 	// ═══════════════════════════════════════════════════════════
@@ -783,19 +1124,27 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	setSleep(ms) {
+		if (!Number.isFinite(ms) || ms <= 0) return;
 		if (this.#sleepTimeoutId) clearTimeout(this.#sleepTimeoutId);
-		this.#sleepTimeRemaining = ms;
-		this.#sleepTimeoutId = setTimeout(() => {
-			this.pause();
-			this.emit("player_store:sleep_ended");
-		}, ms);
+
+		this.#sleepEndsAt = Date.now() + ms;
+		this.#sleepTimeoutId = setTimeout(() => this.#fireSleep(), ms);
 		this.emit("player_store:sleep_started", ms);
+	}
+
+	#fireSleep() {
+		if (this.#sleepTimeoutId) clearTimeout(this.#sleepTimeoutId);
+		this.#sleepTimeoutId = null;
+		this.#sleepEndsAt = 0;
+		this.pause();
+		this.emit("player_store:sleep_ended");
 	}
 
 	clearSleep() {
 		if (this.#sleepTimeoutId) clearTimeout(this.#sleepTimeoutId);
 		this.#sleepTimeoutId = null;
-		this.#sleepTimeRemaining = 0;
+		this.#sleepEndsAt = 0;
+		this.emit("player_store:sleep_cleared");
 	}
 
 	// ═══════════════════════════════════════════════════════════
@@ -803,16 +1152,33 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	clear() {
+		// Kill any in-flight load first so it can't resurrect state
+		this.#sessionId++;
+		this.#preparingSession = 0;
+		this.#autoplayIntent = false;
+		this.#pendingStartAt = 0;
+		this.#failures = 0;
+		this.#recoverAttempts = 0;
+		this.#playRecordedFor = null;
+
 		this.pause();
-		this.#audio.src = "";
+		// removeAttribute, not src = "": an empty src makes the browser
+		// resolve it to the page URL and fire a bogus error.
+		this.#audio.removeAttribute("src");
 		this.#audio.load();
+
 		this.#currentTrack = null;
 		this.#queue = [];
 		this.#originalQueue = [];
 		this.#queueIndex = 0;
-		this.#sessionId++;
+
+		this.#setLoading(false); // was left stuck on true if clear() hit mid-load
+		this.#updateMediaSessionMetadata(null);
+		this.#updatePlaybackState();
+
 		this.emit("player_store:track_changed", null);
 		this.emit("player_store:player_status_changed", false);
+		this.#emitQueueChanged();
 		this.#syncPlayState();
 	}
 }

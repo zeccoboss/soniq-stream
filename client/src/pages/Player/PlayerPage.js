@@ -3,76 +3,40 @@ import { DesktopFullPlayer } from "./DesktopFullPlayer.js";
 import { MobileFullPlayer } from "./MobileFullPlayer.js";
 import { playerEvents } from "@zecco/pages/Player/player.events.js";
 import { store } from "@zecco/store/index.js";
-import { router } from "@zecco/routes/router.js";
 
-/**
- * PlayerPage — Full player orchestrator
- *
- * Route: /player  (outlet depends on screen size)
- *
- * Desktop → outlet: "main"
- *   The sidebar stays visible. The full player replaces the main
- *   content area only. Footer player bar is hidden via CSS class
- *   on #app (.player-open-desktop).
- *
- * Mobile → outlet: "root"
- *   True full-screen takeover. Covers footer nav and mini player.
- *   CSS class on #app (.player-open-mobile) hides both.
- *   Collapse button / swipe down restores previous route.
- *
- * No state machine — the player always shows content from store.
- * If nothing is playing, redirect back to home.
- *
- * @async
- * @param {Object} ctx - Router context
- * @returns {Promise<Element>}
- */
-const PlayerPage = async (ctx) => {
-	const root = document.createElement("section");
-	root.className = "player-page";
+let activeOverlay = null;
 
-	let isMounted = true;
+/** Mount the full player above the current page without touching router history. */
+export const openPlayerOverlay = () => {
+	if (!store.player.currentTrack || activeOverlay) return;
+	const app = document.getElementById("app");
+	if (!app) return;
+
 	const isMobile = mobileScreen.matches;
-	// const app = document.getElementById("app");
+	const overlay = document.createElement("section");
+	overlay.className = "player-page player-overlay";
+	overlay.id = "player-overlay";
+	const UI = isMobile ? MobileFullPlayer : DesktopFullPlayer;
+	overlay.append(UI());
+	activeOverlay = overlay;
+	app.classList.add(isMobile ? "player-open-mobile" : "player-open-desktop");
+	app.append(overlay);
 
-	// // ── Add body class to hide footer / mini player ───────────
-	// // CSS handles the rest — no JS show/hide needed.
-	// if (isMobile) {
-	// 	app?.classList.add("player-open-mobile");
-	// } else {
-	// 	app?.classList.add("player-open-desktop");
-	// }
-
-	// ── Render ───────────────────────────────────────────────
-	const render = async () => {
-		if (!isMounted) return;
-		const UI = isMobile ? MobileFullPlayer : DesktopFullPlayer;
-		const view = UI(); // players are not async — pure DOM factories
-		root.replaceChildren(view);
-		playerEvents(root, {
-			isMobile,
-			collapse,
-		});
+	const close = () => {
+		if (activeOverlay !== overlay) return;
+		cleanupEvents?.();
+		cleanupEvents = null;
+		app.classList.remove("player-open-mobile", "player-open-desktop");
+		overlay.remove();
+		activeOverlay = null;
 	};
-
-	// ── Collapse — called by events file ─────────────────────
-	// Collapses the full player back to mini player / previous page.
-	const collapse = () => {
-		router.back("/");
+	const onRouteChange = () => close();
+	window.addEventListener("router:navigate", onRouteChange, { once: true });
+	let cleanupEvents = playerEvents(overlay, { isMobile, collapse: close });
+	overlay.__onUnmount = () => {
+		window.removeEventListener("router:navigate", onRouteChange);
+		close();
 	};
-
-	// ── Boot ─────────────────────────────────────────────────
-	await render();
-
-	// ── Lifecycle ────────────────────────────────────────────
-	root.__onUnmount = () => {
-		isMounted = false;
-		// Remove app class — footer and mini player reappear
-		// app?.classList.remove("player-open-mobile");
-		// app?.classList.remove("player-open-desktop");
-	};
-
-	return root;
 };
 
-export default PlayerPage;
+export const closePlayerOverlay = () => activeOverlay?.__onUnmount?.();

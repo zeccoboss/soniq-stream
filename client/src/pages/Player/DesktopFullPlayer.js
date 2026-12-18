@@ -144,7 +144,12 @@ const DesktopFullPlayer = () => {
 				<!-- Queue header -->
 				<div class="dfp-queue-header">
 					<h2 class="dfp-queue-title">Queue</h2>
-					<span class="dfp-queue-count" id="dfp-queue-count">0 tracks</span>
+					<div class="dfp-queue-header-actions">
+						<span class="dfp-queue-count" id="dfp-queue-count">0 tracks</span>
+						<button class="dfp-queue-close" id="dfp-queue-close-btn" aria-label="Close queue">
+							<i class="bi bi-x-lg"></i>
+						</button>
+					</div>
 				</div>
 
 				<!-- Now playing -->
@@ -186,8 +191,15 @@ const DesktopFullPlayer = () => {
 			</div>
 		`);
 
+	// Dim layer behind the queue when it floats over the player (narrow widths).
+	// Hidden by CSS while the queue is docked.
+	const queueBackdrop = () =>
+		buildNode(
+			`<div class="dfp-queue-backdrop" id="dfp-queue-backdrop" aria-hidden="true"></div>`,
+		);
+
 	// ── Assemble ─────────────────────────────────────────────────────────────
-	page.append(playerMain(), queuePanel());
+	page.append(playerMain(), queueBackdrop(), queuePanel());
 
 	return page.getElement();
 };

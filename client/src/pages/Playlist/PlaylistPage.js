@@ -73,7 +73,7 @@ export const PlaylistPage = async (ctx) => {
 				signal: controller.signal,
 			});
 			if (!isMounted) return;
-			playlist = res?.data ?? null;
+			playlist = res?.data?.data ?? res?.data ?? null;
 			state = playlist ? "content" : "notFound";
 		} catch (err) {
 			if (err?.name === "AbortError" || !isMounted) return;
