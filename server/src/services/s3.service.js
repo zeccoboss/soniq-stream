@@ -2,12 +2,22 @@ const {
 	PutObjectCommand,
 	DeleteObjectCommand,
 	GetObjectCommand,
+	HeadBucketCommand,
+	CreateBucketCommand,
 } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const cloudinary = require("cloudinary").v2;
 const s3Client = require("../config/s3.config");
 
 const isProduction = process.env.NODE_ENV === "production";
+const toAttachmentHeader = (name) => {
+	const ascii = name.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+	const encoded = encodeURIComponent(name).replace(
+		/['()*]/g,
+		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+	);
+	return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+};
 
 // Configure Cloudinary if we are in production
 if (isProduction) {
@@ -20,9 +30,71 @@ if (isProduction) {
 
 // Dynamically handle bucket references between S3 and B2
 const BUCKETS = {
-	images: isProduction ? process.env.B2_IMAGES_BUCKET_NAME : "images",
-	tracks: isProduction ? process.env.B2_TRACKS_BUCKET_NAME : "tracks",
+	images: isProduction
+		? process.env.B2_IMAGES_BUCKET_NAME
+		: process.env.MINIO_IMAGE_BUCKET,
+
+	tracks: isProduction
+		? process.env.B2_TRACKS_BUCKET_NAME
+		: process.env.MINIO_AUDIO_BUCKET,
 };
+
+// Dev only: lets the browser load cover images straight from MinIO.
+// The audio bucket stays private and is served through presigned URLs.
+const publicReadPolicy = (bucket) =>
+	JSON.stringify({
+		Version: "2012-10-17",
+		Statement: [
+			{
+				Effect: "Allow",
+				Principal: "*",
+				Action: ["s3:GetObject"],
+				Resource: [`arn:aws:s3:::${bucket}/*`],
+			},
+		],
+	});
+
+const ensureBuckets = async () => {
+	// Production uses Backblaze and Cloudinary.
+	if (isProduction) return;
+
+	const requiredBuckets = [...new Set(Object.values(BUCKETS))];
+
+	for (const bucket of requiredBuckets) {
+		if (!bucket) {
+			throw new Error("[Storage] A bucket name is missing.");
+		}
+
+		try {
+			await s3Client.send(new HeadBucketCommand({ Bucket: bucket }));
+
+			console.log(`[Storage] Bucket "${bucket}" already exists.`);
+		} catch (err) {
+			const status = err?.$metadata?.httpStatusCode;
+
+			const bucketMissing =
+				status === 404 || ["NotFound", "NoSuchBucket"].includes(err?.name);
+
+			if (!bucketMissing) throw err;
+
+			await s3Client.send(new CreateBucketCommand({ Bucket: bucket }));
+
+			console.log(`[Storage] Created bucket "${bucket}".`);
+
+			// New images bucket: make covers readable by the browser
+			if (bucket === BUCKETS.images) {
+				await s3Client.send(
+					new PutBucketPolicyCommand({
+						Bucket: bucket,
+						Policy: publicReadPolicy(bucket),
+					}),
+				);
+				console.log(`[Storage] Set public-read policy on "${bucket}".`);
+			}
+		}
+	}
+};
+
 /**
  * Upload a buffer to S3 compatible storage (S3 or Backblaze B2).
  */
@@ -203,9 +275,21 @@ const storeTrack = async (file, trackName) => {
 /**
  * Generate a short-lived presigned URL for direct access.
  */
-const getPresignedUrl = async ({ bucket, key, expiresIn = 60 }) => {
+
+const getPresignedUrl = async ({
+	bucket,
+	key,
+	expiresIn = 60,
+	downloadName = null,
+}) => {
 	try {
-		const command = new GetObjectCommand({ Bucket: bucket, Key: key });
+		const command = new GetObjectCommand({
+			Bucket: bucket,
+			Key: key,
+			...(downloadName && {
+				ResponseContentDisposition: toAttachmentHeader(downloadName),
+			}),
+		});
 		return await getSignedUrl(s3Client, command, { expiresIn });
 	} catch (err) {
 		console.error(
@@ -224,4 +308,5 @@ module.exports = {
 	storeImage,
 	getSignedUrl: getPresignedUrl,
 	BUCKETS,
+	ensureBuckets,
 };

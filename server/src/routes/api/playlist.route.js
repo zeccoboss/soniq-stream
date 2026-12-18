@@ -3,6 +3,7 @@ const playlistController = require("../../controllers/media/playlist.controller"
 const verifyJWT = require("../../middlewares/verify-jwt.middleware");
 const optionalJWT = require("../../middlewares/optional-jwt.middleware");
 
+router.get("/picker", verifyJWT, playlistController.getPlaylistPicker);
 router.get("/", verifyJWT, playlistController.getMyPlaylists);
 router.get("/:uuid", optionalJWT, playlistController.getPlaylist);
 router.post("/", verifyJWT, playlistController.createPlaylist);

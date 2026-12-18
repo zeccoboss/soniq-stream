@@ -23,28 +23,30 @@ const getImageUrl = (image) => {
  * Strips out web domains, extensions, separators, and underscores
  * to make raw metadata look immaculate in the UI.
  */
-const cleanTitle = (title) => {
-	if (!title) return "Unknown Track";
+const cleanTitle = (title, fallback = "Unknown Track") => {
+	if (!title) return fallback;
 
-	let clean = title;
+	let clean = String(title)
+		.replace(/\.(mp3|wav|m4a|flac|aac|ogg)$/i, "") // 1. audio extension
+		.replace(/_/g, " "); // 2. underscores first, so "site.com_" becomes "site.com "
 
-	// 1. Strip common audio extensions (.mp3, .wav, etc.)
-	clean = clean.replace(/\.(mp3|wav|m4a|flac|aac|ogg)$/i, "");
-
-	// 2. Remove promo domains attached by separators (e.g., " | TrendyBeatz.com", " || Swahilisongs.com")
+	// 3. promo tails after a separator: " | Swahilisongs", " - TrendyBeatz.com"
 	clean = clean.replace(
-		/\s*([|\\\-–—]+)\s*([\w\-]+\.[a-z]{2,6}|trendybeatz|swahilisongs|xclusiveloaded|justnaija|tooxclusive).*/i,
+		/\s*[|\\\-–—]+\s*(?:trendybeatz|swahilisongs|xclusiveloaded|justnaija|tooxclusive|val9ja|ceenaija|[a-z0-9]+\.(?:com|net|org|ng|info|biz)).*$/i,
 		"",
 	);
 
-	// 3. Catch loose domain names floating around without explicit separators
-	clean = clean.replace(/\b[\w\-]+\.[a-z]{2,6}\b/i, "");
+	// 4. loose domains, known TLDs only ("Mr.Eazi" and "ft.Davido" survive)
+	clean = clean.replace(/\b[a-z0-9]+\.(?:com|net|org|ng|info|biz)\b/gi, "");
 
-	// 4. Convert file-name underscores into clean spaces (e.g., Weeks_3_4 -> Weeks 3 4)
-	clean = clean.replace(/_/g, " ");
+	// 5. leftovers: empty brackets, dangling separators, double spaces
+	clean = clean
+		.replace(/\(\s*\)|\[\s*\]/g, "")
+		.replace(/[\s|\\\-–—]+$/g, "")
+		.replace(/\s+/g, " ")
+		.trim();
 
-	// 5. Clean up duplicate spaces and trailing whitespace
-	return clean.replace(/\s+/g, " ").trim();
+	return clean || fallback;
 };
 
 const processMediaPayload = async (storageKey, expiresIn = 60 * 60 * 5) => {
@@ -92,4 +94,5 @@ module.exports = {
 	toTrackPayload,
 	toArtistCard,
 	getImageUrl,
+	cleanTitle,
 };

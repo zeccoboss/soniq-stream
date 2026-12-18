@@ -37,19 +37,35 @@ class TrackService extends BaseService {
 	}
 
 	uploadTrack(formData, options = {}) {
-		return this.post(ENDPOINTS.TRACKS.UPLOAD, formData, options);
+		return this.post(ENDPOINTS.TRACKS.UPLOAD, formData, {
+			...options,
+			// Let the browser/Axios add the multipart boundary for this FormData.
+			headers: { ...options.headers, "Content-Type": undefined },
+		});
 	}
 
 	getTrackByUuid(uuid) {
-		return this.get(ENDPOINTS.TRACKS.BY_uuid(uuid));
+		return this.get(ENDPOINTS.TRACKS.BY_UUID(uuid)); // was BY_uuid
 	}
 
 	likeTrack(uuid) {
 		return this.post(ENDPOINTS.TRACKS.LIKE(uuid));
 	}
 
+	toggleLike(uuid) {
+		return this.likeTrack(uuid);
+	}
+
 	getMetadata(uuid) {
 		return this.get(ENDPOINTS.TRACKS.METADATA(uuid));
+	}
+
+	getDownloadUrl(uuid) {
+		return this.get(ENDPOINTS.TRACKS.DOWNLOAD(uuid));
+	}
+
+	deleteTrack(uuid) {
+		return this.delete(ENDPOINTS.TRACKS.BY_UUID(uuid));
 	}
 
 	postComment(uuid, commentData) {

@@ -5,6 +5,7 @@ const { validate } = require("../../middlewares/validate.middleware");
 const { updateTrackSchema } = require("../../validators/track.validator");
 const verifyJWT = require("../../middlewares/verify-jwt.middleware");
 const { streamTrack } = require("../../controllers/media/stream.controller");
+const optionalJWT = require("../../middlewares/optional-jwt.middleware");
 
 const {
 	getAllTracks,
@@ -19,17 +20,15 @@ const {
 	downloadTrack,
 } = require("../../controllers/media/track.controller");
 
-// Public reads
-router.get("/", getAllTracks);
-router.get("/:uuid", getTrack);
-
-// Actions (resource-based)
-router.get("/:uuid/download", downloadTrack);
-router.get("/:uuid/stream", streamTrack);
+// Public reads — guests pass, but a logged-in owner is recognised
+router.get("/", optionalJWT, getAllTracks);
+router.get("/:uuid", optionalJWT, getTrack);
+router.get("/:uuid/stream", optionalJWT, streamTrack);
 
 // All routes below require authentication
 router.use(verifyJWT); // All routes below require authentication
 
+router.get("/:uuid/download", downloadTrack);
 router.post("/:uuid/like", toggleLike);
 router.get("/:uuid/metadata", getTrackMetadata);
 router.post("/:uuid/comment", addComment);

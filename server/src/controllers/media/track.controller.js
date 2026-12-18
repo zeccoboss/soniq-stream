@@ -1,10 +1,12 @@
-const { v4: uuidV4 } = require("uuid");
+const { cleanTitle } = require("../../helpers/feed-transformers.helper");
 const { processTrack } = require("../../metadata/meta-manager.metadata");
+const path = require("node:path");
 const {
 	deleteObject,
 	BUCKETS,
 	getSignedUrl,
 } = require("../../services/s3.service");
+const Playlist = require("../../models/playlist.model");
 
 const TrackModel = require("../../models/track.model");
 const ImageModel = require("../../models/image.model");
@@ -163,6 +165,14 @@ const getTrack = async (req, res) => {
 				.json({ success: false, message: "Track not found" });
 		}
 
+		const isOwner =
+			req.user && String(track.user?._id) === String(req.user._id);
+		if (track.visibility !== "public" && !isOwner) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Track not found" });
+		}
+
 		return res
 			.status(200)
 			.json({ success: true, data: sanitizeTrackData(track) });
@@ -179,6 +189,13 @@ const uploadTrack = async (req, res) => {
 		return res
 			.status(400)
 			.json({ success: false, message: "No file uploaded" });
+	}
+	const visibility = req.body.visibility || "public";
+	if (!["public", "private"].includes(visibility)) {
+		return res.status(400).json({ success: false, message: "Visibility must be public or private." });
+	}
+	if (typeof req.body.genre !== "string" || !req.body.genre.trim()) {
+		return res.status(400).json({ success: false, message: "A genre is required." });
 	}
 
 	const userId = req.user._id;
@@ -205,7 +222,7 @@ const uploadTrack = async (req, res) => {
 			});
 		}
 
-		const track = await processTrack(userId, req.file, req.body);
+		const track = await processTrack(userId, req.file, { ...req.body, visibility });
 
 		if (!track) {
 			return res
@@ -321,8 +338,31 @@ const deleteTrack = async (req, res) => {
 			}
 		}
 
-		// Fixed: was req.params.id (undefined) — use the doc's own _id
-		await TrackModel.findByIdAndDelete(track._id);
+		const trackId = track._id;
+		await Promise.all([
+			User.updateMany(
+				{
+					$or: [
+						{ likedTracksIds: trackId },
+						{ uploadsTracksId: trackId },
+						{ recentTrackIds: trackId },
+					],
+				},
+				{
+					$pull: {
+						likedTracksIds: trackId,
+						uploadsTracksId: trackId,
+						recentTrackIds: trackId,
+					},
+				},
+			),
+			Playlist.updateMany(
+				{ trackIds: trackId },
+				{ $pull: { trackIds: trackId } },
+			),
+			Comment.deleteMany({ track: trackId }),
+		]);
+		await TrackModel.findByIdAndDelete(trackId);
 
 		return res
 			.status(200)
@@ -442,28 +482,39 @@ const incrementShareCount = async (req, res) => {
 		res.status(500).json({ success: false, message: error.message });
 	}
 };
-
 const downloadTrack = async (req, res) => {
 	try {
-		const { uuid } = req.params;
-		const track = await TrackModel.findOne({ uuid });
+		const track = await TrackModel.findOne({ uuid: req.params.uuid }).select(
+			"user visibility storage title artist",
+		);
 
-		if (!track) {
+		const isOwner =
+			track && track.user.toString() === req.user._id.toString();
+
+		// 404 (not 403) so a private track's existence isn't confirmed
+		if (!track || (track.visibility !== "public" && !isOwner)) {
 			return res
 				.status(404)
 				.json({ success: false, message: "Track not found" });
 		}
 
+		// "Artist - Title.mp3", with promo junk and illegal filename characters removed
+		const ext = path.extname(track.storage.key);
+		const artist = cleanTitle(track.artist, "Unknown Artist");
+		const title = cleanTitle(track.title);
+		const downloadName = `${artist} - ${title}${ext}`.replace(
+			/[\\/:*?"<>|]/g,
+			"",
+		);
+
 		const downloadUrl = await getSignedUrl({
 			bucket: BUCKETS.tracks,
 			key: track.storage.key,
 			expiresIn: 3600,
+			downloadName,
 		});
 
-		return res.status(200).json({
-			success: true,
-			data: { downloadUrl },
-		});
+		return res.status(200).json({ success: true, data: { downloadUrl } });
 	} catch (err) {
 		console.error("[Track] downloadTrack:", err);
 		return res
