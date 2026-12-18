@@ -10,7 +10,7 @@ const feedCache = {
 	cachedAt: null,
 };
 
-const CACHE_DURATION = 300000;
+const CACHE_DURATION = 30 * 1000; // 30 seconds
 
 export const HomePage = async (ctx) => {
 	const root = document.createElement("section");

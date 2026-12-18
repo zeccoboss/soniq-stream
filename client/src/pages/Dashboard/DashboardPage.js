@@ -4,6 +4,8 @@ import { DashboardMobile } from "./DashboardMobile.js";
 import { dashboardEvents } from "@zecco/pages/Dashboard/dashboard.events.js";
 import { store } from "@zecco/store/index.js";
 import { router } from "@zecco/routes/router.js";
+import { libraryService } from "@zecco/services/api/library.service.js";
+import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 
 /**
  * DashboardPage — Dashboard orchestrator
@@ -48,7 +50,7 @@ export const DashboardPage = async (ctx) => {
 		if (!isMounted) return;
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
-		dashboardEvents(root, { state, setState });
+		dashboardEvents(root, { state, setState, data });
 	};
 
 	// ── State updater ────────────────────────────────────────
@@ -78,20 +80,39 @@ export const DashboardPage = async (ctx) => {
 			controller?.abort();
 			controller = new AbortController();
 
-			// TODO: replace with real API calls
-			// const [statsRes, uploadsRes] = await Promise.all([
-			//   userService.getStats({ userId: store?.auth.user.id, signal }),
-			//   audioService.getUserTracks({ userId: store?.auth.user.id, limit: 10, signal }),
-			// ]);
-			//
-			// data.stats         = statsRes.data ?? {};
-			// data.recentUploads = uploadsRes.data ?? [];
-			// data.topTrack      = uploadsRes.data?.sort((a,b) => b.plays - a.plays)[0] ?? null;
+			const [summaryResponse, uploadsResponse] = await Promise.all([
+				libraryService.getSummary(controller.signal),
+				libraryService.getSection("uploads", { page: 1, limit: 10 }, controller.signal),
+			]);
+			if (!isMounted) return;
+			const summary = summaryResponse?.data ?? summaryResponse ?? {};
+			const counts = summary.counts ?? {};
+			const uploadsPage = uploadsResponse?.data ?? uploadsResponse ?? {};
+			data.recentUploads = (uploadsPage.items ?? []).map((track) => ({
+				...track,
+				cover: toCoverUrl(track.cover),
+				plays: track.playCount ?? 0,
+				likes: null,
+				uploadedAt: track.createdAt ?? null,
+				genre: Array.isArray(track.genre) ? track.genre.join(", ") : track.genre,
+			}));
+			data.stats = {
+				plays: counts.plays ?? 0,
+				upload: counts.uploads ?? 0,
+				followers: counts.followers ?? 0,
+				likes: counts.liked ?? 0,
+			};
+			data.topTrack = [...data.recentUploads].sort((a, b) => b.plays - a.plays)[0] ?? null;
 
 			if (!isMounted) return;
 
 			// Refresh user from store in case it updated
-			data.user = store?.auth.user ?? {};
+			const currentUser = store?.auth.user ?? {};
+			data.user = {
+				...currentUser,
+				avatar: currentUser.avatar ? toCoverUrl(currentUser.avatar) : null,
+				plan: currentUser.plan ?? "Free",
+			};
 
 			state = "content";
 			await render();
@@ -117,7 +138,11 @@ export const DashboardPage = async (ctx) => {
 				}
 
 				// Update locally rendered user data and reload dashboard content
-				data.user = user;
+				data.user = {
+					...user,
+					avatar: user.avatar ? toCoverUrl(user.avatar) : null,
+					plan: user.plan ?? "Free",
+				};
 				if (state === "content") {
 					await render();
 				} else {

@@ -1,6 +1,7 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import "./Upload.styles.css";
+import { escapeHtml, renderGenreOptions } from "./upload.helpers.js";
 
 /**
  * UploadMobile — Mobile upload view component
@@ -82,7 +83,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 					<input
 						type="file"
 						id="upload-mob-file-input"
-						accept=".mp3,.wav,.flac,.aac,.ogg,track/*"
+						accept="audio/*,.mp3,.wav,.flac,.aac,.ogg,.m4a"
 						hidden
 					/>
 				</div>
@@ -105,25 +106,25 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 					</div>
 					<div class="upload-file-info">
 						<p class="upload-file-name" id="upload-mob-file-name">
-							${data.fileName ?? "filename.mp3"}
+							${escapeHtml(data.fileName ?? "filename.mp3")}
 						</p>
 						<div class="upload-file-metas">
 							<div class="upload-file-meta">
 								<span class="upload-meta-label">Size</span>
 								<span class="upload-meta-val" id="upload-mob-file-size">
-									${data.fileSize ?? "—"}
+									${escapeHtml(data.fileSize ?? "—")}
 								</span>
 							</div>
 							<div class="upload-file-meta">
 								<span class="upload-meta-label">Duration</span>
 								<span class="upload-meta-val" id="upload-mob-file-duration">
-									${data.fileDuration ?? "—"}
+									${escapeHtml(data.fileDuration ?? "—")}
 								</span>
 							</div>
 							<div class="upload-file-meta">
 								<span class="upload-meta-label">Format</span>
 								<span class="upload-meta-val" id="upload-mob-file-format">
-									${data.fileFormat ?? "—"}
+									${escapeHtml(data.fileFormat ?? "—")}
 								</span>
 							</div>
 						</div>
@@ -133,6 +134,18 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 					</button>
 				</div>
 
+				<!-- Track details -->
+				<div class="upload-form">
+					<div class="upload-field">
+						<label class="upload-field-label" for="upload-mob-title">Track title</label>
+						<input class="upload-text-input" id="upload-mob-title" maxlength="160" value="${escapeHtml(data.title ?? "")}" placeholder="Add a track title" />
+					</div>
+					<div class="upload-field">
+						<label class="upload-field-label" for="upload-mob-artist">Artist</label>
+						<input class="upload-text-input" id="upload-mob-artist" maxlength="120" value="${escapeHtml(data.artist ?? "")}" placeholder="Add an artist name" />
+					</div>
+				</div>
+
 				<!-- Genre -->
 				<div class="upload-field">
 					<label class="upload-field-label" for="upload-mob-genre">
@@ -140,31 +153,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 					</label>
 					<div class="upload-select-wrap">
 						<select class="upload-select" id="upload-mob-genre">
-							<option value="" disabled ${!data.genre ? "selected" : ""}>
-								Select genre
-							</option>
-							<optgroup label="🇳🇬 Nigerian">
-								<option value="Afrobeats"  ${data.genre === "Afrobeats" ? "selected" : ""}>Afrobeats</option>
-								<option value="Afropop"    ${data.genre === "Afropop" ? "selected" : ""}>Afropop</option>
-								<option value="Highlife"   ${data.genre === "Highlife" ? "selected" : ""}>Highlife</option>
-								<option value="Amapiano"   ${data.genre === "Amapiano" ? "selected" : ""}>Amapiano</option>
-								<option value="Fuji"       ${data.genre === "Fuji" ? "selected" : ""}>Fuji</option>
-								<option value="Juju"       ${data.genre === "Juju" ? "selected" : ""}>Juju</option>
-								<option value="Afro-Gospel"${data.genre === "Afro-Gospel" ? "selected" : ""}>Afro-Gospel</option>
-							</optgroup>
-							<optgroup label="🌍 Global">
-								<option value="Hip-Hop"    ${data.genre === "Hip-Hop" ? "selected" : ""}>Hip-Hop</option>
-								<option value="R&B"        ${data.genre === "R&B" ? "selected" : ""}>R&amp;B</option>
-								<option value="Pop"        ${data.genre === "Pop" ? "selected" : ""}>Pop</option>
-								<option value="Gospel"     ${data.genre === "Gospel" ? "selected" : ""}>Gospel</option>
-								<option value="Jazz"       ${data.genre === "Jazz" ? "selected" : ""}>Jazz</option>
-								<option value="Electronic" ${data.genre === "Electronic" ? "selected" : ""}>Electronic</option>
-								<option value="Reggae"     ${data.genre === "Reggae" ? "selected" : ""}>Reggae</option>
-								<option value="Classical"  ${data.genre === "Classical" ? "selected" : ""}>Classical</option>
-								<option value="Rock"       ${data.genre === "Rock" ? "selected" : ""}>Rock</option>
-								<option value="Soul"       ${data.genre === "Soul" ? "selected" : ""}>Soul</option>
-								<option value="Other"      ${data.genre === "Other" ? "selected" : ""}>Other</option>
-							</optgroup>
+							${renderGenreOptions(data.genre)}
 						</select>
 						<i class="bi bi-chevron-down upload-select-arrow"></i>
 					</div>
@@ -181,6 +170,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 						<button
 							class="upload-vis-btn ${!data.visibility || data.visibility === "public" ? "active" : ""}"
 							data-vis="public"
+							aria-pressed="${!data.visibility || data.visibility === "public"}"
 							type="button"
 						>
 							<i class="bi bi-globe2"></i> Public
@@ -188,6 +178,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 						<button
 							class="upload-vis-btn ${data.visibility === "private" ? "active" : ""}"
 							data-vis="private"
+							aria-pressed="${data.visibility === "private"}"
 							type="button"
 						>
 							<i class="bi bi-lock-fill"></i> Private
@@ -215,12 +206,12 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 					</div>
 					<div class="upload-file-info">
 						<p class="upload-file-name" id="upload-mob-uploading-name">
-							${data.fileName ?? "filename.mp3"}
+							${escapeHtml(data.fileName ?? "filename.mp3")}
 						</p>
 						<div class="upload-file-metas">
 							<div class="upload-file-meta">
 								<span class="upload-meta-label">Genre</span>
-								<span class="upload-meta-val">${data.genre ?? "—"}</span>
+								<span class="upload-meta-val">${escapeHtml(data.genre ?? "—")}</span>
 							</div>
 						</div>
 					</div>
@@ -283,7 +274,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 				</div>
 				<h3 class="upload-error-title">Upload Failed</h3>
 				<p class="upload-error-sub" id="upload-mob-error-msg">
-					Something went wrong. Please try again.
+					${escapeHtml(data.errorMessage ?? "Something went wrong. Please try again.")}
 				</p>
 				<button class="upload-btn-primary" id="upload-mob-retry-btn">
 					<i class="bi bi-arrow-clockwise"></i>

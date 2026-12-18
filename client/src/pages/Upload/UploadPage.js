@@ -4,10 +4,11 @@ import { UploadDesktop } from "./UploadDesktop.js";
 import { UploadMobile } from "./UploadMobile.js";
 import { uploadEvents } from "@zecco/pages/Upload/upload.events.js";
 import { store } from "@zecco/store/index.js";
-import meService from "@zecco/services/api/me.service.js"; // ◄ Now imported for live backend requests
+import { trackService } from "@zecco/services/api/track.service.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import {
 	removeFromSessionStorage,
+	readFromSessionStorage,
 	writeToSessionStorage,
 } from "@zecco/services/storage/session-storage.js";
 
@@ -17,13 +18,13 @@ export const UploadPage = async (ctx) => {
 
 	let state = "skeleton";
 	let isMounted = true;
+	let isUploading = false;
 	let controller = null;
 
 	// Data Persistence
 	let fileData = (() => {
 		try {
-			const data =
-				JSON.parse(sessionStorage.getItem("upload_draft") || "null") ?? {};
+			const data = readFromSessionStorage("upload_draft") ?? {};
 			return { visibility: "public", ...data };
 		} catch {
 			return { visibility: "public" };
@@ -33,7 +34,8 @@ export const UploadPage = async (ctx) => {
 	const saveFileData = (updates) => {
 		fileData = { ...fileData, ...updates };
 		try {
-			writeToSessionStorage("upload_draft", fileData);
+			const { file, cover, ...draft } = fileData;
+			writeToSessionStorage("upload_draft", draft);
 		} catch {}
 	};
 
@@ -69,26 +71,39 @@ export const UploadPage = async (ctx) => {
 
 	// ── LIVE BACKEND STREAMING METHOD ─────────────────────────
 	const startUpload = async () => {
-		try {
-			if (!fileData.file) {
-				return toast({ message: "No track file selected.", type: "error" });
-			}
+		if (isUploading) return;
+		if (!fileData.file) {
+			return toast({ message: "No track file selected.", type: "error" });
+		}
+		if (!fileData.genre?.trim()) {
+			return toast({ message: "Please select a genre.", type: "warning" });
+		}
+		if (!["public", "private"].includes(fileData.visibility || "public")) {
+			return toast({ message: "Choose whether this track is public or private.", type: "warning" });
+		}
 
+		isUploading = true;
+		try {
 			state = "uploading";
-			await render();
 			controller = new AbortController();
+			await render();
 
 			// Prepare Multi-part form stream payload
 			const formData = new FormData();
 			formData.append("track", fileData.file); // Matches backend structure (e.g. upload.single("track"))
 			formData.append("genre", fileData.genre);
-			formData.append("visibility", fileData.visibility);
+			formData.append("visibility", fileData.visibility || "public");
+			if (fileData.title?.trim()) formData.append("title", fileData.title.trim());
+			if (fileData.artist?.trim()) formData.append("artist", fileData.artist.trim());
 
 			// Call your network service instance
-			await meService.uploadTrack(
-				formData,
-				(percent) => {
+			const result = await trackService.uploadTrack(formData, {
+				signal: controller.signal,
+				timeout: 0,
+				onUploadProgress: (progressEvent) => {
 					if (!isMounted) return;
+					if (!progressEvent.total) return;
+					const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
 
 					// Dynamically stream completion values to template percentage slots
 					const pctLabel = root.querySelector(
@@ -102,8 +117,10 @@ export const UploadPage = async (ctx) => {
 					);
 					if (pctFill) pctFill.style.width = `${percent}%`;
 				},
-				controller.signal,
-			);
+			});
+			if (!result?.success) {
+				throw new Error(result?.message || "The server did not confirm the upload.");
+			}
 
 			if (!isMounted) return;
 
@@ -112,7 +129,7 @@ export const UploadPage = async (ctx) => {
 			await render();
 			toast({ message: "Track published successfully!", type: "success" });
 		} catch (err) {
-			if (err?.name === "AbortError" || !isMounted) return;
+			if (err?.name === "AbortError" || err?.code === "ERR_CANCELED" || !isMounted) return;
 
 			// If the user is unauthenticated or forbidden, boot them to auth state
 			if (err?.status === 401 || err?.status === 403) {
@@ -127,8 +144,12 @@ export const UploadPage = async (ctx) => {
 
 			// Standard file errors...
 			console.error("[Upload Layer Error]:", err);
+			fileData = { ...fileData, errorMessage: err?.message || "Something went wrong while uploading your track. Please try again." };
 			state = "error";
 			await render();
+		} finally {
+			isUploading = false;
+			controller = null;
 		}
 	};
 
@@ -142,9 +163,10 @@ export const UploadPage = async (ctx) => {
 
 			if (!isLoggedIn) {
 				state = "auth";
-			} else if (fileData.fileName) {
+			} else if (fileData.file) {
 				state = "form";
 			} else {
+				if (fileData.fileName) clearFileData();
 				state = "dropzone";
 			}
 			await render();

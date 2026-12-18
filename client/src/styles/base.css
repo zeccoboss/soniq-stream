@@ -740,16 +740,86 @@ a {
 	color: var(--text-3);
 }
 .player-like {
+	width: 44px;
+	height: 44px;
+	flex: 0 0 44px;
+	display: grid;
+	place-items: center;
 	font-size: 0.8rem;
 	color: var(--text-3);
-	margin-left: 8px;
+	margin-left: 2px;
 	cursor: pointer;
+}
+.player-like.liked,
+.dfp-like-btn.liked,
+.mfp-like-btn.liked {
+	color: var(--error, #ff5b75);
 }
 .player-center {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 6px;
+}
+/* ══════════════════════════════════════
+   FOOTER / MINI PLAYER — marquee support
+   Add to your global stylesheet (after the existing .player rules).
+══════════════════════════════════════ */
+
+/* `1fr` columns can't shrink below their content, so a long title pushed
+   the footer wider. minmax(0, …) lets them shrink and the text scroll. */
+.player {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+.player-track {
+	min-width: 0;
+}
+.player-track > div:nth-child(2) {
+	flex: 1;
+	min-width: 0;
+}
+.player-like {
+	flex-shrink: 0;
+}
+
+/* ══════════════════════════════════════
+   FOOTER VISIBILITY
+   Hidden when nothing is loaded (.player--empty, set by FooterDesktop.js)
+   and while the full player is open (#app.player-open-desktop, set by
+   PlayerPage.js). Hidden = slides down + its grid row collapses, so the
+   content above grows smoothly into the space. --footer-h is measured by
+   FooterDesktop.js.
+══════════════════════════════════════ */
+.player {
+	transition:
+		transform 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+		margin-bottom 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+		opacity 0.25s ease,
+		visibility 0s linear 0s;
+}
+
+.player.player--empty,
+#app.player-open-desktop .player {
+	transform: translateY(100%);
+	margin-bottom: calc(var(--footer-h, 80px) * -1);
+	opacity: 0;
+	pointer-events: none;
+	/* only flip to hidden once the slide has finished, so it stays
+	   visible while moving, and can't be tabbed into when away */
+	visibility: hidden;
+	transition:
+		transform 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+		margin-bottom 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+		opacity 0.25s ease,
+		visibility 0s linear 0.35s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.player,
+	.player.player--empty,
+	#app.player-open-desktop .player {
+		transition: none;
+	}
 }
 .ctrl-btns {
 	display: flex;
@@ -767,16 +837,20 @@ a {
 	cursor: pointer;
 }
 .ctrl {
+	width: 44px;
+	height: 44px;
+	padding: 0;
 	background: none;
 	border: none;
 	color: var(--text-2);
-	font-size: 0.75rem;
+	font-size: 1rem;
 	cursor: pointer;
-	padding: 3px;
+	display: grid;
+	place-items: center;
 }
 .ctrl.main {
-	width: 32px;
-	height: 32px;
+	width: 50px;
+	height: 50px;
 	border-radius: 50%;
 	background: var(--accent);
 	color: white;
@@ -784,6 +858,11 @@ a {
 	display: grid;
 	place-items: center;
 	box-shadow: 0 4px 14px var(--accent-glow);
+}
+.ctrl.main > i {
+	display: block;
+	font-size: 1.15rem;
+	line-height: 1;
 }
 .progress {
 	display: flex;
@@ -851,9 +930,13 @@ a {
 	border-radius: 2px;
 }
 .queue-btn {
+	min-height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	font-size: 0.65rem;
 	color: var(--text-3);
-	padding: 5px 9px;
+	padding: 8px 12px;
 	border-radius: 6px;
 	border: 1px solid var(--glass-border);
 	background: var(--glass);

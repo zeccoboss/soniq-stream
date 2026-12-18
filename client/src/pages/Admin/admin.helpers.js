@@ -65,10 +65,18 @@ const initials = (str = "?") => str.trim().slice(0, 2).toUpperCase();
 // Handles both a plain URL string and a populated media object
 // (e.g. { storage, name, uuid, url }). Never throws on null/undefined.
 const getMediaUrl = (media) => {
-	console.log("getMediaUrl - media:", media);
 	if (!media) return null;
 	if (typeof media === "string") return media;
-	return media.url ?? media.storage?.url ?? null;
+	if (media.url) return media.url;
+	const { baseUrl, key } = media.storage ?? {};
+	if (baseUrl && key) {
+		try {
+			return new URL(key, baseUrl).href;
+		} catch {
+			return null;
+		}
+	}
+	return media.storage?.url ?? null;
 };
 
 // ── Time ago utility ───────────────────────────────────────

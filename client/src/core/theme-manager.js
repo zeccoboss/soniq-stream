@@ -7,7 +7,25 @@ import {
 
 class ThemeManager {
 	constructor() {
-		this.currentTheme = readFromLocalStorage("theme") || "Dark";
+		this.currentTheme = this.normalizeTheme(readFromLocalStorage("theme"));
+		this.systemMediaQuery = null;
+		this.systemThemeListener = (event) => {
+			if (this.currentTheme !== "System") return;
+
+			this.applyThemeProperties(event.matches ? "Dark" : "Light");
+			this.currentTheme = "System";
+		};
+	}
+
+	/** Normalize saved values while keeping unknown values on the safe default. */
+	normalizeTheme(theme) {
+		const normalized = typeof theme === "string"
+			? theme.toLowerCase()
+			: "";
+
+		if (normalized === "light") return "Light";
+		if (normalized === "system") return "System";
+		return "Dark";
 	}
 
 	/**
@@ -44,11 +62,13 @@ class ThemeManager {
 	}
 
 	setDark() {
+		this.stopWatchingSystemTheme();
 		writeToLocalStorage("theme", "Dark");
 		this.applyThemeProperties("Dark");
 	}
 
 	setLight() {
+		this.stopWatchingSystemTheme();
 		writeToLocalStorage("theme", "Light");
 		this.applyThemeProperties("Light");
 	}
@@ -60,23 +80,30 @@ class ThemeManager {
 	}
 
 	applySystemTheme() {
-		const prefersDark = window.matchMedia(
-			"(prefers-color-scheme: dark)",
-		).matches;
+		this.systemMediaQuery ??= window.matchMedia("(prefers-color-scheme: dark)");
+		const prefersDark = this.systemMediaQuery.matches;
 		const targetTheme = prefersDark ? "Dark" : "Light";
 		this.applyThemeProperties(targetTheme);
 		this.currentTheme = "System";
 	}
 
 	watchSystemTheme() {
-		const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-		// Remove existing listener if any to avoid duplication
-		mediaQuery.onchange = (e) => {
-			if (this.currentTheme === "System") {
-				const targetTheme = e.matches ? "Dark" : "Light";
-				this.applyThemeProperties(targetTheme);
-			}
-		};
+		this.systemMediaQuery ??= window.matchMedia("(prefers-color-scheme: dark)");
+		this.systemMediaQuery.removeEventListener?.("change", this.systemThemeListener);
+		this.systemMediaQuery.addEventListener?.("change", this.systemThemeListener);
+		// Support older browsers that expose MediaQueryList.onchange only.
+		if (!this.systemMediaQuery.addEventListener) {
+			this.systemMediaQuery.onchange = this.systemThemeListener;
+		}
+	}
+
+	stopWatchingSystemTheme() {
+		if (!this.systemMediaQuery) return;
+
+		this.systemMediaQuery.removeEventListener?.("change", this.systemThemeListener);
+		if (!this.systemMediaQuery.removeEventListener) {
+			this.systemMediaQuery.onchange = null;
+		}
 	}
 }
 

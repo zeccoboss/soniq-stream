@@ -1,6 +1,5 @@
 // @zecco/features/upload/upload-events.js
 /** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <explanation> */
-import { networkHandler } from "@zecco/core/network-handler.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { parseAudioMetadata } from "./upload.helpers.js";
 
@@ -14,8 +13,12 @@ export const uploadEvents = (
 	// 1. UNIFIED FILE SELECTION (Handles both desktop and mobile)
 	const handleFileSelection = async (file) => {
 		if (!file) return;
-		if (!file.type.startsWith("audio/")) {
-			toast({ message: "Please select a valid audio file.", type: "error" });
+		const isAudio = file.type.startsWith("audio/") || /\.(mp3|wav|flac|aac|ogg|m4a)$/i.test(file.name);
+		if (!isAudio || file.size > 50 * 1024 * 1024) {
+			const message = file.size > 50 * 1024 * 1024
+				? "Track must be 50MB or smaller."
+				: "Please select a valid audio file.";
+			toast({ message, type: "error" });
 			return;
 		}
 
@@ -28,10 +31,8 @@ export const uploadEvents = (
 		try {
 			const metadata = await parseAudioMetadata(file);
 			// Ensure default visibility is public if not already set
-			saveFileData({
-				...metadata,
-				visibility: metadata.visibility || "public",
-			});
+			const current = getFileData();
+			saveFileData({ ...metadata, genre: current.genre || "", visibility: current.visibility || "public" });
 			setState("form");
 		} catch (error) {
 			console.error("File processing error:", error);
@@ -41,13 +42,23 @@ export const uploadEvents = (
 
 	// 2. UNIFIED CLICK HANDLER
 	root.addEventListener("click", (e) => {
-		// Browse Files (Targets both layouts)
-		if (
-			e.target.closest(
-				"#upload-browse-btn, #upload-mob-browse-btn, .upload-dropzone, .upload-mob-dropzone",
-			)
-		) {
-			if (e.target.closest("button, .upload-vis-btn")) return; // Don't trigger if clicking sub-elements
+		const browseButton = e.target.closest(
+			"#upload-browse-btn, #upload-mob-browse-btn",
+		);
+		const dropzone = e.target.closest(
+			".upload-dropzone, .upload-mob-dropzone",
+		);
+
+		// Clicking Browse must open the picker even though it is nested in the
+		// drop zone. Clicking the drop zone itself remains a shortcut as well.
+		if (browseButton) {
+			e.preventDefault();
+			root
+				.querySelector("#upload-file-input, #upload-mob-file-input")
+				?.click();
+			return;
+		}
+		if (dropzone && !e.target.closest("button, input, a")) {
 			root
 				.querySelector("#upload-file-input, #upload-mob-file-input")
 				?.click();
@@ -57,10 +68,11 @@ export const uploadEvents = (
 		const visBtn = e.target.closest(".upload-vis-btn");
 		if (visBtn) {
 			const container = visBtn.closest(".upload-vis-toggle");
-			container
-				.querySelectorAll(".upload-vis-btn")
-				.forEach((b) => b.classList.remove("active"));
-			visBtn.classList.add("active");
+			container.querySelectorAll(".upload-vis-btn").forEach((button) => {
+				const selected = button === visBtn;
+				button.classList.toggle("active", selected);
+				button.setAttribute("aria-pressed", String(selected));
+			});
 
 			const visibility = visBtn.dataset.vis; // 'public' or 'private'
 			saveFileData({ visibility });
@@ -104,10 +116,30 @@ export const uploadEvents = (
 		// Files
 		if (e.target.matches("#upload-file-input, #upload-mob-file-input")) {
 			if (e.target.files?.[0]) handleFileSelection(e.target.files[0]);
+			e.target.value = "";
 		}
 		// Genre
 		if (e.target.matches("#upload-genre, #upload-mob-genre")) {
 			saveFileData({ genre: e.target.value });
 		}
 	});
+
+	root.addEventListener("input", (e) => {
+		if (e.target.matches("#upload-title, #upload-mob-title")) saveFileData({ title: e.target.value });
+		if (e.target.matches("#upload-artist, #upload-mob-artist")) saveFileData({ artist: e.target.value });
+	});
+
+	for (const selector of ["#upload-dropzone-area", "#upload-mob-dropzone-area"]) {
+		root.addEventListener("dragover", (e) => {
+			if (e.target.closest(selector)) { e.preventDefault(); e.target.closest(selector).classList.add("drag-over"); }
+		});
+		root.addEventListener("dragleave", (e) => e.target.closest(selector)?.classList.remove("drag-over"));
+		root.addEventListener("drop", (e) => {
+			const area = e.target.closest(selector);
+			if (!area) return;
+			e.preventDefault();
+			area.classList.remove("drag-over");
+			handleFileSelection(e.dataTransfer?.files?.[0]);
+		});
+	}
 };

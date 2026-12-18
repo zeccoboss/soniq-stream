@@ -126,6 +126,7 @@ const getUserProfile = async (req, res) => {
 		// console.log("[UsersController] getUserProfile:", req.user);
 		const viewerId = req.user?._id ?? null; // populated only if optionalJWT ran and found a valid token
 		const profileData = await getPublicProfile(identifier, viewerId);
+
 		res.json({ success: true, data: sanitizePublicProfile(profileData) });
 	} catch (error) {
 		res.status(error.status || 404).json({

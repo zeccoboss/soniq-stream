@@ -7,6 +7,7 @@ import { playlistService } from "@zecco/services/api/playlist.service";
 import { logger } from "@zecco/core/logger";
 import { wirePlaylistCardClicks } from "@zecco/components/PlaylistCard/PlaylistCard";
 import { wireTrackCardClicks } from "@zecco/components/TrackCard/TrackCard";
+import { trackService } from "@zecco/services/api/track.service.js";
 
 export const profileEvents = (root, { state, data, setState, setData }) => {
 	if (root.hasAttribute("data-events-bound")) return;

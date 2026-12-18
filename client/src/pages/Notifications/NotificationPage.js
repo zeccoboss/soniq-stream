@@ -146,7 +146,7 @@ export const NotificationPage = async (ctx) => {
 	};
 
 	// ── Boot ─────────────────────────────────────────────────
-	if (!store.isLoggedIn) {
+	if (!store.auth?.isLoggedIn) {
 		state = "auth";
 		await render();
 	} else {

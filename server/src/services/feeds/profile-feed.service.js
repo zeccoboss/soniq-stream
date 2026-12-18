@@ -15,14 +15,17 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 
 		const profile = await User.findOne(query)
 			.select(
-				"uuid firstName lastName username displayName bio followersId followingId avatar banner uploadsTracksId playlistIds",
+				"uuid firstName lastName fullname username displayName bio createdAt followersId followingId avatar banner uploadsTracksId playlistIds",
 			)
 			.populate("avatar banner")
 			.populate({
 				path: "uploadsTracksId",
-				select: "title artist duration avatar uuid",
+				select: "title artist duration cover uuid user createdAt visibility",
 				match: { visibility: "public" },
-				populate: { path: "avatar", select: "storage name" },
+				populate: [
+					{ path: "cover", select: "storage name" },
+					{ path: "user", select: "uuid username displayName" },
+				],
 			})
 			.populate({
 				path: "playlistIds",
@@ -56,6 +59,7 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 				bio: profile.bio,
 				avatar: profile.avatar?.url || null,
 				banner: profile.banner?.url || null,
+				createdAt: profile.createdAt || null,
 			},
 			stats: {
 				followersCount: profile.followersId?.length || 0,

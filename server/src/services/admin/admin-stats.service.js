@@ -6,7 +6,7 @@ const getDashboardStats = async () => {
 	const [userCount, trackCount, publicPlaylists] = await Promise.all([
 		User.countDocuments(),
 		Track.countDocuments(),
-		Playlist.countDocuments({ public: true }),
+		Playlist.countDocuments({ visibility: "public" }),
 	]);
 
 	return {

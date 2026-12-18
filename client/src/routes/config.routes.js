@@ -127,14 +127,6 @@ export const routes = [
 		component: VerificationPage,
 		outlet: "root",
 	},
-	{
-		path: "/player",
-		outlet: () => (mobileScreen.matches ? "root" : "main"),
-		lazy: true,
-		component: () =>
-			import("@zecco/pages/Player/PlayerPage.js").then((mod) => mod.default),
-	},
-
 	// ── Lazy-loaded pages ────────────────────────────────────
 	// Module not loaded until first visit.
 
