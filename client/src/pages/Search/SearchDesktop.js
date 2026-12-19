@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import "./Search.styles.css";
 
 // ── Genre data ───────────────────────────────────────────────
@@ -68,7 +69,7 @@ export const SearchDesktop = async ({ state, ctx, data = {} }) => {
 							id="search-input"
 							class="srch-input ${query ? "active" : ""}"
 							placeholder="Songs, artists, genres..."
-							value="${query}"
+						value="${escapeHtml(query)}"
 							autocomplete="off"
 							spellcheck="false"
 						/>
@@ -83,7 +84,7 @@ export const SearchDesktop = async ({ state, ctx, data = {} }) => {
 					<button class="srch-chip ${activeFilter === "tracks" ? "active" : ""}" data-filter="tracks">
 						<i class="bi bi-music-note"></i> Tracks
 					</button>
-					<button class="srch-chip" data-filter="artists">
+					<button class="srch-chip ${activeFilter === "artists" ? "active" : ""}" data-filter="artists">
 						<i class="bi bi-person"></i> Artists
 					</button>
 					<button class="srch-chip ${activeFilter === "genres" ? "active" : ""}" data-filter="genres">
@@ -158,7 +159,7 @@ export const SearchDesktop = async ({ state, ctx, data = {} }) => {
 					<div class="srch-scroll-content">
 
 						<p class="srch-result-meta" id="srch-result-meta">
-							Results for <span id="srch-result-query">${query}</span>
+							Results for <span id="srch-result-query">${escapeHtml(query)}</span>
 						</p>
 
 						<!-- Top result -->
@@ -215,6 +216,18 @@ export const SearchDesktop = async ({ state, ctx, data = {} }) => {
 				</div>
 			</section>
 		`);
+
+	const noResultsState = () => buildNode(`
+		<section class="srch-state srch-state--scroll" id="srch-no-results" data-content="no-results">
+			<div class="srch-scroll"><div class="srch-scroll-content">
+				<div class="srch-empty-wrap">
+					<div class="srch-empty-icon"><i class="bi bi-search"></i></div>
+					<h3 class="srch-empty-title">No results for ${escapeHtml(query)}</h3>
+					<p class="srch-empty-sub">Try a different keyword or browse below.</p>
+				</div>
+				<div class="srch-genre-grid">${genreGrid()}</div>
+			</div></div>
+		</section>`);
 
 	// STATE 4 — skeleton
 	const skeletonState = () =>

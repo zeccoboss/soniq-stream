@@ -5,28 +5,48 @@ import { searchService } from "@zecco/services/api/search.service.js";
 import { store } from "@zecco/store/index.js";
 import { formatTrackDuration } from "@zecco/utils/format-track-duration.js";
 import { toCoverUrl, escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+import { requestSuggestions, loadRecentSearches, saveRecentSearch, clearRecentSearches } from "./search.events.js";
 
 export const SearchPage = async (ctx) => {
 	const root = document.createElement("section");
 	root.className = "search-page";
+	const urlQuery = new URLSearchParams(location.search);
 	let state = "idle";
 	let data = {
-		query: ctx?.query?.q ?? "",
-		filter: ctx?.query?.filter ?? "all",
+		query: urlQuery.get("q") ?? ctx?.query?.q ?? "",
+		filter: urlQuery.get("filter") ?? ctx?.query?.filter ?? "all",
 		isLoggedIn: store.auth.isLoggedIn,
 		results: null,
 	};
 	let controller = null;
 	let mounted = true;
 	let debounceTimer = null;
+	let suggestionsNode = null;
+	const updateUrl = () => {
+		const url = new URL(location.href);
+		if (data.query) url.searchParams.set("q", data.query); else url.searchParams.delete("q");
+		url.searchParams.set("filter", data.filter || "all");
+		history.replaceState(history.state, "", url);
+	};
 
 	const render = async () => {
 		if (!mounted) return;
 		const UI = mobileScreen.matches ? SearchMobile : SearchDesktop;
 		const view = await UI({ state, ctx, data });
 		if (!mounted) return;
-		root.replaceChildren(view);
+		if (!root.firstElementChild) root.replaceChildren(view);
+		else if (view.children[1]) root.children[1].replaceWith(view.children[1]);
+		const input = root.querySelector("#search-input, #search-input-mob");
+		if (input && input.value !== data.query) input.value = data.query;
+		input?.classList.toggle("active", Boolean(data.query));
+		root.querySelectorAll("[data-filter]").forEach((chip) => chip.classList.toggle("active", chip.dataset.filter === data.filter));
+		const clear = root.querySelector("#srch-clear-btn, #srch-clear-btn-mob");
+		if (clear) clear.hidden = !data.query;
 		if (data.results) hydrateResults();
+		if (data.isLoggedIn) {
+			const recent = root.querySelector("#srch-recent-list, #srch-mob-recent-list");
+			if (recent) loadRecentSearches(recent);
+		}
 	};
 
 	const hydrateResults = () => {
@@ -62,6 +82,7 @@ export const SearchPage = async (ctx) => {
 
 	const runSearch = async (query = data.query, filter = data.filter) => {
 		data = { ...data, query, filter };
+		updateUrl();
 		if (!query.trim()) {
 			controller?.abort();
 			data.results = null;
@@ -80,7 +101,6 @@ export const SearchPage = async (ctx) => {
 			state = response?.state === "no-results" || (!data.results.tracks?.length && !data.results.artists?.length) ? "no-results" : "results";
 		} catch (error) {
 			if (!mounted || error?.name === "AbortError" || error?.code === "ERR_CANCELED") return;
-			console.error("[SearchPage] Search failed:", error);
 			state = "error";
 		}
 		await render();
@@ -89,6 +109,15 @@ export const SearchPage = async (ctx) => {
 	root.addEventListener("input", (event) => {
 		if (!event.target.matches("#search-input, #search-input-mob")) return;
 		data.query = event.target.value;
+		updateUrl();
+		if (!suggestionsNode) {
+			suggestionsNode = document.createElement("div");
+			suggestionsNode.className = "srch-suggestions";
+			event.target.closest(".srch-input-wrap")?.append(suggestionsNode);
+		}
+		requestSuggestions(data.query, (items) => {
+			suggestionsNode.innerHTML = items.map((item) => `<button type="button" data-suggestion="${escapeHtml(item.text ?? "")}">${escapeHtml(item.text ?? "")}</button>`).join("");
+		});
 		clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => runSearch(data.query), 300);
 	});
@@ -98,9 +127,18 @@ export const SearchPage = async (ctx) => {
 			runSearch(data.query, filter.dataset.filter);
 			return;
 		}
+		const suggestion = event.target.closest("[data-suggestion], [data-recent-query]");
+		if (suggestion) { data.query = suggestion.dataset.suggestion ?? suggestion.dataset.recentQuery; runSearch(); return; }
+		if (event.target.closest("#srch-clear-recent, #srch-mob-clear-recent")) {
+			const list = root.querySelector("#srch-recent-list, #srch-mob-recent-list");
+			if (list) clearRecentSearches(list).catch(() => {});
+			return;
+		}
 		if (event.target.closest("#srch-clear-btn, #srch-clear-btn-mob")) {
 			data.query = "";
 			data.results = null;
+			updateUrl();
+			suggestionsNode?.replaceChildren();
 			render();
 			return;
 		}
@@ -121,6 +159,12 @@ export const SearchPage = async (ctx) => {
 				const index = data.results.tracks.findIndex((track) => track.uuid === top.uuid);
 				store.player.loadQueue(data.results.tracks, Math.max(index, 0));
 			}
+		}
+	});
+	root.addEventListener("keydown", (event) => {
+		if (event.key === "Enter" && event.target.matches("#search-input, #search-input-mob") && data.query.trim()) {
+			runSearch();
+			if (data.isLoggedIn) saveRecentSearch(data.query.trim()).catch(() => {});
 		}
 	});
 

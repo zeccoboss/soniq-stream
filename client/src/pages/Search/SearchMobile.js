@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import { GENRES } from "./SearchDesktop.js";
 import "./Search.styles.css";
 
@@ -56,7 +57,7 @@ export const SearchMobile = async ({ state, ctx, data = {} }) => {
 						id="search-input-mob"
 						class="srch-input ${query ? "active" : ""}"
 						placeholder="Songs, artists, genres..."
-						value="${query}"
+						value="${escapeHtml(query)}"
 						autocomplete="off"
 						spellcheck="false"
 					/>
@@ -146,7 +147,7 @@ export const SearchMobile = async ({ state, ctx, data = {} }) => {
 					<div class="srch-scroll-content">
 
 						<p class="srch-result-meta">
-							Results for <span id="srch-mob-result-query">${query}</span>
+							Results for <span id="srch-mob-result-query">${escapeHtml(query)}</span>
 						</p>
 
 						<!-- Top result — compact mobile card -->
@@ -213,7 +214,7 @@ export const SearchMobile = async ({ state, ctx, data = {} }) => {
 							</div>
 							<h3 class="srch-empty-title">No results</h3>
 							<p class="srch-empty-sub">
-								Nothing for "<span id="srch-mob-empty-query">${query}</span>".
+								Nothing for "<span id="srch-mob-empty-query">${escapeHtml(query)}</span>".
 								Try a different keyword or browse below.
 							</p>
 						</div>
