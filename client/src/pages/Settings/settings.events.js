@@ -2,6 +2,8 @@
 import { themeManager } from "@zecco/core/theme-manager.js";
 import { networkHandler } from "@zecco/core/network-handler.js";
 import { store } from "@zecco/store/index.js";
+import { authService } from "@zecco/services/api/auth.service.js";
+import { router } from "@zecco/routes/router.js";
 import meService from "@zecco/services/api/me.service.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { showModal } from "@zecco/components/Modal/Modal.js";
@@ -10,6 +12,8 @@ import {
 	showMobPanel,
 	hideMobPanel,
 } from "./settings.helpers.js";
+import { getField } from "./settings.fields.js";
+import { buildPatch, getPath } from "@zecco/utils/object-path.js";
 
 export const settingsEvents = (
 	root,
@@ -67,9 +71,7 @@ export const settingsEvents = (
 		} catch (err) {
 			console.error("Password change error:", err);
 			toast({
-				message:
-					"Failed to update password: " +
-					(err?.message || "Unknown error"),
+				message: err?.status === 400 ? "Current password is incorrect." : (err?.message || "Failed to update password."),
 				type: "error",
 			});
 		} finally {
@@ -88,12 +90,10 @@ export const settingsEvents = (
 			onConfirm: async () => {
 				try {
 					await setState("loading");
+					await authService.logout();
 					store.clearAll();
-					// meService.l
 					toast({ message: "You have been logged out.", type: "info" });
-					setTimeout(() => {
-						window.location.href = "/auth/login";
-					}, 500);
+					router.replace("/auth/login");
 				} catch (err) {
 					console.error("Logout error:", err);
 					toast({
@@ -127,15 +127,13 @@ export const settingsEvents = (
 			onConfirm: async () => {
 				try {
 					await setState("loading");
-					await meService.deleteAccount();
+					await meService.deleteAccount(store.auth.user?.uuid);
 					store.clearAll();
 					toast({
 						message: "Your account has been permanently deleted.",
 						type: "info",
 					});
-					setTimeout(() => {
-						window.location.href = "/auth/login";
-					}, 500);
+					router.replace("/auth/login");
 				} catch (err) {
 					console.error("Delete account error:", err);
 					toast({
@@ -157,9 +155,9 @@ export const settingsEvents = (
 				theme.charAt(0).toUpperCase() + theme.slice(1).toLowerCase();
 			const themeMethod = `set${formattedTheme}`;
 
+			const ok = await saveSettingValue("theme", theme.toLowerCase(), "Theme");
+			if (!ok) return;
 			if (themeManager[themeMethod]) themeManager[themeMethod]();
-
-			store.auth.updateSettings("theme", theme.toLowerCase());
 			updateVisualSelection(root, theme);
 
 			const themePlaceholder = root.querySelector(
@@ -172,19 +170,6 @@ export const settingsEvents = (
 				type: "success",
 			});
 
-			if (networkHandler.getStatus() === "online") {
-				try {
-					await meService.updateSettings({ theme: theme.toLowerCase() });
-				} catch (err) {
-					console.warn("Theme save to backend failed:", err);
-				}
-			} else {
-				toast({
-					message: "Theme saved locally. Will sync when online.",
-					type: "warning",
-					duration: 3000,
-				});
-			}
 		} catch (err) {
 			console.error("Theme change error:", err);
 			toast({ message: "Failed to change theme.", type: "error" });
@@ -203,9 +188,12 @@ export const settingsEvents = (
 		}
 
 		try {
-			// Update local store immediately for snappiness
-			store.auth.updateUser(key, value);
-			await meService.updateSettings({ [key]: value });
+			const patch = buildPatch(key, value);
+			const response = await meService.updateSettings(patch);
+			if (!response?.success) throw new Error(response?.message || "Setting update failed");
+			const saved = response.data;
+			store.auth.updateSettings(saved ?? patch);
+			root.__settingsData = store.auth.settings;
 			toast({
 				message: `${friendlyName} updated successfully.`,
 				type: "success",
@@ -307,41 +295,14 @@ export const settingsEvents = (
 
 			const isNow = !toggle.classList.contains("on");
 
-			const toggleMap = {
-				"settings-toggle-activity": {
-					key: "privacy.showListeningActivity",
-					name: "Listening Activity",
-				},
-				"settings-toggle-followers": {
-					key: "privacy.showPlaylists",
-					name: "Playlist Visibility",
-				},
-				"settings-toggle-likes": {
-					key: "privacy.showRecentPlays",
-					name: "Recent Plays Visibility",
-				},
-				"settings-notif-followers": {
-					key: "notifications.push",
-					name: "Push Notifications",
-				},
-				"settings-notif-upload": {
-					key: "notifications.email",
-					name: "Email Notifications",
-				},
-				"settings-toggle-eq": {
-					key: "equalizerEnabled",
-					name: "Audio Equalizer",
-				},
-			};
-
-			const settingData = toggleMap[toggle.id];
+			const settingData = getField(toggle.id);
 			if (settingData) {
 				// Optimistically toggle UI
 				toggle.classList.toggle("on");
 				toggle.setAttribute("aria-checked", isNow ? "true" : "false");
 
 				const success = await saveSettingValue(
-					settingData.key,
+					settingData.path,
 					isNow,
 					settingData.name,
 				);
@@ -370,15 +331,11 @@ export const settingsEvents = (
 			return;
 		}
 
-		if (targetId === "settings-privacy-visibility") {
-			saveSettingValue("visibility", val, "Profile Visibility");
-		} else if (targetId === "settings-track-quality") {
-			saveSettingValue("preferredTrackQuality", val, "Audio Quality");
-		} else if (targetId === "settings-language") {
-			saveSettingValue("language", val, "Language Preference");
-		} else if (targetId === "settings-region") {
-			saveSettingValue("region", val, "Region Preference");
-		}
+		const field = getField(targetId);
+		if (!field) return;
+		const previous = getPath(root.__settingsData ?? {}, field.path);
+		const saved = await saveSettingValue(field.path, val, field.label);
+		if (!saved && previous !== undefined) e.target.value = previous;
 	});
 };
 

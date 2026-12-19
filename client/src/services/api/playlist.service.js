@@ -20,6 +20,10 @@ class PlaylistService extends BaseService {
 		});
 	}
 
+	deletePlaylist(uuid) {
+		return this.delete(ENDPOINTS.PLAYLIST.BY_ID(encodeURIComponent(uuid)));
+	}
+
 	getPicker(trackUuid, signal) {
 		return this.get(ENDPOINTS.PLAYLIST.PICKER, {
 			params: { track: trackUuid },

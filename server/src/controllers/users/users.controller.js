@@ -213,18 +213,13 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const updateUser = async (req, res) => {
 	try {
 		const { username, firstName, lastName, bio } = req.body;
+		const userId = req.user._id;
 
-		const user = await UserModel.findById(req.user._id);
-		if (!user) {
-			return res
-				.status(404)
-				.json({ success: false, message: "User not found" });
-		}
-
-		if (username && username.toLowerCase() !== user.username?.toLowerCase()) {
+		if (username) {
+			// $ne excludes the caller, so changing only the casing of your own name is fine
 			const taken = await UserModel.exists({
 				username: new RegExp(`^${escapeRegex(username)}$`, "i"),
-				_id: { $ne: user._id },
+				_id: { $ne: userId },
 			});
 			if (taken) {
 				return res.status(409).json({
@@ -237,12 +232,22 @@ const updateUser = async (req, res) => {
 			}
 		}
 
-		if (username !== undefined) user.username = username;
-		if (firstName !== undefined) user.firstName = firstName;
-		if (lastName !== undefined) user.lastName = lastName;
-		if (bio !== undefined) user.bio = bio;
+		const updates = {};
+		if (username !== undefined) updates.username = username;
+		if (firstName !== undefined) updates.firstName = firstName;
+		if (lastName !== undefined) updates.lastName = lastName;
+		if (bio !== undefined) updates.bio = bio === "" ? null : bio;
 
-		await user.save();
+		const user = await UserModel.findByIdAndUpdate(
+			userId,
+			{ $set: updates },
+			{ returnDocument: "after", runValidators: true },
+		);
+		if (!user) {
+			return res
+				.status(404)
+				.json({ success: false, message: "User not found" });
+		}
 
 		return res.status(200).json({
 			success: true,

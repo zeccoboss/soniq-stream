@@ -3,149 +3,83 @@ import { ENDPOINTS } from "./endpoints";
 
 class MeService extends BaseService {
 	getProfile(signal = null) {
-		return this.get(ENDPOINTS.ME.BASE);
+		return this.get(ENDPOINTS.ME.BASE, { signal });
 	}
 
-	// ── Settings Management ──────────────────────────────────────
+	// ── Settings ─────────────────────────────────────────────
 	getSettings(signal = null) {
-		return this.get(ENDPOINTS.ME.SETTINGS, {
-			signal,
-		});
+		return this.get(ENDPOINTS.ME.SETTINGS, { signal });
 	}
 
-	updateSettings(settings, signal = null) {
-		return this.patch(ENDPOINTS.ME.SETTINGS, settings, {
-			signal,
-		});
+	/** @param {object} patch nested patch, e.g. { privacy: { showLikes: true } } */
+	updateSettings(patch, signal = null) {
+		return this.patch(ENDPOINTS.ME.SETTINGS, patch, { signal });
 	}
 
-	// ── Specific Settings Updates ────────────────────────────────
-	updateTheme(theme, signal = null) {
-		return this.updateSettings({ theme }, { signal });
+	// ── Account ──────────────────────────────────────────────
+	/** @param {{username?:string, firstName?:string, lastName?:string, bio?:string}} fields */
+	updateProfile(fields, signal = null) {
+		return this.put(ENDPOINTS.USER.UPDATE_ME, fields, { signal });
 	}
 
-	updateNotificationPreferences(prefs, signal = null) {
-		return this.updateSettings(
-			{
-				notificationFollowers: prefs.followers,
-				notificationUploads: prefs.upload,
-				notificationLikes: prefs.likes,
-			},
-			{ signal },
-		);
-	}
-
-	updatePrivacySettings(settings, signal = null) {
-		return this.updateSettings(
-			{
-				profileVisibility: settings.visibility,
-				showActivity: settings.activity,
-				showFollowers: settings.followers,
-				showLikes: settings.likes,
-			},
-			{ signal },
-		);
-	}
-
-	updateAudioSettings(settings, signal = null) {
-		return this.updateSettings(
-			{
-				streamingQuality: settings.quality,
-				equalizerEnabled: settings.equalizer,
-			},
-			{ signal },
-		);
-	}
-
-	updateLanguageRegion(settings, signal = null) {
-		return this.updateSettings(
-			{
-				language: settings.language,
-				region: settings.region,
-			},
-			{ signal },
-		);
-	}
-
-	// ── Account Management ──────────────────────────────────────
-	/**
-	 * Change user password
-	 * @param {string} currentPassword - Current password for verification
-	 * @param {string} newPassword - New password to set
-	 * @param {AbortSignal} signal - Optional abort signal
-	 * @returns {Promise} Response from server
-	 */
 	changePassword(currentPassword, newPassword, signal = null) {
 		return this.post(
-			"/auth/change-password",
-			{
-				currentPassword,
-				newPassword,
-			},
+			ENDPOINTS.AUTH.CHANGE_PASSWORD,
+			{ currentPassword, newPassword },
 			{ signal },
 		);
 	}
 
-	/**
-	 * Delete user account
-	 * @param {AbortSignal} signal - Optional abort signal
-	 * @returns {Promise} Response from server
-	 */
-	deleteAccount(signal = null) {
-		return this.delete(ENDPOINTS.ME.BASE, { signal });
+	/** Server route is DELETE /users/:uuid (owner or admin). */
+	deleteAccount(userUuid, signal = null) {
+		return this.delete(ENDPOINTS.USER.PROFILE(userUuid), { signal });
 	}
 
-	/**
-	 * Get library/liked tracks
-	 * @param {Object} options - Query options
-	 * @param {AbortSignal} signal - Optional abort signal
-	 * @returns {Promise} User's library
-	 */
+	// ── Library / player ─────────────────────────────────────
 	getLibrary(options = {}, signal = null) {
-		return this.get(ENDPOINTS.ME.LIBRARY, { ...options, signal });
+		return this.get(ENDPOINTS.ME.LIBRARY, { params: options, signal });
 	}
 
-	/**
-	 * Get player state
-	 * @param {AbortSignal} signal - Optional abort signal
-	 * @returns {Promise} Last played track and progress
-	 */
 	getPlayerState(signal = null) {
 		return this.get(ENDPOINTS.ME.PLAYER, { signal });
 	}
 
-	/**
-	 * Update player state (save progress)
-	 * @param {Object} state - Player state data
-	 * @param {AbortSignal} signal - Optional abort signal
-	 * @returns {Promise} Updated player state
-	 */
 	updatePlayerState(state, signal = null) {
 		return this.patch(ENDPOINTS.ME.PLAYER, state, { signal });
 	}
 
-	/**
-	 * Uploads an audio track using the inherited BaseService post handler
-	 * @param {FormData} formData - The multi-part form payload
-	 * @param {Function} onProgress - Callback tracking percentage completion (0-100)
-	 * @param {AbortSignal} signal - Optional abort controller signal
-	 */
 	async uploadTrack(formData, onProgress, signal = null) {
 		return this.post(ENDPOINTS.UPLOAD.TRACK, formData, {
 			signal,
-			headers: {
-				"Content-Type": "multipart/form-data",
-			},
-			timeout: 0, // ◄── OVERRIDES THE 15s GLOBAL TIMEOUT
+			headers: { "Content-Type": "multipart/form-data" },
+			timeout: 0, // overrides the 15s global timeout
 			onUploadProgress: (progressEvent) => {
 				if (progressEvent.total) {
-					const percentCompleted = Math.round(
-						(progressEvent.loaded * 100) / progressEvent.total,
+					onProgress(
+						Math.round(
+							(progressEvent.loaded * 100) / progressEvent.total,
+						),
 					);
-					onProgress(percentCompleted);
 				}
 			},
 		});
+	}
+
+	/** @param {"avatar"|"banner"} type @param {File} file */
+	updateImage(type, file, signal = null) {
+		const formData = new FormData();
+		formData.append("type", type);
+		formData.append("image", file);
+		// Axios would JSON-encode FormData under the instance's default header
+		return this.patch(ENDPOINTS.IMAGES.BASE, formData, {
+			signal,
+			headers: { "Content-Type": "multipart/form-data" },
+			timeout: 0,
+		});
+	}
+
+	removeImage(type, signal = null) {
+		return this.delete(ENDPOINTS.IMAGES.BY_TYPE(type), { signal });
 	}
 }
 

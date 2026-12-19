@@ -1,39 +1,41 @@
 const { getGlobalSearch } = require("../../services/search.service");
+const { fetchSuggestions } = require("../../services/autocomplete.service");
+
+// ?q=a&q=b makes q an array; treat anything that isn't a plain string as empty
+const cleanQ = (v) => (typeof v === "string" ? v.trim().slice(0, 100) : "");
 
 const searchAll = async (req, res) => {
 	try {
-		const { q, filter } = req.query;
-
-		if (!q) {
+		const q = cleanQ(req.query.q);
+		if (!q)
 			return res
 				.status(400)
 				.json({ success: false, message: "Query required" });
-		}
 
+		const filter =
+			typeof req.query.filter === "string" ? req.query.filter : "all";
 		const results = await getGlobalSearch(q, filter);
+		const empty = !results.tracks.length && !results.artists.length;
 
-		// If nothing found at all
-		if (results.tracks.length === 0 && results.artists.length === 0) {
-			return res.json({ success: true, state: "no-results", data: results });
-		}
-
-		res.json({ success: true, state: "results", data: results });
+		res.json({
+			success: true,
+			state: empty ? "no-results" : "results",
+			data: results,
+		});
 	} catch (error) {
-		res.status(500).json({ success: false, message: error.message });
+		console.error("[search]", error);
+		res.status(500).json({ success: false, message: "Search failed" });
 	}
 };
 
-const { fetchSuggestions } = require("../../services/autocomplete.service");
-
 const getSuggestions = async (req, res) => {
 	try {
-		const { q } = req.query;
-		if (!q || q.length < 2) return res.json({ data: [] }); // Don't search for 1 character
-
-		const data = await fetchSuggestions(q);
-		res.json({ success: true, data });
+		const q = cleanQ(req.query.q);
+		if (q.length < 2) return res.json({ success: true, data: [] });
+		res.json({ success: true, data: await fetchSuggestions(q) });
 	} catch (error) {
-		res.status(500).json({ success: false });
+		console.error("[suggestions]", error);
+		res.status(500).json({ success: false, message: "Suggestions failed" });
 	}
 };
 

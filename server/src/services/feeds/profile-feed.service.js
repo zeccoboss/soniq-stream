@@ -31,7 +31,15 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 				path: "playlistIds",
 				select: "name uuid cover trackIds visibility",
 				match: { visibility: "public" },
-				populate: { path: "cover", select: "storage name" },
+				populate: [
+					{ path: "cover", select: "storage name" },
+					{
+						path: "trackIds",
+						select: "cover",
+						perDocumentLimit: 1,
+						populate: { path: "cover", select: "storage name" },
+					},
+				],
 			});
 
 		if (!profile) {

@@ -49,11 +49,12 @@ export class BaseService {
 	/**
 	 * Standard PATCH request
 	 */
-	async patch(url, data = {}, { params = {}, signal } = {}) {
+	async patch(url, data = {}, { params = {}, signal, ...options } = {}) {
 		try {
 			const res = await apiClient.patch(url, data, {
 				params: this._cleanParams(params),
 				signal,
+				...options,
 			});
 
 			return res.data;
@@ -68,6 +69,22 @@ export class BaseService {
 	async delete(url, { params = {}, signal } = {}) {
 		try {
 			const res = await apiClient.delete(url, {
+				params: this._cleanParams(params),
+				signal,
+			});
+
+			return res.data;
+		} catch (error) {
+			this._handleError(error);
+		}
+	}
+
+	/**
+	 * Standard PUT request
+	 */
+	async put(url, data = {}, { params = {}, signal } = {}) {
+		try {
+			const res = await apiClient.put(url, data, {
 				params: this._cleanParams(params),
 				signal,
 			});

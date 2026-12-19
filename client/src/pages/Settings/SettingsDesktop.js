@@ -109,7 +109,7 @@ export const SettingsDesktop = async ({
 						<div class="settings-avatar-row">
 							<div class="settings-avatar-wrap">
 								<img
-									src="${userData?.avatar || defaultAvatar}"
+									src="${userData?.avatar?.url || defaultAvatar}"
 									alt="Profile avatar"
 									class="settings-avatar-img"
 									id="settings-avatar-img"
@@ -123,7 +123,7 @@ export const SettingsDesktop = async ({
 							</div>
 							<div class="settings-avatar-info">
 								<p class="settings-avatar-name" id="settings-display-name">${userData?.username || "—"}</p>
-								<p class="settings-avatar-plan" id="settings-display-plan">${userData?.isAdmin ? "Admin" : "Free plan"}</p>
+				<p class="settings-avatar-plan" id="settings-display-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 							</div>
 						</div>
 						<div class="settings-group">
@@ -347,7 +347,7 @@ export const SettingsDesktop = async ({
 						<div class="settings-logout-card">
 							<div class="settings-logout-avatar">
 								<img
-									src="${userData?.avatar || defaultAvatar}"
+					src="${userData?.avatar?.url || defaultAvatar}"
 									alt="Profile avatar"
 									class="settings-logout-avatar-img"
 									id="settings-logout-img"
@@ -358,7 +358,7 @@ export const SettingsDesktop = async ({
 							<div class="settings-logout-info">
 								<p class="settings-logout-name" id="settings-logout-name">${userData?.username || "—"}</p>
 								<p class="settings-logout-email" id="settings-logout-email">${userData?.email || "—"}</p>
-								<p class="settings-logout-plan" id="settings-logout-plan">${userData?.isAdmin ? "Admin" : "Free plan"}</p>
+				<p class="settings-logout-plan" id="settings-logout-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 							</div>
 						</div>
 						<p class="settings-logout-note">

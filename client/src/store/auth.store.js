@@ -1,3 +1,6 @@
+// top of file
+import { DEFAULT_SETTINGS } from "@zecco/config/settings.config.js";
+import { buildPatch, deepMerge } from "@zecco/utils/object-path.js";
 import { BaseStore } from "./base.store";
 
 class AuthStore extends BaseStore {
@@ -13,17 +16,6 @@ class AuthStore extends BaseStore {
 			return;
 		}
 
-		// Default fallback settings in case a new or unverified user document lacks them
-		const defaultSettings = {
-			theme: "Dark",
-			language: "en",
-			region: "NG",
-			streamingQuality: "auto",
-			notificationUploads: true,
-			notificationLikes: false,
-			profileVisibility: "public",
-		};
-
 		this.#user = {
 			uuid: data.uuid ?? null,
 			username: data.username ?? null,
@@ -33,7 +25,7 @@ class AuthStore extends BaseStore {
 			isAdmin: data.isAdmin ?? false,
 			...data,
 			// Nest your settings object safely right inside the user model
-			settings: { ...defaultSettings, ...data.settings },
+			settings: deepMerge(DEFAULT_SETTINGS, data.settings ?? {}),
 		};
 
 		this.storageSet("user", this.#user);
@@ -61,18 +53,19 @@ class AuthStore extends BaseStore {
 	}
 
 	/**
-	 * Explicit shorthand helper for updating app preferences cleanly
+	 * updateSettings("privacy.showLikes", true)   // dotted path
+	 * updateSettings({ privacy: { showLikes: true } }) // nested patch
 	 */
-	updateSettings(settingsFields, value = null) {
+	updateSettings(pathOrPatch, value = null) {
 		if (!this.#user) return;
 
-		const updates =
-			typeof settingsFields === "string"
-				? { [settingsFields]: value }
-				: settingsFields;
-		if (!updates || typeof updates !== "object") return;
+		const patch =
+			typeof pathOrPatch === "string"
+				? buildPatch(pathOrPatch, value)
+				: pathOrPatch;
+		if (!patch || typeof patch !== "object") return;
 
-		this.#user.settings = { ...this.#user.settings, ...updates };
+		this.#user.settings = deepMerge(this.#user.settings, patch);
 		this.storageSet("user", this.#user);
 
 		this.emit("auth_store:auth_changed", this.#user);

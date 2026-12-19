@@ -4,17 +4,8 @@ export const filterSettingsPanels = (panel) => {
 	const navItems = document.querySelectorAll(".settings-nav-item");
 	const panels = document.querySelectorAll(".settings-panel");
 
-	console.log(
-		"[filterSettingsPanels] Found nav items:",
-		navItems.length,
-		"panels:",
-		panels.length,
-		"target panel:",
-		panel,
-	);
 
 	if (!navItems.length || !panels.length) {
-		console.warn("[filterSettingsPanels] No nav items or panels found!");
 		return;
 	}
 
@@ -26,45 +17,24 @@ export const filterSettingsPanels = (panel) => {
 	const activeNav = document.querySelector(`[data-panel="${panel}"]`);
 	const activePanel = document.getElementById(`settings-panel-${panel}`);
 
-	console.log(
-		"[filterSettingsPanels] activeNav:",
-		activeNav ? activeNav.className : "NOT FOUND",
-		"activePanel:",
-		activePanel ? activePanel.id : "NOT FOUND",
-	);
 
 	if (activeNav) {
 		activeNav.classList.add("active-settings-nav");
-		console.log("[filterSettingsPanels] Added active-settings-nav");
 	}
 	if (activePanel) {
 		activePanel.classList.add("active-settings-panel");
-		console.log("[filterSettingsPanels] Added active-settings-panel");
 	}
 };
 
-export const showMobPanel = (panelId) => {
+export const showMobPanel = (panelId, settingsData, userData) => {
 	const root = document.querySelector(".settings-section-mobile");
 	const mainContent = document.getElementById("settings-mob-content");
 	const detailView = document.getElementById("settings-mob-detail");
 	const detailTitle = document.getElementById("settings-mob-detail-title");
 	const detailBody = document.getElementById("settings-mob-detail-body");
 
-	console.log(
-		"[showMobPanel] panelId:",
-		panelId,
-		"mainContent:",
-		mainContent ? "found" : "NOT FOUND",
-		"detailView:",
-		detailView ? "found" : "NOT FOUND",
-	);
 
 	if (!mainContent || !detailView || !detailBody) {
-		console.warn("[showMobPanel] Missing DOM elements!", {
-			mainContent,
-			detailView,
-			detailBody,
-		});
 		return;
 	}
 
@@ -83,13 +53,12 @@ export const showMobPanel = (panelId) => {
 	if (detailTitle) detailTitle.textContent = titles[panelId] || "Settings";
 
 	// Inject specific panel HTML based on panelId
-	const panelContent = getPanelContent(panelId);
+	const panelContent = renderPanel(panelId, settingsData, userData);
 	if (panelContent) {
 		detailBody.innerHTML = panelContent;
 	}
 
 	// Swap visibility with a polished slide transition
-	console.log("[showMobPanel] Toggling panel visibility");
 	root?.classList.add("is-detail-open");
 	mainContent?.classList.remove("is-active");
 	detailView?.classList.add("is-active");
@@ -108,17 +77,17 @@ export const hideMobPanel = () => {
 };
 
 // ── Panel content factories for mobile ──
-const getPanelContent = (panelId) => {
+export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 	const panels = {
 		password: `
 			<div class="settings-form">
 				<div class="settings-field">
 					<label class="settings-field-label">Current password</label>
-					<input type="password" class="settings-input" id="settings-pwd-current-mob" placeholder="Enter current password" />
+					<input type="password" class="settings-input" id="settings-pwd-current" placeholder="Enter current password" />
 				</div>
 				<div class="settings-field">
 					<label class="settings-field-label">New password</label>
-					<input type="password" class="settings-input" id="settings-pwd-new-mob" placeholder="Create new password" />
+					<input type="password" class="settings-input" id="settings-pwd-new" placeholder="Create new password" />
 					<div class="settings-pwd-strength" id="settings-pwd-strength-mob">
 						<div class="settings-pwd-bars">
 							<div class="settings-pwd-bar"></div>
@@ -131,9 +100,9 @@ const getPanelContent = (panelId) => {
 				</div>
 				<div class="settings-field">
 					<label class="settings-field-label">Confirm new password</label>
-					<input type="password" class="settings-input" id="settings-pwd-confirm-mob" placeholder="Repeat new password" />
+					<input type="password" class="settings-input" id="settings-pwd-confirm" placeholder="Repeat new password" />
 				</div>
-				<button class="settings-btn-accent" id="settings-pwd-submit-mob">Update Password</button>
+				<button class="settings-btn-accent" id="settings-pwd-submit">Update Password</button>
 			</div>
 		`,
 		privacy: `
@@ -147,7 +116,7 @@ const getPanelContent = (panelId) => {
 						</div>
 					</div>
 					<div class="settings-item-right">
-						<select class="settings-inline-select" id="settings-privacy-visibility-mob">
+						<select class="settings-inline-select" id="settings-privacy-visibility">
 							<option value="public">Public</option>
 							<option value="followers">Followers only</option>
 							<option value="private">Private</option>
@@ -162,7 +131,7 @@ const getPanelContent = (panelId) => {
 							<div class="settings-item-sub">Let followers see what you play</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-toggle-activity-mob" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle on" id="settings-toggle-activity" role="switch" aria-checked="true"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -172,7 +141,7 @@ const getPanelContent = (panelId) => {
 							<div class="settings-item-sub">Display your follower count publicly</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-toggle-followers-mob" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle on" id="settings-toggle-followers" role="switch" aria-checked="true"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -182,7 +151,7 @@ const getPanelContent = (panelId) => {
 							<div class="settings-item-sub">Let others see tracks you've liked</div>
 						</div>
 					</div>
-					<div class="settings-toggle" id="settings-toggle-likes-mob" role="switch" aria-checked="false"></div>
+					<div class="settings-toggle" id="settings-toggle-likes" role="switch" aria-checked="false"></div>
 				</div>
 			</div>
 		`,
@@ -210,7 +179,7 @@ const getPanelContent = (panelId) => {
 							<div class="settings-item-sub">When someone follows you</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-notif-followers-mob" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle on" id="settings-notif-followers" role="switch" aria-checked="true"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -220,7 +189,7 @@ const getPanelContent = (panelId) => {
 							<div class="settings-item-sub">From artists you follow</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-notif-upload-mob" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle on" id="settings-notif-upload" role="switch" aria-checked="true"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -230,14 +199,14 @@ const getPanelContent = (panelId) => {
 							<div class="settings-item-sub">When someone likes your music</div>
 						</div>
 					</div>
-					<div class="settings-toggle" id="settings-notif-likes-mob" role="switch" aria-checked="false"></div>
+					<div class="settings-toggle" id="settings-notif-likes" role="switch" aria-checked="false"></div>
 				</div>
 			</div>
 		`,
 		track: `
 			<div class="settings-group-label">Streaming quality</div>
 			<div class="settings-select-wrap" style="margin-bottom: 16px">
-				<select class="settings-select" id="settings-track-quality-mob">
+				<select class="settings-select" id="settings-track-quality">
 					<option value="auto">Auto (recommended)</option>
 					<option value="low">Low — 96 kbps</option>
 					<option value="normal">Normal — 160 kbps</option>
@@ -253,13 +222,13 @@ const getPanelContent = (panelId) => {
 						<div class="settings-item-sub">Adjust bass, mid, and treble</div>
 					</div>
 				</div>
-				<div class="settings-toggle" id="settings-toggle-eq-mob" role="switch" aria-checked="false"></div>
+				<div class="settings-toggle" id="settings-toggle-eq" role="switch" aria-checked="false"></div>
 			</div>
 		`,
 		language: `
 			<div class="settings-group-label">Language</div>
 			<div class="settings-select-wrap" style="margin-bottom:16px">
-				<select class="settings-select" id="settings-language-mob">
+				<select class="settings-select" id="settings-language">
 					<option value="en">English</option>
 					<option value="yo">Yoruba</option>
 					<option value="ig">Igbo</option>
@@ -269,7 +238,7 @@ const getPanelContent = (panelId) => {
 			</div>
 			<div class="settings-group-label">Region</div>
 			<div class="settings-select-wrap">
-				<select class="settings-select" id="settings-region-mob">
+				<select class="settings-select" id="settings-region">
 					<option value="NG">Nigeria</option>
 					<option value="GH">Ghana</option>
 					<option value="KE">Kenya</option>
@@ -282,7 +251,7 @@ const getPanelContent = (panelId) => {
 		logout: `
 			<div style="text-align: center; padding: 20px;">
 				<p>You are about to end your session on this device.</p>
-				<button class="settings-btn-logout" id="settings-logout-btn-mob" style="margin-top: 16px;">
+				<button class="settings-btn-logout" id="settings-logout-btn" style="margin-top: 16px;">
 					<i class="bi bi-box-arrow-right"></i>
 					Logout
 				</button>
@@ -297,7 +266,7 @@ const getPanelContent = (panelId) => {
 						Tracks, playlists, followers, and history. This cannot be undone.
 					</p>
 				</div>
-				<button class="settings-danger-btn" id="settings-delete-btn-mob">
+				<button class="settings-danger-btn" id="settings-delete-btn">
 					Delete Account
 				</button>
 			</div>

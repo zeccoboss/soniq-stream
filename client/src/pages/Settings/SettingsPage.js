@@ -34,6 +34,7 @@ export const SettingsPage = async (ctx) => {
 	// ── Render ───────────────────────────────────────────────
 	const render = async () => {
 		if (!isMounted) return;
+		root.__settingsData = settingsData;
 		const view = await UI({ state, ctx, userData, settingsData });
 		root.replaceChildren(view);
 		// Bind events to fresh DOM every render
@@ -72,11 +73,15 @@ export const SettingsPage = async (ctx) => {
 			// Fetch user settings from API
 			try {
 				controller = new AbortController();
-				settingsData = await meService.getSettings(controller.signal);
+				const response = await meService.getSettings(controller.signal);
+				settingsData = response?.data;
 
 				// Update store preferences with fetched settings
 				if (settingsData && typeof settingsData === "object") {
 					store.setPreferences(settingsData);
+					const themeName = `${settingsData.theme || "system"}`;
+					const themeMethod = `set${themeName[0].toUpperCase()}${themeName.slice(1).toLowerCase()}`;
+					themeManager[themeMethod]?.();
 				}
 			} catch (settingsErr) {
 				console.warn(
@@ -84,8 +89,7 @@ export const SettingsPage = async (ctx) => {
 					settingsErr,
 				);
 				// Use default preferences from store if fetch fails
-				settingsData =
-					store.auth.settings ?? store.auth.user?.settings ?? null;
+				settingsData = store.auth.settings ?? store.auth.user?.settings ?? null;
 			}
 
 			if (!isMounted) return;

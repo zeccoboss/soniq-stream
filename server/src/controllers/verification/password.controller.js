@@ -132,8 +132,11 @@ const handleChangePassword = async (req, res) => {
 			});
 		}
 
-		user.password = await bcrypt.hash(newPassword, 10);
-		await user.save();
+		const hash = await bcrypt.hash(newPassword, 10);
+		await UserModel.updateOne(
+			{ _id: user._id },
+			{ $set: { password: hash } },
+		);
 
 		res.status(200).json({ success: true, message: "Password updated" });
 	} catch (err) {

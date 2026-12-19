@@ -33,6 +33,7 @@ export const ENDPOINTS = {
 		REFRESH: "/auth/refresh",
 		VERIFY_TOKEN: "/auth/verify",
 		FORGOT_PASSWORD: "/auth/forgot-password",
+		RESET_PASSWORD: "/auth/reset-password",
 		CHANGE_PASSWORD: "/auth/change-password", // me.service hard-codes this string; point it here
 		RESEND_VERIFICATION: "/auth/resend-verification",
 		VERIFY_REGISTER: (token) => `/auth/verify/register/${token}`,
@@ -79,7 +80,8 @@ export const ENDPOINTS = {
 		SEARCH: "/users/search",
 		UPDATE_ME: "/users/me",
 		PROFILE: (user_uuid) => `/users/${user_uuid}`,
-		PUBLIC_PROFILE: (identifier) => `/users/profile?identifier=${encodeURIComponent(identifier)}`,
+		PUBLIC_PROFILE: (identifier) =>
+			`/users/profile?identifier=${encodeURIComponent(identifier)}`,
 
 		// No server routes yet
 		FEATURED_ARTISTS: "/users/featured-artists",
@@ -154,6 +156,14 @@ export const ENDPOINTS = {
 	UPLOAD: {
 		TRACK: "/tracks/upload",
 		IMAGE: "/upload/image", // check against images.route.js: the server mounts /images, not /upload
+	},
+
+	// ==================================================
+	// Images (avatars, banners)
+	// ==================================================
+	IMAGES: {
+		BASE: "/images", // PATCH multipart { type, image }
+		BY_TYPE: (type) => `/images/${type}`, // DELETE
 	},
 
 	// ==================================================

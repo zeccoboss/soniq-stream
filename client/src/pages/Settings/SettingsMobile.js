@@ -74,7 +74,7 @@ export const SettingsMobile = async ({
 					<div class="settings-mob-profile-card" id="settings-mob-profile-card">
 						<div class="settings-mob-avatar-wrap">
 							<img
-								src="${userData?.avatar || defaultAvatar}"
+				src="${userData?.avatar?.url || defaultAvatar}"
 								alt="Profile avatar"
 								class="settings-mob-avatar-img"
 								id="settings-mob-avatar-img"
@@ -84,7 +84,7 @@ export const SettingsMobile = async ({
 						</div>
 						<div class="settings-mob-profile-info">
 							<p class="settings-mob-profile-name" id="settings-mob-display-name">${userData?.username || "—"}</p>
-							<p class="settings-mob-profile-plan" id="settings-mob-display-plan">${userData?.isAdmin ? "Admin" : "Free plan"}</p>
+			<p class="settings-mob-profile-plan" id="settings-mob-display-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 						</div>
 						<i class="bi bi-chevron-right settings-mob-chevron"></i>
 					</div>

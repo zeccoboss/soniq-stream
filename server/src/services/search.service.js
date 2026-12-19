@@ -1,88 +1,91 @@
 const Track = require("../models/track.model");
 const User = require("../models/user.model");
+const {
+	sanitizeTrackData,
+	sanitizeUserSearchResult,
+} = require("./dto.service");
 
-/**
- * Performs a global search across tracks and artists.
- * @param {string} query - The search term.
- * @param {string} filter - 'all' | 'tracks' | 'artists'
- */
+const FILTERS = ["all", "tracks", "artists", "genres"];
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// exact = 0, starts-with = 1, contains = 2 (lower is better)
+const rank = (text, q) => {
+	const t = String(text ?? "").toLowerCase();
+	if (t === q) return 0;
+	if (t.startsWith(q)) return 1;
+	return 2;
+};
+
+const searchTracks = async (regex, q, byGenre) => {
+	const match = byGenre
+		? { genre: regex }
+		: {
+				$or: [
+					{ title: regex },
+					{ artist: regex },
+					{ artists: regex },
+					{ album: regex },
+				],
+			};
+
+	const docs = await Track.find({ ...match, visibility: "public" })
+		.select(
+			"uuid title artist artists album genre duration cover user playCount createdAt",
+		)
+		.sort({ playCount: -1, createdAt: -1 })
+		.limit(40)
+		.populate("user", "uuid username")
+		.populate("cover", "storage")
+		.lean();
+
+	return sanitizeTrackData(
+		docs
+			.sort((a, b) => rank(a.title, q) - rank(b.title, q)) // stable: keeps playCount order inside a rank
+			.slice(0, 10),
+	);
+};
+
+const searchArtists = async (regex, q) => {
+	const docs = await User.find({
+		$or: [{ username: regex }, { firstName: regex }, { lastName: regex }],
+	})
+		.select("uuid username firstName lastName avatar")
+		.limit(30)
+		.populate("avatar", "storage")
+		.lean();
+
+	return sanitizeUserSearchResult(
+		docs
+			.map((u) => ({
+				...u,
+				displayName:
+					`${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.username,
+			}))
+			.sort((a, b) => rank(a.username, q) - rank(b.username, q))
+			.slice(0, 8),
+	);
+};
+
 const getGlobalSearch = async (query, filter = "all") => {
-	try {
-		const safeQuery = String(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-		const searchRegex = new RegExp(safeQuery, "i");
+	if (!FILTERS.includes(filter)) filter = "all";
+	const q = String(query).trim().toLowerCase();
+	const regex = new RegExp(escapeRegex(q), "i");
 
-		// 1. Define the search tasks based on the filter
-		const searchTasks = [];
+	const [tracks, artists] = await Promise.all([
+		filter === "all" || filter === "tracks" || filter === "genres"
+			? searchTracks(regex, q, filter === "genres")
+			: [],
+		filter === "all" || filter === "artists" ? searchArtists(regex, q) : [],
+	]);
 
-		// If filter is 'all' or 'tracks', search tracks by title (public only)
-		if (filter === "all" || filter === "tracks") {
-			searchTasks.push(
-				Track.find({ title: searchRegex, visibility: "public" })
-					.limit(10)
-					.populate("user", "username fullname avatar")
-					.populate("cover")
-					.lean(),
-			);
-		} else if (filter === "genres") {
-			searchTasks.push(
-				Track.find({ genre: searchRegex, visibility: "public" })
-					.limit(10)
-					.populate("user", "username fullname uuid avatar")
-					.populate("cover")
-					.lean(),
-			);
-		} else {
-			searchTasks.push(Promise.resolve([]));
-		}
+	// Top result: exact username wins, else best track, else best artist
+	let topResult = null;
+	if (artists[0]?.username?.toLowerCase() === q)
+		topResult = { ...artists[0], type: "Artist" };
+	else if (tracks[0]) topResult = { ...tracks[0], type: "Track" };
+	else if (artists[0]) topResult = { ...artists[0], type: "Artist" };
 
-		// If filter is 'all' or 'artists', search users by username or fullname
-		if (filter === "all" || filter === "artists") {
-			searchTasks.push(
-				User.find({
-					$or: [{ username: searchRegex }, { fullname: searchRegex }],
-				})
-					.limit(8)
-					.populate("avatar")
-					.lean(),
-			);
-		} else {
-			searchTasks.push(Promise.resolve([]));
-		}
-
-		// 2. Execute searches in parallel
-		const [tracks, artists] = await Promise.all(searchTasks);
-
-		// 3. Determine the "Top Result" (Extra Smart Logic)
-		// We pick the one that matches the query most closely (exact match priority)
-		let topResult = null;
-		if (tracks.length > 0 || artists.length > 0) {
-			const firstTrack = tracks[0];
-			const firstArtist = artists[0];
-
-			// Simple scoring: If artist name is an exact match, they win.
-			// Otherwise, first track wins.
-			if (
-				firstArtist &&
-				firstArtist.username.toLowerCase() === query.toLowerCase()
-			) {
-				topResult = { ...firstArtist, type: "Artist" };
-			} else if (firstTrack) {
-				topResult = { ...firstTrack, type: "Track" };
-			} else {
-				topResult = { ...firstArtist, type: "Artist" };
-			}
-		}
-
-		return {
-			topResult,
-			tracks,
-			artists,
-			query,
-		};
-	} catch (error) {
-		console.error("Search Service Error:", error);
-		throw error;
-	}
+	return { topResult, tracks, artists, query: String(query).trim() };
 };
 
 module.exports = { getGlobalSearch };

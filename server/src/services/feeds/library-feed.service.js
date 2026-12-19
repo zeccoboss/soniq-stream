@@ -75,7 +75,15 @@ const TRACK_POPULATE = [
 	},
 ];
 const PLAYLIST_SELECT = "name uuid trackIds visibility cover";
-const PLAYLIST_POPULATE = { path: "cover", select: "storage" };
+const PLAYLIST_POPULATE = [
+	{ path: "cover", select: "storage" },
+	{
+		path: "trackIds",
+		select: "cover",
+		perDocumentLimit: 1,
+		populate: { path: "cover", select: "storage" },
+	},
+];
 
 // Arrays append on like/upload, so newest = last → reverse, then slice a page
 const pageIds = (ids = [], { page, limit }, { newestLast = true } = {}) => {
@@ -110,7 +118,14 @@ const toPlaylistCard = (p) => ({
 					key: p.cover.storage.key,
 				},
 			}
-		: null,
+		: p.trackIds?.[0]?.cover?.storage
+			? {
+					storage: {
+						baseUrl: p.trackIds[0].cover.storage.baseUrl,
+						key: p.trackIds[0].cover.storage.key,
+					},
+				}
+			: null,
 	visibility: p.visibility,
 });
 
