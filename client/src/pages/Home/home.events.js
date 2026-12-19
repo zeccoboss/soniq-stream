@@ -1,6 +1,8 @@
 import { router } from "@zecco/routes/router.js";
 import { store } from "@zecco/store/index.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
+import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
+import { showModal } from "@zecco/components/Modal/Modal.js";
 
 /**
  * homeEvents — Home page interaction layer
@@ -16,6 +18,46 @@ export const homeEvents = (
 	root,
 	{ state, setState, setData, ctx, data = {} },
 ) => {
+	root.querySelector("#home-mob-avatar")?.addEventListener("click", () => {
+		const user = store.auth.user;
+		if (!user) {
+			showModal({
+				title: "Sign in to continue",
+				message: "Sign in to open your account pages.",
+				type: "info",
+				icon: "bi-box-arrow-in-right",
+				confirmLabel: "Go to Login",
+				onConfirm: () => router.navigate("/auth/login"),
+			});
+			return;
+		}
+		const actions = [
+			{ label: "Profile", icon: "bi-person", onClick: () => router.navigate("/profile") },
+			{ label: "Settings", icon: "bi-gear", onClick: () => router.navigate("/settings") },
+		];
+		if (Array.isArray(user.roles) && user.roles.includes("Admin")) {
+			actions.push(
+				{ label: "Admin", icon: "bi-shield-lock", onClick: () => router.navigate("/admin") },
+				{ label: "Dashboard", icon: "bi-speedometer2", onClick: () => router.navigate("/dashboard") },
+			);
+		}
+		showActionSheet({ title: "Your account", actions });
+	});
+	root.querySelector("#home-mob-notifications")?.addEventListener("click", () => {
+		if (!store.auth.user) {
+			showModal({
+				title: "Sign in to continue",
+				message: "Sign in to view your notifications.",
+				type: "info",
+				icon: "bi-box-arrow-in-right",
+				confirmLabel: "Go to Login",
+				onConfirm: () => router.navigate("/auth/login"),
+			});
+			return;
+		}
+		router.navigate("/notification");
+	});
+
 	if (state !== "content") {
 		// Only wire retry on non-content states
 		root
@@ -190,11 +232,6 @@ export const homeEvents = (
 		?.addEventListener("click", () =>
 			router.navigate("/search?filter=genres"),
 		);
-
-	// ── 8. Avatar → /profile ─────────────────────────────────
-	root
-		.querySelector("#home-mob-avatar")
-		?.addEventListener("click", () => router.navigate("/profile"));
 
 	// ── 9. For You — taste setup chips ───────────────────────
 	// Stubs — wire to modal when modal system is integrated

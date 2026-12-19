@@ -51,18 +51,16 @@ export const HomeMobile = async ({ state, ctx, data = {} }) => {
 							${{ discover: "Discover", explore: "Explore", foryou: "For You" }[tab] ?? "Discover"}
 						</h1>
 					</div>
-					<!-- avatar navigates to /profile — wired by home.events.js -->
-					<a href="/profile" class="home-mob-avatar" id="home-mob-avatar" aria-label="Profile">
-						<img
-							src="${data.user?.avatar.url || "/src/assets/images/default-profile.png"}"
-							alt="Profile"
-							class="home-mob-avatar-img"
-							onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
-						/>
-						<div class="home-mob-avatar-fallback">
-							${(username ?? "G").charAt(0).toUpperCase()}
-						</div>
-					</a>
+					<div class="home-mob-header-actions">
+						<button type="button" class="home-mob-avatar" id="home-mob-avatar" aria-label="Open account menu">
+							${data.user?.avatar?.url ? `<img src="${data.user.avatar.url}" alt="" class="home-mob-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />` : ""}
+							<span class="home-mob-avatar-fallback"${data.user?.avatar?.url ? ' style="display:none"' : ""}>${(username ?? "G").charAt(0).toUpperCase()}</span>
+						</button>
+						<button type="button" class="home-mob-notifications" id="home-mob-notifications" aria-label="Notifications">
+							<i class="bi bi-bell"></i>
+							${Number(data.unreadCount) > 0 ? `<span class="home-mob-unread-badge">${Number(data.unreadCount) > 99 ? "99+" : Number(data.unreadCount)}</span>` : ""}
+						</button>
+					</div>
 				</div>
 
 				<!-- Fake search pill — home.events.js routes to /search -->

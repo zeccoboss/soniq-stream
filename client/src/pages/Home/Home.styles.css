@@ -159,6 +159,11 @@
 	align-items: flex-start;
 	justify-content: space-between;
 }
+.home-mob-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
 .home-mob-title-group {
 	display: flex;
 	flex-direction: column;
@@ -188,7 +193,8 @@
 	display: grid;
 	place-items: center;
 	background: linear-gradient(135deg, var(--accent), hsl(265, 80%, 60%));
-	text-decoration: none;
+	padding: 0;
+	cursor: pointer;
 }
 .home-mob-avatar-img {
 	width: 100%;
@@ -197,7 +203,7 @@
 	display: block;
 }
 .home-mob-avatar-fallback {
-	display: none;
+	display: grid;
 	place-items: center;
 	width: 100%;
 	height: 100%;
@@ -205,6 +211,36 @@
 	font-weight: 800;
 	font-size: 0.75rem;
 	color: white;
+}
+.home-mob-notifications {
+	position: relative;
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border: 1px solid var(--glass-border);
+	border-radius: 50%;
+	background: var(--glass);
+	color: var(--text-1);
+	cursor: pointer;
+}
+.home-mob-notifications > i { font-size: 1rem; }
+.home-mob-unread-badge {
+	position: absolute;
+	top: -4px;
+	right: -5px;
+	min-width: 16px;
+	height: 16px;
+	padding: 0 4px;
+	display: grid;
+	place-items: center;
+	border-radius: 999px;
+	background: var(--accent);
+	color: white;
+	font-size: 0.55rem;
+	font-weight: 800;
+	line-height: 1;
 }
 
 /* Mobile search pill */

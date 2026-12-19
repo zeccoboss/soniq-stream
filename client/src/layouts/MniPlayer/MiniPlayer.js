@@ -1,6 +1,7 @@
 import { store } from "@zecco/store";
 import CreateElement from "@zecco/utils/dom/create-element.js";
 import defaultCover from "@zecco/assets/images/track-cover.png";
+import "./MiniPlayer.css";
 
 const MiniPlayer = () => {
 	const player = new CreateElement("section");
@@ -66,7 +67,8 @@ const MiniPlayer = () => {
 
 		if (track) {
 			imgElement.src = track.coverUrl || track.cover || defaultCover;
-			titleElement.textContent = track.title || track.name || "Untitled track";
+			titleElement.textContent =
+				track.title || track.name || "Untitled track";
 			artistElement.textContent = track.artist || "Unknown artist";
 		} else {
 			imgElement.src = defaultCover;
@@ -125,7 +127,9 @@ const MiniPlayer = () => {
 			openingPlayer = true;
 			import("@zecco/pages/Player/PlayerPage.js")
 				.then(({ openPlayerOverlay }) => openPlayerOverlay())
-				.finally(() => { openingPlayer = false; });
+				.finally(() => {
+					openingPlayer = false;
+				});
 		}
 	});
 

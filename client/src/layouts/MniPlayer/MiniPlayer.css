@@ -1,0 +1,33 @@
+:root {
+	--nav-h: 56px; /* bottom nav height */
+	--mini-h: 56px;
+	--safe-b: env(safe-area-inset-bottom, 0px);
+}
+body[data-nav="hidden"] {
+	--nav-h: 0px;
+}
+
+.bottom-nav {
+	height: calc(var(--nav-h) + var(--safe-b));
+	transform: translateY(0);
+	transition: transform 0.25s ease;
+}
+body[data-nav="hidden"] .bottom-nav {
+	transform: translateY(100%);
+}
+
+.mini-player {
+	position: fixed;
+	left: 8px;
+	right: 8px;
+	bottom: calc(
+		var(--nav-h) + var(--safe-b)
+	); /* sits on top of the nav, no gap */
+	height: var(--mini-h);
+	transition: bottom 0.25s ease;
+}
+
+/* pages scroll above both */
+.page {
+	padding-bottom: calc(var(--nav-h) + var(--mini-h) + var(--safe-b) + 12px);
+}

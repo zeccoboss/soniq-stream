@@ -4,6 +4,7 @@ import { HomeMobile } from "./HomeMobile.js";
 import { homeEvents } from "@zecco/pages/Home/home.events.js";
 import { store } from "@zecco/store/index.js";
 import { trackService } from "@zecco/services/api/track.service.js";
+import { notificationService } from "@zecco/services/api/notification.service.js";
 
 const feedCache = {
 	data: null,
@@ -23,6 +24,7 @@ export const HomePage = async (ctx) => {
 	let data = {
 		user: store?.auth.user ?? null,
 		isLoggedIn: store?.auth?.isLoggedIn || !!store?.auth?.user,
+		unreadCount: 0,
 
 		// Discover
 		genres: [],
@@ -88,8 +90,24 @@ export const HomePage = async (ctx) => {
 					user: store?.auth.user ?? null,
 					isLoggedIn: store?.auth?.isLoggedIn || !!store?.auth?.user,
 				};
+				if (!data.isLoggedIn) data.unreadCount = 0;
 				state = "content";
 				await render();
+				if (isMobile && data.isLoggedIn) {
+					notificationService
+						.getUnreadCount()
+						.then((res) => {
+							if (!isMounted) return;
+							const unreadData = res?.data;
+							data.unreadCount = Number(
+								typeof unreadData === "object"
+									? unreadData?.count ?? unreadData?.unreadCount
+									: unreadData,
+							) || 0;
+							render();
+						})
+						.catch(() => {});
+				}
 				return;
 			}
 
@@ -142,15 +160,26 @@ export const HomePage = async (ctx) => {
 			const skeletonDelayTimer = new Promise((resolve) =>
 				setTimeout(resolve, 1500),
 			);
-			const [, [exploreResult, discoverResult, forYouResult]] =
+			const [, [exploreResult, discoverResult, forYouResult, unreadResult]] =
 				await Promise.all([
 					skeletonDelayTimer,
 					Promise.allSettled([
 						trackService.getExploreFeed({ limit: FEED_LIMIT }, signal),
 						trackService.getDiscoverFeed({ limit: FEED_LIMIT }, signal),
 						trackService.getForYouFeed(signal),
+						isMobile && data.isLoggedIn
+							? notificationService.getUnreadCount({ signal })
+							: Promise.resolve({ data: 0 }),
 					]),
 				]);
+			if (unreadResult.status === "fulfilled") {
+				const unreadData = unreadResult.value?.data;
+				data.unreadCount = Number(
+					typeof unreadData === "object"
+						? unreadData?.count ?? unreadData?.unreadCount
+						: unreadData,
+				) || 0;
+			}
 
 			// ── Explore Feed Parsing ────────────────────────
 			if (exploreResult.status === "fulfilled") {

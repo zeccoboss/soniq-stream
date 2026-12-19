@@ -20,21 +20,14 @@ const FooterMobile = () => {
 					</a>
 				</li>
 				<li class="mob-nav-item mob-nav-item--center">
-					<a href="#" id="mob-new-btn" class="mob-nav-link mob-nav-link--primary">
-						<i class="bi bi-plus-circle-fill mob-nav-icon-lg"></i>
-						<span class="mob-nav-label-sm">New</span>
-					</a>
+					<button id="mob-new-btn" class="mob-nav-link mob-nav-link--primary" type="button" aria-label="Create or upload">
+						<i class="bi bi-plus-lg mob-nav-icon-lg"></i>
+					</button>
 				</li>
 				<li class="mob-nav-item">
 					<a href="/library" id="lib-nav-link" data-nav-link="/library" class="mob-nav-link">
 						<i class="bi bi-collection mob-nav-icon"></i>
 						<span class="mob-nav-label">Library</span>
-					</a>
-				</li>
-				<li class="mob-nav-item">
-					<a href="/profile" id="profile-nav-link" data-nav-link="/profile" class="mob-nav-link">
-						<i class="bi bi-person-circle mob-nav-icon"></i>
-						<span class="mob-nav-label">You</span>
 					</a>
 				</li>
 			</ul>
