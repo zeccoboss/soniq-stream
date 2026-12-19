@@ -3,12 +3,17 @@
 		--mini-player-h: 52px;
 	}
 
-	/* ── Bottom nav: icons only, active tab = pill with label ── */
+	/* ── Bottom nav: icons only, active tab = sliding pill with label ── */
 	#app .footer {
 		padding: 4px 6px max(4px, env(safe-area-inset-bottom));
 		box-shadow: none;
 	}
+	#app .mob-footer-list {
+		position: relative;
+	}
 	#app .mob-nav-link {
+		position: relative;
+		z-index: 1; /* icons and labels sit above the pill */
 		flex-direction: row;
 		gap: 6px;
 		padding: 8px 14px;
@@ -29,7 +34,6 @@
 		letter-spacing: 0;
 	}
 	#app .mob-nav-link.active-nav {
-		background: color-mix(in srgb, var(--accent) 16%, transparent);
 		color: var(--accent);
 	}
 	#app .mob-nav-link.active-nav .mob-nav-icon {
@@ -38,6 +42,27 @@
 	}
 	#app .mob-nav-link.active-nav .mob-nav-label {
 		display: inline;
+		animation: mobNavLabelIn 0.25s 0.1s ease both;
+	}
+
+	/* the one pill that slides between tabs (moved by FooterMobile.events.js) */
+	#app .mob-nav-pill {
+		position: absolute;
+		top: 0;
+		left: 0;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		pointer-events: none;
+		opacity: 0;
+	}
+	#app .mob-nav-pill.is-visible {
+		opacity: 1;
+	}
+	#app .mob-nav-pill.is-animated {
+		transition:
+			transform 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+			width 0.38s cubic-bezier(0.32, 0.72, 0, 1),
+			opacity 0.2s ease;
 	}
 
 	/* ── Mini player: slim, sits right on the nav ── */
@@ -88,5 +113,18 @@
 	#app .mini-player.mini-player--empty,
 	#app.player-open-mobile .mini-player {
 		margin-bottom: calc(-1 * var(--mini-player-h) - 4px);
+	}
+}
+
+@keyframes mobNavLabelIn {
+	from {
+		opacity: 0;
+		transform: translateX(-4px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#app .mob-nav-pill.is-animated {
+		transition: none;
 	}
 }

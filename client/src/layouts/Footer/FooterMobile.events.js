@@ -18,7 +18,13 @@ const promptLogin = () =>
 
 // Pages that show a back button instead of the bottom nav.
 // Only add a path here once that page has a back button (data-back).
-const HIDE_NAV_PATHS = ["/playlist", "/settings", "/notification", "/upload", "/profile"];
+const HIDE_NAV_PATHS = [
+	"/playlist",
+	"/settings",
+	"/notification",
+	"/upload",
+	"/profile",
+];
 
 const syncChrome = (path) => {
 	const hide = HIDE_NAV_PATHS.some(
@@ -26,6 +32,33 @@ const syncChrome = (path) => {
 	);
 	document.getElementById("app")?.classList.toggle("no-footer", hide);
 };
+
+// Slides the single highlight pill under the active tab
+const movePill = (footer) => {
+	const pill = footer.querySelector(".mob-nav-pill");
+	const list = footer.querySelector(".mob-footer-list");
+	const active = footer.querySelector(".mob-nav-link.active-nav");
+	if (!pill || !list) return;
+
+	// no active tab (nav hidden or non-primary page): fade the pill out
+	if (!active || !list.offsetWidth) {
+		pill.classList.remove("is-visible");
+		return;
+	}
+
+	const l = list.getBoundingClientRect();
+	const a = active.getBoundingClientRect();
+	pill.style.width = `${a.width}px`;
+	pill.style.height = `${a.height}px`;
+	pill.style.transform = `translate(${a.left - l.left}px, ${a.top - l.top}px)`;
+	pill.classList.add("is-visible");
+
+	// first placement must not animate from 0,0, so enable the transition after it
+	if (!pill.classList.contains("is-animated")) {
+		requestAnimationFrame(() => pill.classList.add("is-animated"));
+	}
+};
+
 const updateActiveLink = (footer, path) => {
 	syncChrome(path);
 	const primaryPaths = ["/", "/search", "/library"];
@@ -33,6 +66,7 @@ const updateActiveLink = (footer, path) => {
 	footer.querySelectorAll("[data-nav-link]").forEach((link) => {
 		link.classList.toggle("active-nav", link.dataset.navLink === activePath);
 	});
+	movePill(footer);
 };
 
 export const footerMobileEvents = (footerElement) => {
@@ -40,9 +74,15 @@ export const footerMobileEvents = (footerElement) => {
 	const initialPath = location.pathname;
 	updateActiveLink(footerElement, initialPath);
 
+	// keeps the pill aligned on first show, font load, rotation, nav un-hiding
+	const list = footerElement.querySelector(".mob-footer-list");
+	const resizeObs = new ResizeObserver(() => movePill(footerElement));
+	if (list) resizeObs.observe(list);
+
 	const onNavigate = (event) =>
 		updateActiveLink(footerElement, event.detail?.path ?? location.pathname);
 	window.addEventListener("router:navigate", onNavigate);
+
 	createButton?.addEventListener("click", () => {
 		if (!store.auth.user) return promptLogin();
 		showActionSheet({
@@ -78,8 +118,9 @@ export const footerMobileEvents = (footerElement) => {
 
 	const observer = new MutationObserver(() => {
 		if (!document.contains(footerElement)) {
-			document.getElementById("app")?.classList.remove("no-footer"); // ← new line
+			document.getElementById("app")?.classList.remove("no-footer");
 			window.removeEventListener("router:navigate", onNavigate);
+			resizeObs.disconnect();
 			observer.disconnect();
 		}
 	});

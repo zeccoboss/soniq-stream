@@ -7,6 +7,8 @@ const FooterMobile = () => {
 	footer.addClass("footer").setId("mob-footer").innerHTML = `
 		<nav class="mob-footer-nav">
 			<ul class="mob-footer-list">
+				<span class="mob-nav-pill" aria-hidden="true"></span>
+
 				<li class="mob-nav-item">
 					<a href="/" id="home-nav-link" data-nav-link="/" class="mob-nav-link active-nav">
 						<i class="bi bi-house-fill mob-nav-icon"></i>
