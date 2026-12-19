@@ -50,8 +50,8 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 					<div class="playlist-mob-hero">
 						<div class="playlist-cover-lg">
 							${
-				getPlaylistImageUrl(playlist.cover)
-					? `<img src="${getPlaylistImageUrl(playlist.cover)}" alt="" />`
+				(getPlaylistImageUrl(playlist.cover) || getPlaylistImageUrl(playlist.trackIds?.[0]?.cover))
+					? `<img src="${getPlaylistImageUrl(playlist.cover) || getPlaylistImageUrl(playlist.trackIds?.[0]?.cover)}" alt="" />`
 									: `<i class="bi bi-music-note-list"></i>`
 							}
 						</div>

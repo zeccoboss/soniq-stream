@@ -3,6 +3,7 @@
 import { toast } from "@zecco/components/Toast/Toast";
 import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
+import { hideModal, showModal } from "@zecco/components/Modal/Modal.js";
 import { playlistService } from "@zecco/services/api/playlist.service";
 import { trackService } from "@zecco/services/api/track.service";
 import { store } from "@zecco/store/";
@@ -84,20 +85,23 @@ const downloadTrack = async (track) => {
 };
 
 const deleteOwnTrack = async (track, onTrackRemoved) => {
-	// swap for your Modal later; I haven't seen its API
-	if (
-		!window.confirm(
-			`Delete "${track.title}"? The audio file is removed permanently.`,
-		)
-	)
-		return;
-	try {
-		await trackService.deleteTrack(track.uuid);
-		onTrackRemoved?.(track.uuid);
-		toast({ message: "Track deleted", type: "success" });
-	} catch {
-		toast({ message: "Couldn't delete this track", type: "error" });
-	}
+	showModal({
+		title: "Delete track?",
+		message: `"${track.title}" will be permanently deleted. This can't be undone.`,
+		type: "danger",
+		confirmLabel: "Delete track",
+		onConfirm: async () => {
+			try {
+				await trackService.deleteTrack(track.uuid);
+				onTrackRemoved?.(track.uuid);
+				hideModal();
+				toast({ message: "Track deleted", type: "success" });
+			} catch {
+				hideModal();
+				toast({ message: "Couldn't delete this track", type: "error" });
+			}
+		},
+	});
 };
 
 const togglePlaylistTrack = async (playlist, track) => {
@@ -167,7 +171,7 @@ const openPlaylistPicker = async (anchorEl, track) => {
 	}
 };
 
-const buildTrackActions = (track, { section, onTrackRemoved }) => {
+const buildTrackActions = (track, { section, onTrackRemoved, anchorEl }) => {
 	const player = store.player;
 	const playerTrack = toPlayerTrack(track);
 	const artistUuid = track?.user?.uuid;
@@ -256,6 +260,76 @@ const buildSleepActions = () => {
 	return actions;
 };
 
+const buildPlaylistActions = (playlist, onPlaylistRemoved) => [
+	{
+		label: "Play playlist",
+		icon: "bi-play-fill",
+		onClick: async () => {
+			try {
+				const response = await playlistService.getPlaylist(playlist.uuid);
+				const data = response?.data ?? response;
+				const tracks = data?.trackIds ?? [];
+				if (!tracks.length) {
+					toast({ message: "This playlist has no playable tracks", type: "info" });
+					return;
+				}
+				store.player.ensureAudioContext();
+				store.player.loadQueue(tracks.map(toPlayerTrack), 0);
+			} catch {
+				toast({ message: "Couldn't play this playlist", type: "error" });
+			}
+		},
+	},
+	{
+		label: "Add playlist to queue",
+		icon: "bi-list-ol",
+		onClick: async () => {
+			try {
+				const response = await playlistService.getPlaylist(playlist.uuid);
+				const data = response?.data ?? response;
+				const tracks = data?.trackIds ?? [];
+				if (!tracks.length) {
+					toast({ message: "This playlist has no playable tracks", type: "info" });
+					return;
+				}
+				for (const track of tracks) {
+					store.player.addToQueue(toPlayerTrack(track));
+				}
+				toast({ message: `Added ${tracks.length} tracks to the queue`, type: "success" });
+			} catch {
+				toast({ message: "Couldn't add this playlist to the queue", type: "error" });
+			}
+		},
+	},
+	{
+		label: "Open playlist",
+		icon: "bi-box-arrow-up-right",
+		onClick: () => viewNavigate("/playlist", { identifier: playlist.uuid }),
+	},
+	{
+		label: "Delete playlist",
+		icon: "bi-trash",
+		danger: true,
+		onClick: () => showModal({
+			title: "Delete playlist?",
+			message: `"${playlist.name}" will be permanently deleted. This can't be undone.`,
+			type: "danger",
+			confirmLabel: "Delete playlist",
+			onConfirm: async () => {
+				try {
+					await playlistService.deletePlaylist(playlist.uuid);
+					onPlaylistRemoved?.(playlist.uuid);
+					hideModal();
+					toast({ message: "Playlist deleted", type: "success" });
+				} catch {
+					hideModal();
+					toast({ message: "Couldn't delete this playlist", type: "error" });
+				}
+			},
+		}),
+	},
+];
+
 /**
  * libraryEvents — tabs, hero cards and "See all" are plain <a> tags the router
  * already handles. This wires everything that isn't navigation.
@@ -266,6 +340,7 @@ const libraryEvents = (
 		section = null,
 		getItems = () => [],
 		onPlaylistCreated,
+		onPlaylistRemoved,
 		onTrackRemoved,
 	} = {},
 ) => {
@@ -298,6 +373,22 @@ const libraryEvents = (
 			return;
 		}
 
+		// ── Playlist card menu ───────────────────────────
+		const playlistOptions = e.target.closest("[data-playlist-options]");
+		if (playlistOptions) {
+			const playlistEl = playlistOptions.closest("[data-playlist-uuid]");
+			if (!playlistEl) return;
+			const playlist = {
+				uuid: playlistEl.dataset.playlistUuid,
+				name: playlistEl.dataset.playlistName || "Playlist",
+			};
+			showOptionsMenu(playlistOptions, {
+				title: playlist.name,
+				actions: buildPlaylistActions(playlist, onPlaylistRemoved),
+			});
+			return;
+		}
+
 		// ── Playlist card → playlist page ────────────────
 		const playlistEl = e.target.closest("[data-playlist-uuid]");
 		if (playlistEl) {
@@ -319,7 +410,11 @@ const libraryEvents = (
 			if (!track) return;
 			showOptionsMenu(optionsBtn, {
 				title: track.title,
-				actions: buildTrackActions(track, { section, onTrackRemoved }),
+			actions: buildTrackActions(track, {
+				section,
+				onTrackRemoved,
+				anchorEl: optionsBtn,
+			}),
 			});
 			return;
 		}

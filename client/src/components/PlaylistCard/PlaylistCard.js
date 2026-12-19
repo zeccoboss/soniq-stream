@@ -1,6 +1,21 @@
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import "./PlaylistCard.styles.css";
 
+const getImageUrl = (image) => {
+	if (image?.url) return image.url;
+	const { baseUrl, key } = image?.storage ?? {};
+	if (!baseUrl) return "";
+	if (!key) return baseUrl;
+	try {
+		return new URL(key, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`).href;
+	} catch {
+		return "";
+	}
+};
+
+const getPlaylistCoverUrl = (playlist) =>
+	getImageUrl(playlist?.cover) || getImageUrl(playlist?.trackIds?.[0]?.cover);
+
 /**
  * Build the HTML for one playlist card. Pure template — no DOM writes,
  * no event binding. Pair with wirePlaylistCardClicks() for interactivity.
@@ -15,8 +30,8 @@ export const buildPlaylistCardHTML = (playlist, { showOwner = false } = {}) => `
 	<div class="playlist-card" data-playlist-card-uuid="${playlist.uuid}">
 		<div class="playlist-card-cover">
 			${
-				playlist.cover?.storage?.baseUrl
-					? `<img src="${playlist.cover.storage.baseUrl}" alt="" onerror="this.style.display='none'" />`
+				getPlaylistCoverUrl(playlist)
+					? `<img src="${getPlaylistCoverUrl(playlist)}" alt="" onerror="this.style.display='none'" />`
 					: ""
 			}
 			<i class="bi bi-music-note-list playlist-card-fallback-icon"></i>

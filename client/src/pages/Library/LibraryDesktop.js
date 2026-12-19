@@ -104,11 +104,6 @@ const LibraryDesktop = async ({ state, section = null, ctx }) => {
 		return buildNode(`
 		<section class="lib-sub-section sub-section active-sub-section" id="lib-section-detail" data-content="content">
 			<div class="lib-scroll" data-scroll-container>
-				<a href="/library" class="lib-back-btn"><i class="bi bi-arrow-left"></i> Library</a>
-				<div class="lib-section-detail-head">
-					<div class="lib-hero-cover lhc-liked"><i class="bi ${meta.icon}"></i></div>
-					<h2 class="lib-page-title">${meta.title}</h2>
-				</div>
 				${renderSectionBody(meta, false)}
 			</div>
 		</section>

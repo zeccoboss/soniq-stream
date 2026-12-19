@@ -21,33 +21,6 @@
 	display: none;
 } /* display:flex would otherwise beat [hidden] */
 
-.lib-back-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	width: fit-content;
-	font-size: 0.66rem;
-	font-weight: 600;
-	color: var(--text-2);
-	text-decoration: none;
-	transition: color 0.2s;
-}
-.lib-back-btn:hover {
-	color: var(--text-1);
-}
-
-.lib-section-detail-head {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	margin: 4px 0 8px;
-}
-.lib-section-detail-head .lib-hero-cover {
-	width: 44px;
-	height: 44px;
-	font-size: 1.1rem;
-}
-
 /* ══════════════════════════════════════
    LIBRARY — Shared styles
    Covers: LibraryDesktop + LibraryMobile
@@ -440,6 +413,7 @@
 	gap: 10px;
 }
 .lib-playlist-card {
+	position: relative;
 	border-radius: var(--radius-md);
 	padding: 10px;
 	background: var(--glass);
@@ -447,6 +421,27 @@
 	cursor: pointer;
 	transition: all 0.2s;
 }
+.lib-playlist-more {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	width: 36px;
+	height: 36px;
+	display: grid;
+	place-items: center;
+	border: 1px solid var(--glass-border);
+	border-radius: 50%;
+	background: rgba(10, 12, 18, 0.78);
+	color: var(--text-1);
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.15s, background 0.15s;
+}
+.lib-playlist-card:hover .lib-playlist-more,
+.lib-playlist-more:focus-visible {
+	opacity: 1;
+}
+.lib-playlist-more:hover { background: var(--accent); }
 .lib-playlist-card:hover {
 	background: var(--glass-hover);
 	transform: translateY(-2px);
@@ -499,6 +494,7 @@
 	gap: 6px;
 }
 .lib-playlist-item-mobile {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 12px;
@@ -508,6 +504,14 @@
 	border: 1px solid var(--glass-border);
 	cursor: pointer;
 	transition: background 0.15s;
+}
+.lib-playlist-item-mobile .lib-playlist-more {
+	position: static;
+	flex: 0 0 40px;
+	width: 40px;
+	height: 40px;
+	opacity: 1;
+	background: transparent;
 }
 .lib-playlist-item-mobile:hover {
 	background: var(--glass-hover);

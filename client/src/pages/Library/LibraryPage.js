@@ -115,6 +115,19 @@ export const LibraryPage = async (ctx) => {
 		render();
 	};
 
+	const removePlaylistLocally = (uuid) => {
+		if (def) {
+			items = items.filter((playlist) => playlist.uuid !== uuid);
+			root.querySelector(`[data-playlist-uuid="${uuid}"]`)?.remove();
+			if (!items.length) hydrateSection(root);
+		} else if (summary) {
+			summary.playlists = summary.playlists.filter((playlist) => playlist.uuid !== uuid);
+			summary.counts.playlists = Math.max(0, summary.counts.playlists - 1);
+			const card = root.querySelector(`[data-playlist-uuid="${uuid}"]`);
+			card?.remove();
+		}
+	};
+
 	const removeItemLocally = (uuid) => {
 		items = items.filter((t) => t.uuid !== uuid);
 		root.querySelector(`[data-track-uuid="${uuid}"]`)?.remove();
@@ -134,6 +147,7 @@ export const LibraryPage = async (ctx) => {
 			section,
 			getItems: () => items,
 			onPlaylistCreated: addPlaylistLocally,
+			onPlaylistRemoved: removePlaylistLocally,
 			onTrackRemoved: removeItemLocally,
 			onRefresh: load,
 		});

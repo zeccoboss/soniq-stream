@@ -112,20 +112,26 @@ const trackCountText = (p) => {
 };
 
 export const renderPlaylistCard = (p) => `
-	<div class="lib-playlist-card" data-playlist-uuid="${p?.uuid ?? ""}">
+	<div class="lib-playlist-card" data-playlist-uuid="${p?.uuid ?? ""}" data-playlist-name="${escapeHtml(p?.name ?? "Untitled Playlist")}">
 		<div class="lib-playlist-cover">${playlistCoverHtml(p)}</div>
 		<p class="lib-playlist-title">${escapeHtml(p?.name ?? "Untitled Playlist")}</p>
 		<p class="lib-playlist-sub">${trackCountText(p)}</p>
+		<button class="lib-playlist-more" data-playlist-options aria-label="More options for ${escapeHtml(p?.name ?? "playlist")}" type="button">
+			<i class="bi bi-three-dots-vertical"></i>
+		</button>
 	</div>
 `;
 
 export const renderPlaylistItemMobile = (p) => `
-	<div class="lib-playlist-item-mobile" data-playlist-uuid="${p?.uuid ?? ""}">
+	<div class="lib-playlist-item-mobile" data-playlist-uuid="${p?.uuid ?? ""}" data-playlist-name="${escapeHtml(p?.name ?? "Untitled Playlist")}">
 		<div class="lib-playlist-item-cover">${playlistCoverHtml(p)}</div>
 		<div class="lib-playlist-item-info">
 			<div class="lib-playlist-item-title">${escapeHtml(p?.name ?? "Untitled Playlist")}</div>
 			<div class="lib-playlist-item-sub">${trackCountText(p)}</div>
 		</div>
+		<button class="lib-playlist-more" data-playlist-options aria-label="More options for ${escapeHtml(p?.name ?? "playlist")}" type="button">
+			<i class="bi bi-three-dots-vertical"></i>
+		</button>
 	</div>
 `;
 
