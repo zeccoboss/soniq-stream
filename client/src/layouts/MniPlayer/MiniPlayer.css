@@ -1,33 +1,92 @@
-:root {
-	--nav-h: 56px; /* bottom nav height */
-	--mini-h: 56px;
-	--safe-b: env(safe-area-inset-bottom, 0px);
-}
-body[data-nav="hidden"] {
-	--nav-h: 0px;
-}
+@media screen and (max-width: 680px) {
+	#app {
+		--mini-player-h: 52px;
+	}
 
-.bottom-nav {
-	height: calc(var(--nav-h) + var(--safe-b));
-	transform: translateY(0);
-	transition: transform 0.25s ease;
-}
-body[data-nav="hidden"] .bottom-nav {
-	transform: translateY(100%);
-}
+	/* ── Bottom nav: icons only, active tab = pill with label ── */
+	#app .footer {
+		padding: 4px 6px max(4px, env(safe-area-inset-bottom));
+		box-shadow: none;
+	}
+	#app .mob-nav-link {
+		flex-direction: row;
+		gap: 6px;
+		padding: 8px 14px;
+		border-radius: 999px;
+		font-size: 0.72rem;
+		color: var(--text-2);
+	}
+	#app .mob-nav-link:hover,
+	#app .mob-nav-link:hover .mob-nav-icon {
+		transform: none;
+	}
+	#app .mob-nav-icon {
+		font-size: 1.3rem;
+	}
+	#app .mob-nav-label {
+		display: none;
+		font-weight: 600;
+		letter-spacing: 0;
+	}
+	#app .mob-nav-link.active-nav {
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		color: var(--accent);
+	}
+	#app .mob-nav-link.active-nav .mob-nav-icon {
+		color: inherit;
+		filter: none;
+	}
+	#app .mob-nav-link.active-nav .mob-nav-label {
+		display: inline;
+	}
 
-.mini-player {
-	position: fixed;
-	left: 8px;
-	right: 8px;
-	bottom: calc(
-		var(--nav-h) + var(--safe-b)
-	); /* sits on top of the nav, no gap */
-	height: var(--mini-h);
-	transition: bottom 0.25s ease;
-}
+	/* ── Mini player: slim, sits right on the nav ── */
+	#app .mini-player {
+		margin: 0 8px 4px;
+		padding: 6px 8px 8px 6px;
+		gap: 10px;
+		border-radius: 14px;
+		box-shadow: none;
+		background: color-mix(in srgb, var(--glass) 90%, var(--accent) 10%);
+	}
+	#app .mini-player .player-thumb {
+		width: 36px;
+		height: 36px;
+		border-radius: 9px;
+		box-shadow: none;
+	}
+	#app .mini-player-title {
+		font-size: 0.74rem;
+	}
+	#app .mini-player-artist {
+		margin-top: 2px;
+		font-size: 0.62rem;
+	}
+	#app .mini-player-ctrl {
+		width: 36px;
+		height: 36px;
+		flex: 0 0 36px;
+		background: transparent;
+		color: var(--text-1);
+		font-size: 1.4rem;
+		box-shadow: none;
+	}
+	#app .mini-player-progress {
+		width: calc(100% - 24px);
+		height: 2px;
+	}
 
-/* pages scroll above both */
-.page {
-	padding-bottom: calc(var(--nav-h) + var(--mini-h) + var(--safe-b) + 12px);
+	/* nav hidden → mini player drops to the bottom edge */
+	#app.no-footer .footer {
+		display: none;
+	}
+	#app.no-footer .mini-player:not(.mini-player--empty) {
+		margin-bottom: max(8px, env(safe-area-inset-bottom));
+	}
+
+	/* hidden states (keep this LAST so it wins) */
+	#app .mini-player.mini-player--empty,
+	#app.player-open-mobile .mini-player {
+		margin-bottom: calc(-1 * var(--mini-player-h) - 4px);
+	}
 }

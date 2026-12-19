@@ -6,6 +6,19 @@
 	box-sizing: border-box;
 }
 
+.page-back-btn {
+	width: 36px;
+	height: 36px;
+	flex: 0 0 36px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: none;
+	color: var(--text-1);
+	text-decoration: none;
+}
+
 :root {
 	/* ── Colors ── */
 	/* --bg-base: hsl(220, 12%, 5%);

@@ -32,6 +32,9 @@ export const NotificationMobile = async ({
 	const header = () =>
 		buildNode(`
 			<header class="notif-mob-header">
+				<a href="#" class="page-back-btn" data-back data-fallback="/">
+					<i class="bi bi-arrow-left"></i>
+				</a>
 				<h2 class="notif-mob-title">Notifications</h2>
 				${
 					unreadCount > 0

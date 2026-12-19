@@ -40,6 +40,9 @@ export const SettingsMobile = async ({
 	const header = () =>
 		buildNode(`
 			<header class="settings-mob-header">
+				<a href="#" class="page-back-btn" data-back data-fallback="/">
+					<i class="bi bi-arrow-left"></i>
+				</a>
 				<h2 class="settings-mob-title">Settings</h2>
 				<button class="settings-mob-search-btn" id="settings-mob-search-btn" title="Search settings" disabled>
 					<i class="bi bi-search"></i>

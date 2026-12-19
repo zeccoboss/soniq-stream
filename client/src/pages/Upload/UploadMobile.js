@@ -29,10 +29,6 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 	const skeletonState = () =>
 		buildNode(`
 			<section class="upload-mob-state" id="upload-mob-skeleton" data-content="skeleton">
-				<div class="upload-mob-header">
-					<div class="upload-sk upload-sk--text-lg" style="width:120px"></div>
-					<div class="upload-sk upload-sk--text-sm" style="width:180px;margin-top:4px"></div>
-				</div>
 				<div class="upload-sk upload-sk--dropzone"></div>
 				<div style="display:flex;flex-direction:column;gap:10px">
 					<div class="upload-sk upload-sk--input"></div>
@@ -62,11 +58,6 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 	const dropzoneState = () =>
 		buildNode(`
 			<section class="upload-mob-state" id="upload-mob-dropzone" data-content="dropzone">
-				<div class="upload-mob-header">
-					<h2 class="upload-mob-title">Upload Track</h2>
-					<p class="upload-mob-sub">Share your music with the world</p>
-				</div>
-
 				<div class="upload-mob-dropzone" id="upload-mob-dropzone-area">
 					<div class="upload-mob-dz-icon">
 						<i class="bi bi-cloud-arrow-up"></i>
@@ -283,15 +274,17 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 			</section>
 		`);
 
-	// ── Always visible header ────────────────────────────────
-	// Shown on all states except skeleton (which has its own
-	// inline placeholder) and centered states (auth/completed/error)
-	// that don't need a page-level title.
+	// ── Always visible mobile header ─────────────────────────
 	const header = () =>
 		buildNode(`
 			<header class="upload-mob-header-bar">
-				<h2 class="upload-title">Upload Track</h2>
-				<p class="upload-sub">Share your music with the world</p>
+				<a href="#" class="page-back-btn" data-back data-fallback="/">
+					<i class="bi bi-arrow-left"></i>
+				</a>
+				<div>
+					<h2 class="upload-title">Upload Track</h2>
+					<p class="upload-sub">Share your music with the world</p>
+				</div>
 			</header>
 		`);
 
@@ -315,6 +308,6 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 		}
 	};
 
-	root.append(getStateView(state));
+	root.append(header(), getStateView(state));
 	return root.getElement();
 };

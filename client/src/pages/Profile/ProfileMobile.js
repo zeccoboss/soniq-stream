@@ -32,12 +32,19 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 		user = {},
 		isOwner = false,
 		isFollowingViewer = false,
-		isViewMode = false,
 		tracks = [],
 		playlists = [],
 	} = data;
 
 	// ── State factories ──────────────────────────────────────
+	const header = () =>
+		buildNode(`
+			<header class="profile-mob-header">
+				<a href="#" class="page-back-btn" data-back data-fallback="/">
+					<i class="bi bi-arrow-left"></i>
+				</a>
+			</header>
+		`);
 
 	const skeletonState = () =>
 		buildNode(`
@@ -130,14 +137,6 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 		buildNode(`
 			<section class="profile-mob-state" id="profile-mob-content" data-content="content">
 				<div class="profile-mob-scroll">
-					${
-						isViewMode
-							? `<a href="#" class="profile-back-btn" data-back data-fallback="/">
-								<i class="bi bi-arrow-left"></i> Back
-							</a>`
-							: ""
-					}
-
 					<!-- ── Cover ── -->
 					<div class="profile-mob-cover" id="profile-mob-cover">
 						<div class="profile-cover-glow"></div>
@@ -364,6 +363,6 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 		}
 	};
 
-	root.append(getStateView(state));
+	root.append(header(), getStateView(state));
 	return root.getElement();
 };
