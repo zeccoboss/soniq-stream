@@ -3,6 +3,7 @@ import { HistoryManager } from "./history.route";
 import { RouteMatcher } from "./matcher.route";
 import { NavigationPipeline } from "./pipeline.route";
 import { ViewRenderer } from "./view.route";
+import { handleOverlayPop } from "@zecco/core/overlay-history";
 
 class AppRouter {
 	constructor() {
@@ -54,9 +55,8 @@ class AppRouter {
 		// The full player is a transient overlay, never a page/history entry.
 		if (path === "/player") {
 			try {
-				const { openPlayerOverlay } = await import(
-					"@zecco/pages/Player/PlayerPage.js"
-				);
+				const { openPlayerOverlay } =
+					await import("@zecco/pages/Player/PlayerPage.js");
 				openPlayerOverlay();
 			} finally {
 				this.isNavigating = false;
@@ -265,6 +265,8 @@ class AppRouter {
 		this.history.reset(location.pathname);
 
 		window.addEventListener("popstate", () => {
+			if (handleOverlayPop()) return; // Back/Forward belonged to an overlay
+
 			if (this.isNavigating) return;
 			this.isNavigating = true;
 			this.#navigate(location.href, "pop");
