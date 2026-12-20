@@ -84,7 +84,7 @@ async function updateImage(req, res) {
 		const uuid = uuidV4();
 		const uniqueName = `${type}-${req.user.uuid}-${uuid}`;
 
-		const storedImage = await storeImage(processed, uniqueName);
+		const storedImage = await storeImage(processed, uniqueName, type);
 		if (!storedImage) {
 			return res.status(500).json({
 				success: false,

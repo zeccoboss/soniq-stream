@@ -11,6 +11,7 @@ const {
 	sanitizeUserSearchResult,
 	sanitizeUserData,
 } = require("../../services/dto.service");
+const { removeUser } = require("../../services/user/remove-user.service");
 
 const SENSITIVE_FIELDS =
 	"-password -refreshToken -verificationToken -verificationTokenExpiry -passwordVerificationToken -passwordVerificationTokenExpiry -lastPasswordVerificationSentAt -lastUserVerificationSentAt";
@@ -276,22 +277,47 @@ const updateUser = async (req, res) => {
 };
 
 // ── DELETE /users/:uuid ────────────────────────────────────────────────────────
+// ── DELETE /users/:uuid ────────────────────────────────────────────────────────
 const deleteUser = async (req, res) => {
 	try {
-		const { uuid } = req.params; // was {id} but using uuid
+		const { uuid } = req.params;
 		const isAdmin = req.user.roles?.includes(rolesList.Admin);
-		const isOwner = req.user.uuid === uuid; //  compare uuids not _id vs id
+		const isOwner = req.user.uuid === uuid;
 
 		if (!isAdmin && !isOwner) {
 			return res.status(403).json({ success: false, message: "Forbidden" });
 		}
 
-		const user = await UserModel.findOneAndDelete({ uuid });
+		const user = await UserModel.findOne({ uuid }).select(
+			"_id roles username",
+		);
 		if (!user) {
 			return res
 				.status(404)
 				.json({ success: false, message: "User not found" });
 		}
+
+		// Admin accounts: only the owner can delete themselves, and never the last admin
+		if (user.roles.includes(rolesList.Admin)) {
+			if (!isOwner) {
+				return res.status(403).json({
+					success: false,
+					message: "Demote this admin before deleting their account",
+				});
+			}
+			const adminCount = await UserModel.countDocuments({
+				roles: rolesList.Admin,
+			});
+			if (adminCount <= 1) {
+				return res.status(400).json({
+					success: false,
+					message: "Cannot delete the last admin",
+				});
+			}
+		}
+
+		await removeUser(user);
+		console.log(`[Users] ${req.user.uuid} deleted account ${uuid}`);
 
 		return res
 			.status(200)

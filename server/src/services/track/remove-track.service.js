@@ -4,6 +4,7 @@ const User = require("../../models/user.model");
 const Playlist = require("../../models/playlist.model");
 const Comment = require("../../models/comment.model");
 const { deleteObject, BUCKETS } = require("../s3.service");
+const Notification = require("../../models/notification.model");
 
 /**
  * Permanently removes a track: storage objects, cover, references, comments.
@@ -20,7 +21,6 @@ const removeTrack = async (track) => {
 				await deleteObject({
 					bucket: BUCKETS.images,
 					key: coverImage.storage.key,
-					storageType: coverImage.storage.type, // only if your deleteObject takes it; otherwise drop this line
 				});
 				await ImageModel.findByIdAndDelete(track.cover);
 			}

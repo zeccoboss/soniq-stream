@@ -11,7 +11,10 @@ import { trackService } from "@zecco/services/api/track.service.js";
 import meService from "@zecco/services/api/me.service.js";
 import { store } from "@zecco/store/index.js";
 
-export const profileEvents = (root, { state, data, setState, setData, refreshProfile }) => {
+export const profileEvents = (
+	root,
+	{ state, data, setState, setData, refreshProfile },
+) => {
 	if (root.hasAttribute("data-events-bound")) return;
 	root.setAttribute("data-events-bound", "true");
 
@@ -301,8 +304,7 @@ export const profileEvents = (root, { state, data, setState, setData, refreshPro
 					? await socialService.unfollow(currentData.user.uuid)
 					: await socialService.follow(currentData.user.uuid);
 
-				if (!wasFollowing) await refreshProfile?.();
-				else setData({ isFollowingViewer: false });
+				await refreshProfile?.();
 
 				toast({
 					message: wasFollowing ? "Unfollowed user" : "Following user!",

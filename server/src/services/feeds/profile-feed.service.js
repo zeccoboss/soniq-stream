@@ -81,6 +81,7 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 
 		return {
 			restricted: !canSeeContent,
+			visibility,
 			identity: {
 				uuid: profile.uuid,
 				fullname: canSeeContent ? profile.fullname : null,
