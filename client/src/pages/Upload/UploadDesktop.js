@@ -318,9 +318,9 @@ export const UploadDesktop = async ({ state, ctx, data = {} }) => {
 				<p class="upload-error-sub" id="upload-error-msg">
 					${escapeHtml(data.errorMessage ?? "Something went wrong while uploading your track. Please try again.")}
 				</p>
-				<button class="upload-btn-primary" id="upload-retry-btn">
+				<button class="upload-btn-primary" id="upload-retry-btn" ${data.isOffline ? "disabled" : ""}>
 					<i class="bi bi-arrow-clockwise"></i>
-					Try Again
+					${data.isOffline ? "Waiting for connection..." : "Try again"}
 				</button>
 			</section>
 		`);

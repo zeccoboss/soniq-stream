@@ -44,7 +44,6 @@ export const parseAudioMetadata = async (file) => {
 
 		// 3. Log before parsing the file
 		const metadata = await parser(file);
-		console.log("[UploadHelper]: metadata", metadata);
 
 		const duration = formatDuration(metadata.format.duration);
 

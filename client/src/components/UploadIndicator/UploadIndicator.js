@@ -21,14 +21,19 @@ export const mountUploadIndicator = () => {
 	};
 	pill.addEventListener("click", () => router.navigate("/upload"));
 	window.addEventListener("router:navigate", (event) => { path = event.detail?.path || location.pathname; render(uploadManager.get()); });
+	let lastStatus = uploadManager.get().status;
 	uploadManager.subscribe((upload) => {
 		render(upload);
 		if (upload.status === "uploading") window.onbeforeunload = (event) => { event.preventDefault(); event.returnValue = ""; };
 		else window.onbeforeunload = null;
-		if (upload.status === "completed") {
+		if (upload.status === "completed" && lastStatus !== "completed") {
 			window.dispatchEvent(new Event("library:invalidate"));
 			if (path !== "/upload") toast({ message: "Track published", type: "success", action: { label: "View", onClick: () => { uploadManager.reset(); router.navigate("/library?section=upload"); } } });
 		}
+		if (upload.status === "error" && lastStatus !== "error" && path !== "/upload") {
+			toast({ message: upload.error, type: "error", action: { label: "Retry", onClick: () => router.navigate("/upload") } });
+		}
+		lastStatus = upload.status;
 	});
 	render(uploadManager.get());
 };

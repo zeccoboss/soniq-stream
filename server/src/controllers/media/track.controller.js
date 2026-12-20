@@ -236,12 +236,6 @@ const uploadTrack = async (req, res) => {
 		});
 
 		if (!track) {
-			if (err instanceof UploadError) {
-				return res
-					.status(err.status)
-					.json({ success: false, message: err.message });
-			}
-
 			return res
 				.status(500)
 				.json({ success: false, message: "Track processing failed" });
@@ -261,6 +255,11 @@ const uploadTrack = async (req, res) => {
 			},
 		});
 	} catch (err) {
+		if (err instanceof UploadError) {
+			return res
+				.status(err.status)
+				.json({ success: false, message: err.message });
+		}
 		console.error("[Track] uploadTrack:", err);
 		return res
 			.status(500)

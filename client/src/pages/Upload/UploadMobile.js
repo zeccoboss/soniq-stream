@@ -268,9 +268,9 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 				<p class="upload-error-sub" id="upload-mob-error-msg">
 					${escapeHtml(data.errorMessage ?? "Something went wrong. Please try again.")}
 				</p>
-				<button class="upload-btn-primary" id="upload-mob-retry-btn">
+				<button class="upload-btn-primary" id="upload-mob-retry-btn" ${data.isOffline ? "disabled" : ""}>
 					<i class="bi bi-arrow-clockwise"></i>
-					Try Again
+					${data.isOffline ? "Waiting for connection..." : "Try again"}
 				</button>
 			</section>
 		`);
