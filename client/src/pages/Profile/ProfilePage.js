@@ -52,7 +52,7 @@ export const ProfilePage = async (ctx) => {
 		root.__profileData = data;
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
-		profileEvents(root, { state, data, setState, setData }); // added `data`
+		profileEvents(root, { state, data, setState, setData, refreshProfile: loadData });
 	};
 
 	// ── State updater ────────────────────────────────────────
@@ -116,18 +116,20 @@ export const ProfilePage = async (ctx) => {
 					username: identity.username,
 					displayName: identity.displayName ?? identity.fullname ?? identity.username,
 					bio: identity.bio,
+					visibility: identity.visibility ?? profile.visibility,
 					avatar: identity.avatar
 						? (typeof identity.avatar === "string" ? { url: identity.avatar } : identity.avatar)
 						: null,
 					banner: identity.banner
 						? (typeof identity.banner === "string" ? { url: identity.banner } : identity.banner)
 						: null,
-					followingCount: stats.followingCount ?? 0,
-					followersCount: stats.followersCount ?? 0,
-					uploadsCount: stats.totalUploads ?? 0,
+					followingCount: stats.followingCount,
+					followersCount: stats.followersCount,
+					uploadsCount: stats.totalUploads,
 					createdAt: identity.createdAt ?? null,
 				},
 				isOwner: viewer.isOwnProfile ?? false,
+				restricted: !viewer.isOwnProfile && profile.restricted === true,
 				isFollowingViewer: viewer.isFollowing ?? false,
 				isViewMode, // NEW — drives back button, tells the sidebar (once patched) to leave nav alone
 				tracks: content.publicTracks ?? profile.tracks ?? [],

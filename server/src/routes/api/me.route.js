@@ -29,6 +29,7 @@ router.get("/library/playlists", libraryController.getPlaylists);
 router.get("/library/following", libraryController.getFollowing);
 router.get("/library/recent", libraryController.getRecent);
 router.post("/library/recent", libraryController.recordPlay);
+router.get("/library/dashboard", libraryController.getDashboard);
 
 router.post("/searches", meController.syncSearches); // Sync recent searches from client to server
 router.patch("/player", validatePlayerState, meController.savePlayerState); // Update the state (called on pause or heartbeat)

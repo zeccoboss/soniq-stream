@@ -1,9 +1,17 @@
+/** biome-ignore-all assist/source/organizeImports: <> */
 import { trackService } from "@zecco/services/api/track.service";
 import { libraryService } from "@zecco/services/api/library.service";
 import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
 import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
+
+// Every track entering the player gets a ready-to-use coverUrl,
+// so no page has to remember to call toPlayerTrack first.
+const withCover = (track) =>
+	track && !track.coverUrl
+		? { ...track, coverUrl: toCoverUrl(track.cover) || null }
+		: track;
 
 /**
  * PlayerStore — audio playback engine with Media Session (SMTC) support
@@ -744,6 +752,7 @@ class PlayerStore extends BaseStore {
 
 	/** @returns {"started"|"added"|"moved"|"current"} */
 	addToQueue(track) {
+		track = withCover(track);
 		if (!track?.uuid) return "current";
 
 		if (!this.#currentTrack) {
@@ -771,6 +780,7 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	async loadTrack(track) {
+		track = withCover(track);
 		if (!track?.uuid) return;
 		this.#setQueue([track], 0);
 		this.#emitQueueChanged();
@@ -779,6 +789,7 @@ class PlayerStore extends BaseStore {
 
 	async loadQueue(tracks = [], startIndex = 0) {
 		if (!tracks.length) return;
+		tracks = tracks.map(withCover);
 		const idx = Math.min(Math.max(0, startIndex | 0), tracks.length - 1);
 		this.#setQueue(tracks, idx);
 		if (!this.#queue.length) return;

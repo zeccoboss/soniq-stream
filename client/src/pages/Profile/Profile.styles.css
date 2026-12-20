@@ -433,6 +433,36 @@
 	box-sizing: border-box;
 	border-top: 1px solid var(--glass-border);
 }
+
+.profile-private-card {
+	min-height: 240px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	margin: 24px auto;
+	padding: 32px;
+	text-align: center;
+	color: var(--text-secondary, #a1a1aa);
+	background: var(--glass, rgba(255, 255, 255, 0.04));
+	border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08));
+	border-radius: var(--radius-md, 16px);
+}
+
+.profile-private-card > i {
+	font-size: 28px;
+}
+
+.profile-private-card h2,
+.profile-private-card p {
+	margin: 0;
+}
+
+.profile-private-card h2 {
+	color: var(--text-primary, #fff);
+	font-size: 18px;
+}
 .profile-tabs {
 	display: flex;
 	border-bottom: 1px solid var(--glass-border);

@@ -9,6 +9,7 @@ import { formatTrackDuration } from "@zecco/utils/format-track-duration.js";
 import {
 	toCoverUrl,
 	escapeHtml,
+	toPlayerTrack,
 } from "@zecco/pages/Library/library.helpers.js";
 import {
 	requestSuggestions,
@@ -282,7 +283,7 @@ export const SearchPage = async (ctx) => {
 		const row = event.target.closest("[data-search-track]");
 		if (row && data.results?.tracks) {
 			store.player.loadQueue(
-				data.results.tracks,
+				data.results.tracks.map(toPlayerTrack),
 				Number(row.dataset.searchIndex),
 			);
 		}
@@ -296,7 +297,10 @@ export const SearchPage = async (ctx) => {
 				const index = data.results.tracks.findIndex(
 					(track) => track.uuid === top.uuid,
 				);
-				store.player.loadQueue(data.results.tracks, Math.max(index, 0));
+				store.player.loadQueue(
+					data.results.tracks.map(toPlayerTrack),
+					Math.max(index, 0),
+				);
 			}
 		}
 	});

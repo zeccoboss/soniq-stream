@@ -140,7 +140,6 @@ const deleteObject = async ({ bucket, key }) => {
 			new DeleteObjectCommand({ Bucket: bucket, Key: s3Key }),
 		);
 		return true;
-		return true;
 	} catch (err) {
 		console.error(
 			`[Storage] Delete failed — bucket: ${bucket}, key: ${key}`,

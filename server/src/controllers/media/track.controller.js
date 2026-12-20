@@ -10,6 +10,7 @@ const {
 	getSignedUrl,
 } = require("../../services/s3.service");
 const Playlist = require("../../models/playlist.model");
+const { removeTrack } = require("../../services/track/remove-track.service");
 
 const TrackModel = require("../../models/track.model");
 const ImageModel = require("../../models/image.model");
@@ -342,53 +343,11 @@ const deleteTrack = async (req, res) => {
 				.status(404)
 				.json({ success: false, message: "Track not found" });
 		}
-
 		if (track.user.toString() !== req.user._id.toString()) {
 			return res.status(403).json({ success: false, message: "Forbidden" });
 		}
 
-		await deleteObject({ bucket: BUCKETS.tracks, key: track.storage.key });
-
-		if (track.cover) {
-			try {
-				const coverImage = await ImageModel.findById(track.cover);
-				if (coverImage) {
-					await deleteObject({
-						bucket: BUCKETS.images,
-						key: coverImage.storage.key,
-					});
-					await ImageModel.findByIdAndDelete(track.cover);
-				}
-			} catch (err) {
-				console.error("[Track] Cover cleanup failed:", err);
-			}
-		}
-
-		const trackId = track._id;
-		await Promise.all([
-			User.updateMany(
-				{
-					$or: [
-						{ likedTracksIds: trackId },
-						{ uploadsTracksId: trackId },
-						{ recentTrackIds: trackId },
-					],
-				},
-				{
-					$pull: {
-						likedTracksIds: trackId,
-						uploadsTracksId: trackId,
-						recentTrackIds: trackId,
-					},
-				},
-			),
-			Playlist.updateMany(
-				{ trackIds: trackId },
-				{ $pull: { trackIds: trackId } },
-			),
-			Comment.deleteMany({ track: trackId }),
-		]);
-		await TrackModel.findByIdAndDelete(trackId);
+		await removeTrack(track);
 
 		return res
 			.status(200)

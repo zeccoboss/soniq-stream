@@ -195,7 +195,9 @@ const getFollowing = async (userId, paging) => {
 // Overview: counts + a small playlist preview. No track lists.
 const getSummary = async (userId) => {
 	const user = await User.findById(userId)
-		.select("likedTracksIds playlistIds followingId followersId recentTrackIds")
+		.select(
+			"likedTracksIds playlistIds followingId followersId recentTrackIds",
+		)
 		.lean();
 	if (!user) throw new Error("User not found");
 
@@ -226,6 +228,53 @@ const getSummary = async (userId) => {
 	};
 };
 
+// Dashboard extras: likes received, true top track, recent uploads with like counts
+const getDashboard = async (userId) => {
+	const mine = await Track.find({ user: userId }).select("_id").lean();
+	const ids = mine.map((t) => t._id);
+
+	const select = `${TRACK_SELECT} visibility playCount genre createdAt`;
+	const [likeRows, topDocs, recentDocs] = await Promise.all([
+		ids.length
+			? User.aggregate([
+					{ $match: { likedTracksIds: { $in: ids } } },
+					{ $unwind: "$likedTracksIds" },
+					{ $match: { likedTracksIds: { $in: ids } } },
+					{ $group: { _id: "$likedTracksIds", likes: { $sum: 1 } } },
+				])
+			: [],
+		Track.find({ user: userId })
+			.sort({ playCount: -1, _id: -1 })
+			.limit(1)
+			.select(select)
+			.populate(TRACK_POPULATE)
+			.lean(),
+		Track.find({ user: userId })
+			.sort({ createdAt: -1, _id: -1 })
+			.limit(10)
+			.select(select)
+			.populate(TRACK_POPULATE)
+			.lean(),
+	]);
+
+	const likesById = new Map(likeRows.map((r) => [String(r._id), r.likes]));
+	const likesReceived = likeRows.reduce((sum, r) => sum + r.likes, 0);
+
+	// sanitizeTrackData strips _id, so attach counts by position (it maps 1:1)
+	const withCounts = (docs) =>
+		sanitizeTrackData(docs).map((t, i) => ({
+			...t,
+			playCount: docs[i].playCount ?? 0,
+			likeCount: likesById.get(String(docs[i]._id)) ?? 0,
+		}));
+
+	return {
+		likesReceived,
+		topTrack: withCounts(topDocs)[0] ?? null,
+		recentUploads: withCounts(recentDocs),
+	};
+};
+
 module.exports = {
 	getLibraryFeed, // legacy, delete once nothing calls it
 	getSummary,
@@ -234,4 +283,5 @@ module.exports = {
 	getPlaylists,
 	getFollowing,
 	getRecent,
+	getDashboard,
 };

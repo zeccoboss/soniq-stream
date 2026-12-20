@@ -171,8 +171,8 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 							<i class="bi bi-heart-fill"></i>
 						</div>
 						<div class="dash-stat-body">
-							<span class="dash-stat-label">Liked tracks</span>
-							<span class="dash-stat-num">${fmt(stats.likes)}</span>
+							<span class="dash-stat-label">Likes received</span>
+							<span class="dash-stat-num">${stats.likes == null ? "—" : fmt(stats.likes)}</span>
 						</div>
 					</div>
 				</div>
@@ -233,10 +233,8 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 							? `
 						<div class="dash-empty">
 							<i class="bi bi-cloud-upload dash-empty-icon"></i>
-							<p class="dash-empty-title">No upload yet</p>
-							<p class="dash-empty-sub">Your uploaded tracks will appear here.</p>
 							<a href="/upload" class="dash-btn-accent">
-								<i class="bi bi-upload"></i> Upload Now
+								<i class="bi bi-upload"></i> Upload your first track
 							</a>
 						</div>
 					`

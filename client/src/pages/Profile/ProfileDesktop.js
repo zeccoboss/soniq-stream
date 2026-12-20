@@ -30,6 +30,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 		user = {},
 		isOwner = false,
 		isFollowingViewer = false,
+		restricted = false,
 		isViewMode = false,
 		tracks = [],
 		playlists = [],
@@ -196,37 +197,37 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 						</div>
 
 						<h1 class="profile-name" id="profile-name">
-							${user.username ?? user.username ?? "—"}
+							${user.displayName ?? user.username ?? "—"}
 						</h1>
 						<p class="profile-uid" id="profile-uid">
 							@${user.username ?? "—"}
 						</p>
 
-						<div class="profile-stats" id="profile-stats">
+						${!restricted && [user.followingCount, user.followersCount, user.uploadsCount].some((n) => n != null) ? `<div class="profile-stats" id="profile-stats">
 							<div class="profile-stat" id="profile-stat-following">
 								<span class="profile-stat-num" id="profile-following-count">
-									${user.followingCount ?? 0}
+									${user.followingCount == null ? "—" : user.followingCount}
 								</span>
 								<span class="profile-stat-label">Following</span>
 							</div>
 							<div class="profile-stat-divider"></div>
 							<div class="profile-stat" id="profile-stat-followers">
 								<span class="profile-stat-num" id="profile-followers-count">
-									${user.followersCount ?? 0}
+									${user.followersCount == null ? "—" : user.followersCount}
 								</span>
 								<span class="profile-stat-label">Followers</span>
 							</div>
 							<div class="profile-stat-divider"></div>
 							<div class="profile-stat" id="profile-stat-upload">
 								<span class="profile-stat-num" id="profile-upload-count">
-									${user.uploadsCount ?? 0}
+									${user.uploadsCount == null ? "—" : user.uploadsCount}
 								</span>
 								<span class="profile-stat-label">upload</span>
 							</div>
-						</div>
+						</div>` : ""}
 
 						${
-							user.bio
+							!restricted && user.bio
 								? `
 							<p class="profile-bio" id="profile-bio">${user.bio}</p>
 						`
@@ -237,8 +238,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 						</p>
 					</div>
 
-					<!-- ── Tabs + panels ── -->
-					<div class="profile-content">
+					${restricted ? `<div class="profile-private-card"><i class="bi bi-lock-fill"></i><h2>${user.visibility === "private" ? "This profile is private" : "Follow to see their music"}</h2>${user.visibility === "private" ? "" : "<p>Only approved followers can see this profile</p>"}</div>` : `<div class="profile-content">
 						<nav class="profile-tabs" id="profile-tabs">
 							<button class="profile-tab active" data-tab="upload">
 								<i class="bi bi-cloud-upload"></i> upload
@@ -323,7 +323,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 						`
 								: ""
 						}
-					</div>
+					</div>`}
 
 				</div>
 			</section>

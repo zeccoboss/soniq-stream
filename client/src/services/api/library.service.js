@@ -6,6 +6,10 @@ class LibraryService extends BaseService {
 		return this.get(ENDPOINTS.ME.LIBRARY_SECTION("summary"), { signal });
 	}
 
+	getDashboard(signal) {
+		return this.get(ENDPOINTS.ME.LIBRARY_DASHBOARD, { signal });
+	}
+
 	getSection(endpoint, params, signal) {
 		return this.get(ENDPOINTS.ME.LIBRARY_SECTION(endpoint), {
 			params,

@@ -80,29 +80,30 @@ export const DashboardPage = async (ctx) => {
 			controller?.abort();
 			controller = new AbortController();
 
-			const [summaryResponse, uploadsResponse] = await Promise.all([
+			const [summaryResponse, dashboardResponse] = await Promise.all([
 				libraryService.getSummary(controller.signal),
-				libraryService.getSection("uploads", { page: 1, limit: 10 }, controller.signal),
+				libraryService.getDashboard(controller.signal),
 			]);
 			if (!isMounted) return;
 			const summary = summaryResponse?.data ?? summaryResponse ?? {};
 			const counts = summary.counts ?? {};
-			const uploadsPage = uploadsResponse?.data ?? uploadsResponse ?? {};
-			data.recentUploads = (uploadsPage.items ?? []).map((track) => ({
+			const dashboard = dashboardResponse?.data ?? dashboardResponse ?? {};
+			const mapTrack = (track) => ({
 				...track,
 				cover: toCoverUrl(track.cover),
-				plays: track.playCount ?? 0,
-				likes: null,
-				uploadedAt: track.createdAt ?? null,
+				plays: track.playCount,
+				likes: track.likeCount,
+				uploadedAt: track.createdAt,
 				genre: Array.isArray(track.genre) ? track.genre.join(", ") : track.genre,
-			}));
+			});
+			data.recentUploads = (dashboard.recentUploads ?? []).map(mapTrack);
+			data.topTrack = dashboard.topTrack ? mapTrack(dashboard.topTrack) : null;
 			data.stats = {
 				plays: counts.plays ?? 0,
 				upload: counts.uploads ?? 0,
 				followers: counts.followers ?? 0,
-				likes: counts.liked ?? 0,
+				likes: dashboard.likesReceived,
 			};
-			data.topTrack = [...data.recentUploads].sort((a, b) => b.plays - a.plays)[0] ?? null;
 
 			if (!isMounted) return;
 

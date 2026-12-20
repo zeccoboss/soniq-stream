@@ -1,5 +1,5 @@
 const User = require("../../models/user.model");
-const Image = require("../../models/image.model");
+const Settings = require("../../models/settings.model");
 
 /**
  * Fetches the public profile data for a specific user.
@@ -20,7 +20,8 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 			.populate("avatar banner")
 			.populate({
 				path: "uploadsTracksId",
-				select: "title artist duration cover uuid user createdAt visibility",
+				select:
+					"title artist duration cover uuid user createdAt visibility",
 				match: { visibility: "public" },
 				populate: [
 					{ path: "cover", select: "storage name" },
@@ -58,29 +59,63 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 					)
 				: false;
 
+		// ── Privacy: what is this viewer allowed to see? ──
+		const settings = await Settings.findOne({ user: profile._id })
+			.select("visibility privacy")
+			.lean();
+		const visibility = settings?.visibility ?? "public";
+		const privacy = {
+			showProfilePicture: true,
+			showPlaylists: true,
+			showFollowers: true,
+			...(settings?.privacy ?? {}),
+		};
+
+		const canSeeContent =
+			isOwnProfile ||
+			visibility === "public" ||
+			(visibility === "followers" && viewerIsFollowing);
+		// per-flag: the owner sees everything, others need access AND the flag on
+		const show = (flag) =>
+			isOwnProfile || (canSeeContent && privacy[flag] !== false);
+
 		return {
+			restricted: !canSeeContent,
 			identity: {
 				uuid: profile.uuid,
-				fullname: profile.fullname,
-				displayName: profile.displayName || profile.fullname,
+				fullname: canSeeContent ? profile.fullname : null,
+				displayName:
+					profile.displayName ||
+					(canSeeContent ? profile.fullname : profile.username),
 				username: profile.username,
-				bio: profile.bio,
-				avatar: profile.avatar?.url || null,
-				banner: profile.banner?.url || null,
-				createdAt: profile.createdAt || null,
+				bio: canSeeContent ? profile.bio : null,
+				avatar:
+					isOwnProfile || privacy.showProfilePicture !== false
+						? profile.avatar?.url || null
+						: null,
+				banner: canSeeContent ? profile.banner?.url || null : null,
+				createdAt: canSeeContent ? profile.createdAt || null : null,
 			},
 			stats: {
-				followersCount: profile.followersId?.length || 0,
-				followingCount: profile.followingId?.length || 0,
-				totalUploads: profile.uploadsTracksId?.length || 0,
+				followersCount: show("showFollowers")
+					? profile.followersId?.length || 0
+					: null,
+				followingCount: show("showFollowers")
+					? profile.followingId?.length || 0
+					: null,
+				totalUploads: canSeeContent
+					? profile.uploadsTracksId?.length || 0
+					: null,
 			},
 			viewer: {
 				isOwnProfile,
 				isFollowing: viewerIsFollowing,
 			},
 			content: {
-				publicTracks: profile.uploadsTracksId || [],
-				publicPlaylists: profile.playlistIds || [],
+				publicTracks: canSeeContent ? profile.uploadsTracksId || [] : [],
+				publicPlaylists: show("showPlaylists")
+					? profile.playlistIds || []
+					: [],
 			},
 		};
 	} catch (error) {

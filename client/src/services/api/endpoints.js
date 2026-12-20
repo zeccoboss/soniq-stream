@@ -146,6 +146,7 @@ export const ENDPOINTS = {
 		SETTINGS: "/me/settings",
 		LIBRARY: "/me/library", // legacy all-in-one fetch, remove when unused
 		LIBRARY_SECTION: (name) => `/me/library/${name}`, // summary | liked | uploads | playlists | following | recent
+		LIBRARY_DASHBOARD: "/me/library/dashboard",
 		SEARCHES: "/me/searches",
 		PLAYER: "/me/player",
 	},

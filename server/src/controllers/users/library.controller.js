@@ -79,4 +79,5 @@ module.exports = {
 	getPlaylists: handle(library.getPlaylists, "playlists"),
 	getFollowing: handle(library.getFollowing, "following"),
 	getRecent: handle(library.getRecent, "recent"),
+	getDashboard: handle(library.getDashboard, "dashboard"),
 };

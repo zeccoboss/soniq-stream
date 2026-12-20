@@ -128,6 +128,8 @@ const userSchema = new Schema(
 	},
 );
 
+userSchema.index({ likedTracksIds: 1 });
+
 userSchema.virtual("uploadsCount").get(function () {
 	return this.uploadsTracksId?.length || 0;
 });

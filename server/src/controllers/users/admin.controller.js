@@ -1,10 +1,14 @@
+const User = require("../../models/user.model");
+const Track = require("../../models/track.model");
+const { rolesList } = require("../../config/roles-list.config");
+const { removeTrack } = require("../../services/track/remove-track.service");
 const {
 	getDashboardStats,
 	getUsersFeed,
 	getTracksFeed,
 	getReportsFeed,
 	getAdminOverview,
-	resolveReport, // ← add
+	resolveReport,
 } = require("../../services/admin");
 const {
 	sanitizeUserData,
@@ -107,34 +111,23 @@ const getReports = async (req, res) => {
 // @route DELETE /api/v1/admin/tracks/:uuid
 const deleteTrackAsAdmin = async (req, res) => {
 	try {
-		const { uuid } = req.params;
-
-		// If the uuid is not provided, return a 501 Not Implemented response
-		// TODO: This placeholder will be replaced with actual deletion logic in the future
-		if (uuid) {
-			return res.status(501).json({
-				success: false,
-				message: "This feature is not implemented yet.",
-			});
+		const track = await Track.findOne({ uuid: req.params.uuid });
+		if (!track) {
+			return res
+				.status(404)
+				.json({ success: false, message: "Track not found" });
 		}
-		const track = await Track.findOneAndDelete({ uuid });
 
-		if (!track) return res.status(404).json({ message: "Track not found" });
-
-		await User.findByIdAndUpdate(track.user, {
-			$pull: { uploadsTracksId: track._id },
-		});
-
-		console.log(tracks);
-
-		// TODO: trigger S3/MinIO object delete for track.storage.key here
+		await removeTrack(track);
+		console.log(`[Admin] ${req.user._id} deleted track ${req.params.uuid}`);
 
 		res.json({
 			success: true,
 			message: "Track permanently removed by Admin",
 		});
 	} catch (error) {
-		res.status(500).json({ message: "Delete failed" });
+		console.error("[Admin] deleteTrackAsAdmin:", error);
+		res.status(500).json({ success: false, message: "Delete failed" });
 	}
 };
 
@@ -142,27 +135,49 @@ const deleteTrackAsAdmin = async (req, res) => {
 const updateUserRole = async (req, res) => {
 	try {
 		const { uuid } = req.params;
-		const { newRole } = req.body;
+		const newRole = Number(req.body.newRole);
 
-		const validRoles = Object.values(rolesList);
-		if (!validRoles.includes(Number(newRole))) {
+		if (!Object.values(rolesList).includes(newRole)) {
 			return res.status(400).json({ message: "Invalid role code" });
 		}
 
-		const user = await User.findOneAndUpdate(
-			{ uuid },
-			{ $set: { roles: [Number(newRole)] } },
+		const target = await User.findOne({ uuid }).select("_id roles username");
+		if (!target) return res.status(404).json({ message: "User not found" });
+
+		// Never let an admin change their own role (prevents self-lockout)
+		if (String(target._id) === String(req.user._id)) {
+			return res
+				.status(400)
+				.json({ message: "You cannot change your own role" });
+		}
+
+		// Never remove the last admin
+		const targetIsAdmin = target.roles.includes(rolesList.Admin);
+		if (targetIsAdmin && newRole !== rolesList.Admin) {
+			const adminCount = await User.countDocuments({
+				roles: rolesList.Admin,
+			});
+			if (adminCount <= 1) {
+				return res
+					.status(400)
+					.json({ message: "Cannot demote the last admin" });
+			}
+		}
+
+		const user = await User.findByIdAndUpdate(
+			target._id,
+			{ $set: { roles: [newRole] } },
 			{ returnDocument: "after" },
 		);
 
-		if (!user) return res.status(404).json({ message: "User not found" });
-
+		console.log(`[Admin] ${req.user._id} set role ${newRole} on ${uuid}`);
 		res.json({
 			success: true,
-			message: `User ${user.username} promoted/demoted`,
+			message: `Role updated for ${user.username}`,
 			data: sanitizeUserData(user),
 		});
 	} catch (error) {
+		console.error("[Admin] updateUserRole:", error);
 		res.status(500).json({ message: "Role update failed" });
 	}
 };
@@ -172,24 +187,40 @@ const toggleUserStatus = async (req, res) => {
 	try {
 		const { uuid } = req.params;
 
-		const user = await User.findOne({ uuid });
+		const user = await User.findOne({ uuid }).select(
+			"_id isActive roles username",
+		);
 		if (!user) return res.status(404).json({ message: "User not found" });
 
-		if (user._id.toString() === req.user._id.toString()) {
+		if (String(user._id) === String(req.user._id)) {
 			return res
 				.status(400)
 				.json({ message: "You cannot ban your own account" });
 		}
+		// Admins must be demoted first, so one account can't ban all the others
+		if (user.isActive && user.roles.includes(rolesList.Admin)) {
+			return res
+				.status(400)
+				.json({ message: "Demote this admin before banning them" });
+		}
 
-		user.isActive = !user.isActive;
-		await user.save();
+		const nextActive = !user.isActive;
+		// Atomic update (no full-document validation). Banning also kills the refresh token.
+		await User.updateOne(
+			{ _id: user._id },
+			nextActive
+				? { $set: { isActive: true } }
+				: { $set: { isActive: false }, $unset: { refreshToken: "" } },
+		);
 
+		console.log(`[Admin] ${req.user._id} set ${uuid} active=${nextActive}`);
 		res.json({
 			success: true,
-			message: `User ${user.username} is now ${user.isActive ? "Active" : "Banned"}`,
-			isActive: user.isActive,
+			message: `User ${user.username} is now ${nextActive ? "Active" : "Banned"}`,
+			isActive: nextActive,
 		});
 	} catch (error) {
+		console.error("[Admin] toggleUserStatus:", error);
 		res.status(500).json({ message: "Status toggle failed" });
 	}
 };

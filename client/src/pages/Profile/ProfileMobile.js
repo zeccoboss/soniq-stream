@@ -32,6 +32,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 		user = {},
 		isOwner = false,
 		isFollowingViewer = false,
+		restricted = false,
 		tracks = [],
 		playlists = [],
 	} = data;
@@ -200,37 +201,37 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 						</div>
 
 						<h1 class="profile-name profile-name--mob" id="profile-mob-name">
-							${user.username ?? user.username ?? "—"}
+							${user.displayName ?? user.username ?? "—"}
 						</h1>
 						<p class="profile-uid" id="profile-mob-uid">
 							@${user.username ?? "—"}
 						</p>
 
-						<div class="profile-mob-stats" id="profile-mob-stats">
+						${!restricted && [user.followingCount, user.followersCount, user.uploadsCount].some((n) => n != null) ? `<div class="profile-mob-stats" id="profile-mob-stats">
 							<div class="profile-stat" id="profile-mob-stat-following">
 								<span class="profile-stat-num" id="profile-mob-following-count">
-									${user.followingCount ?? 0}
+									${user.followingCount == null ? "—" : user.followingCount}
 								</span>
 								<span class="profile-stat-label">Following</span>
 							</div>
 							<div class="profile-stat-divider"></div>
 							<div class="profile-stat" id="profile-mob-stat-followers">
 								<span class="profile-stat-num" id="profile-mob-followers-count">
-									${user.followersCount ?? 0}
+									${user.followersCount == null ? "—" : user.followersCount}
 								</span>
 								<span class="profile-stat-label">Followers</span>
 							</div>
 							<div class="profile-stat-divider"></div>
 							<div class="profile-stat" id="profile-mob-stat-upload">
 								<span class="profile-stat-num" id="profile-mob-upload-count">
-									${user.uploadsCount ?? 0}
+									${user.uploadsCount == null ? "—" : user.uploadsCount}
 								</span>
 								<span class="profile-stat-label">upload</span>
 							</div>
-						</div>
+						</div>` : ""}
 
 						${
-							user.bio
+							!restricted && user.bio
 								? `
 							<p class="profile-bio" id="profile-mob-bio">${user.bio}</p>
 						`
@@ -241,8 +242,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 						</p>
 					</div>
 
-					<!-- ── Tabs ── -->
-					<div class="profile-mob-content">
+					${restricted ? `<div class="profile-private-card"><i class="bi bi-lock-fill"></i><h2>${user.visibility === "private" ? "This profile is private" : "Follow to see their music"}</h2>${user.visibility === "private" ? "" : "<p>Only approved followers can see this profile</p>"}</div>` : `<div class="profile-mob-content">
 						<nav class="profile-mob-tabs" id="profile-mob-tabs">
 							<button class="profile-mob-tab active" data-tab="upload">
 								<i class="bi bi-cloud-upload"></i> upload
@@ -327,7 +327,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 						`
 								: ""
 						}
-					</div>
+					</div>`}
 
 				</div>
 			</section>
