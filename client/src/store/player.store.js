@@ -3,6 +3,7 @@ import { libraryService } from "@zecco/services/api/library.service";
 import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
+import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 
 /**
  * PlayerStore — audio playback engine with Media Session (SMTC) support
@@ -535,7 +536,10 @@ class PlayerStore extends BaseStore {
 					const response = await meService.getPlayerState();
 					state = response?.data ?? response;
 				} catch (error) {
-					console.warn("[PlayerStore] Could not restore server play state:", error?.message);
+					console.warn(
+						"[PlayerStore] Could not restore server play state:",
+						error?.message,
+					);
 				}
 			}
 
@@ -544,22 +548,27 @@ class PlayerStore extends BaseStore {
 			if (!track?.uuid) {
 				const local = this.storageGet("play_state");
 				if (local?.trackUuid) {
-					const response = await trackService.getTrackByUuid(local.trackUuid);
+					const response = await trackService.getTrackByUuid(
+						local.trackUuid,
+					);
 					track = response?.data?.data ?? response?.data ?? null;
 					progressMs = local.progressMs ?? 0;
 				}
 			}
 			if (!track?.uuid) return;
 
-			const cover = track.cover;
-			const coverUrl = cover?.url || (cover?.storage?.baseUrl && cover?.storage?.key
-				? new URL(cover.storage.key, cover.storage.baseUrl).href
-				: cover);
-			await this.prepare({
-				...track,
-				cover: coverUrl || null,
-				coverUrl: coverUrl || null,
-			}, false, false, Math.max(0, progressMs) / 1000);
+			const coverUrl = toCoverUrl(track.cover);
+
+			await this.prepare(
+				{
+					...track,
+					cover: coverUrl || null,
+					coverUrl: coverUrl || null,
+				},
+				false,
+				false,
+				Math.max(0, progressMs) / 1000,
+			);
 		} finally {
 			this.#restoreStarted = false;
 		}

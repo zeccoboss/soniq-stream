@@ -1,5 +1,5 @@
-import { formatTrackDuration } from "@zecco/utils/format-track-duration";
 import defaultCover from "@zecco/assets/images/track-cover.png";
+import { formatTrackDuration } from "@zecco/utils/format-track-duration";
 
 export const escapeHtml = (value = "") =>
 	String(value)
@@ -13,12 +13,17 @@ export const initials = (value = "?") => value.trim().charAt(0).toUpperCase();
 
 const hasImage = (img) =>
 	!!(img?.url || (img?.storage?.baseUrl && img?.storage?.key));
+const isFullUrl = (s) =>
+	s?.type === "cloudinary" ||
+	/res\.cloudinary\.com|\/upload\//.test(s?.baseUrl ?? "");
 
-export const toCoverUrl = (img) =>
-	img?.url ||
-	(hasImage(img)
-		? new URL(img.storage.key, img.storage.baseUrl).href
-		: defaultCover);
+export const toCoverUrl = (img) => {
+	if (img?.url) return img.url;
+	const s = img?.storage;
+	if (isFullUrl(s)) return s.baseUrl; // already the complete URL
+	if (s?.baseUrl && s?.key) return new URL(s.key, s.baseUrl).href;
+	return defaultCover;
+};
 
 // One source of truth: tabs, titles, endpoints, empty text, list type
 export const LIBRARY_SECTIONS = {
