@@ -40,8 +40,9 @@ export const buildNotificationCopy = (n) => {
 	const actorName = n.actor?.username
 		? `<span class="notif-actor">${escapeHtml(n.actor.username)}</span>`
 		: "Someone";
-	const label = n.target?.label
-		? `<span class="notif-target">"${escapeHtml(n.target.label)}"</span>`
+	const targetLabel = n.target?.title ?? n.target?.label;
+	const label = targetLabel
+		? `<span class="notif-target">"${escapeHtml(targetLabel)}"</span>`
 		: "your track";
 
 	switch (n.type) {

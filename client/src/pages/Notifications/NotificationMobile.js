@@ -39,7 +39,7 @@ export const NotificationMobile = async ({
 				<h2 class="notif-mob-title">Notifications</h2>
 				${
 					unreadCount > 0
-						? `<button class="notif-mob-mark-all-btn" data-notif-mark-all>Mark all read</button>`
+						? `<span class="notif-mob-unread-count">${unreadCount} unread</span><button class="notif-mob-mark-all-btn" data-notif-mark-all>Mark all read</button>`
 						: ""
 				}
 			</header>

@@ -7,6 +7,16 @@ import { store } from "@zecco/store/index.js";
 
 const POLL_INTERVAL_MS = 30_000;
 
+const getNotificationItems = (response) =>
+	Array.isArray(response?.data)
+		? response.data
+		: Array.isArray(response?.data?.items)
+			? response.data.items
+			: [];
+
+const getNextCursor = (response) =>
+	response?.nextCursor ?? response?.data?.nextCursor ?? null;
+
 /**
  * NotificationPage — orchestrator
  *
@@ -78,7 +88,10 @@ export const NotificationPage = async (ctx) => {
 		const idx = notifications.findIndex((n) => n.uuid === uuid);
 		if (idx === -1) return;
 		notifications[idx] = { ...notifications[idx], ...patch };
-		void dispatchUnread();
+		const count = notifications.filter((item) => !item.isRead).length;
+		window.dispatchEvent(
+			new CustomEvent("notifications:unread", { detail: { count } }),
+		);
 		void render();
 	};
 	const dispatchUnread = async () => {
@@ -89,7 +102,9 @@ export const NotificationPage = async (ctx) => {
 	};
 	const markAllRead = () => {
 		notifications = notifications.map((n) => n.isRead ? n : { ...n, isRead: true });
-		void dispatchUnread();
+		window.dispatchEvent(
+			new CustomEvent("notifications:unread", { detail: { count: 0 } }),
+		);
 		void render();
 	};
 
@@ -102,8 +117,8 @@ export const NotificationPage = async (ctx) => {
 			const res = await notificationService.getNotifications({ limit: 20 });
 			if (!isMounted) return;
 
-			notifications = res?.data?.items ?? [];
-			nextCursor = res?.data?.nextCursor ?? null;
+			notifications = getNotificationItems(res);
+			nextCursor = getNextCursor(res);
 			state = notifications.length ? "content" : "empty";
 			void dispatchUnread();
 		} catch (err) {
@@ -126,9 +141,9 @@ export const NotificationPage = async (ctx) => {
 			if (!isMounted) return;
 
 			const byUuid = new Map(notifications.map((item) => [item.uuid, item]));
-			for (const item of res?.data?.items ?? []) byUuid.set(item.uuid, item);
+			for (const item of getNotificationItems(res)) byUuid.set(item.uuid, item);
 			notifications = [...byUuid.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-			nextCursor = res?.data?.nextCursor ?? null;
+			nextCursor = getNextCursor(res);
 		} catch {
 			// Load-more failures are silent — the button just stays available to retry.
 		} finally {
@@ -144,9 +159,10 @@ export const NotificationPage = async (ctx) => {
 		if (document.hidden || state === "error") return;
 		try {
 			const res = await notificationService.getNotifications({ limit: 20 });
-			if (!isMounted || !res?.data?.items) return;
+			const items = getNotificationItems(res);
+			if (!isMounted) return;
 
-			const incoming = new Map(res.data.items.map((n) => [n.uuid, n]));
+			const incoming = new Map(items.map((n) => [n.uuid, n]));
 			let changed = false;
 			const merged = notifications.map((item) => {
 				const fresh = incoming.get(item.uuid);
