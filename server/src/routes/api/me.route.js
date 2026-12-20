@@ -39,5 +39,7 @@ router.get("/library/likes", meController.fetchLikes);
 
 router.post("/recent-searches", meController.addRecentSearch);
 router.post("/searches/sync", validateSyncSearches, meController.syncSearches);
+router.get("/searches", meController.getSearches);
+router.delete("/searches", meController.clearSearches);
 
 module.exports = router;

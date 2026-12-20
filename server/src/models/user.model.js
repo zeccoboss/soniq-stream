@@ -101,6 +101,7 @@ const userSchema = new Schema(
 		savedPlaylistIds: [{ type: Schema.Types.ObjectId, ref: "Playlist" }], // Playlists saved by this user
 		recentPlaysIds: [{ type: Schema.Types.ObjectId, ref: "RecentPlay" }], // Tracks recently played by this user
 		recentTrackIds: [{ type: Schema.Types.ObjectId, ref: "Track" }], // newest first, capped
+		recentSearches: { type: [String], default: [] }, // newest first, capped at 10
 
 		// Verifying email
 		verificationToken: { type: String, default: null },

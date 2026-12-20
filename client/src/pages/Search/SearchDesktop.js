@@ -1,6 +1,7 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+import defaultCover from "@zecco/assets/images/track-cover.png";
 import "./Search.styles.css";
 
 // ── Genre data ───────────────────────────────────────────────
@@ -169,7 +170,7 @@ export const SearchDesktop = async ({ state, ctx, data = {} }) => {
 							</div>
 							<div class="srch-top-card" id="srch-top-card">
 								<div class="srch-top-cover" id="srch-top-cover">
-									<img src="" alt="" class="srch-top-cover-img" id="srch-top-cover-img" />
+									<img src="${defaultCover}" alt="" class="srch-top-cover-img" id="srch-top-cover-img" />
 								</div>
 								<div class="srch-top-info">
 									<span class="srch-top-type" id="srch-top-type">Track</span>
@@ -188,9 +189,6 @@ export const SearchDesktop = async ({ state, ctx, data = {} }) => {
 								<span class="srch-sec-title">
 									<i class="bi bi-music-note-beamed"></i> Tracks
 								</span>
-								<button class="srch-sec-action" id="srch-see-all-tracks">
-									See all <i class="bi bi-arrow-right"></i>
-								</button>
 							</div>
 							<div class="srch-track-list" id="srch-tracks-list">
 								<!-- injected by search.events.js -->

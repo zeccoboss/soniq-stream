@@ -1,6 +1,7 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+import defaultCover from "@zecco/assets/images/track-cover.png";
 import { GENRES } from "./SearchDesktop.js";
 import "./Search.styles.css";
 
@@ -157,7 +158,7 @@ export const SearchMobile = async ({ state, ctx, data = {} }) => {
 							</div>
 							<div class="srch-mob-top-card" id="srch-mob-top-card">
 								<div class="srch-top-cover srch-top-cover--mob" id="srch-mob-top-cover">
-									<img src="" alt="" class="srch-top-cover-img" id="srch-mob-top-cover-img" />
+									<img src="${defaultCover}" alt="" class="srch-top-cover-img" id="srch-mob-top-cover-img" />
 								</div>
 								<div class="srch-top-info">
 									<span class="srch-top-type" id="srch-mob-top-type">Track</span>
@@ -176,9 +177,6 @@ export const SearchMobile = async ({ state, ctx, data = {} }) => {
 								<span class="srch-sec-title">
 									<i class="bi bi-music-note-beamed"></i> Tracks
 								</span>
-								<button class="srch-sec-action" id="srch-mob-see-all-tracks">
-									See all <i class="bi bi-arrow-right"></i>
-								</button>
 							</div>
 							<div class="srch-track-list" id="srch-mob-tracks-list">
 								<!-- injected by search.events.js -->

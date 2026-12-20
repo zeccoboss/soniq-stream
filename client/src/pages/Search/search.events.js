@@ -28,13 +28,21 @@ export const loadRecentSearches = async (container) => {
 			const term = typeof item === "string" ? item : item.searchTerm ?? item.text ?? "";
 			return `<button class="srch-recent-item" data-recent-query="${escapeHtml(term)}">${escapeHtml(term)}</button>`;
 		}).join("");
-	} catch { container.replaceChildren(); }
+		const section = container.closest(".srch-recent");
+		if (section) section.hidden = container.childElementCount === 0;
+	} catch {
+		container.replaceChildren();
+		const section = container.closest(".srch-recent");
+		if (section) section.hidden = true;
+	}
 };
 
 export const saveRecentSearch = (searchTerm) => meService.saveSearch(searchTerm);
 export const clearRecentSearches = async (container) => {
 	await meService.clearSearches();
 	container.replaceChildren();
+	const section = container.closest(".srch-recent");
+	if (section) section.hidden = true;
 };
 
 const filterSearchResults = (filter) => {

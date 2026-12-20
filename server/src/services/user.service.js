@@ -91,10 +91,23 @@ const searchUsersByUsername = async ({ q, limit = 10 }) => {
 		.lean();
 };
 
+const getRecentSearches = async (userId) => {
+	const user = await UserModel.findById(userId)
+		.select("recentSearches")
+		.lean();
+	return user?.recentSearches ?? [];
+};
+
+const clearRecentSearches = async (userId) => {
+	await UserModel.updateOne({ _id: userId }, { $set: { recentSearches: [] } });
+};
+
 module.exports = {
 	syncRecentSearches,
 	updateRecentSearches,
 	updatePlayerState,
 	getPlayerState,
 	searchUsersByUsername,
+	getRecentSearches,
+	clearRecentSearches,
 };

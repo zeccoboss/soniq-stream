@@ -202,6 +202,32 @@ const fetchLikes = async (req, res) => {
 	}
 };
 
+// @route GET /api/v1/me/searches
+const getSearches = async (req, res) => {
+	try {
+		const data = await userService.getRecentSearches(req.user._id);
+		res.json({ success: true, data });
+	} catch (error) {
+		res.status(500).json({
+			success: false,
+			message: "Could not load searches",
+		});
+	}
+};
+
+// @route DELETE /api/v1/me/searches
+const clearSearches = async (req, res) => {
+	try {
+		await userService.clearRecentSearches(req.user._id);
+		res.json({ success: true, data: [] });
+	} catch (error) {
+		res.status(500).json({
+			success: false,
+			message: "Could not clear searches",
+		});
+	}
+};
+
 module.exports = {
 	addRecentSearch,
 	getMe,
@@ -212,4 +238,6 @@ module.exports = {
 	savePlayerState,
 	getPlayerState,
 	fetchLikes,
+	getSearches,
+	clearSearches,
 };
