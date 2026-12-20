@@ -69,14 +69,14 @@ const LibraryDesktop = async ({ state, section = null, ctx }) => {
 								</div>
 								<span class="lib-hero-play"><i class="bi bi-chevron-right"></i></span>
 							</a>
-							<a href="/library?section=following" class="lib-hero-card">
+							<!-- <a href="/library?section=following" class="lib-hero-card">
 								<div class="lib-hero-cover lhc-recent"><i class="bi bi-people-fill"></i></div>
 								<div class="lib-hero-info">
 									<p class="lib-hero-title">Following</p>
 									<p class="lib-hero-sub" id="lib-following-meta">— artists</p>
 								</div>
 								<span class="lib-hero-play"><i class="bi bi-chevron-right"></i></span>
-							</a>
+							</a> -->
 						</div>
 
 						<div id="lib-playlists-section">

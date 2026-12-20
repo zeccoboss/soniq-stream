@@ -81,6 +81,20 @@ class MeService extends BaseService {
 	removeImage(type, signal = null) {
 		return this.delete(ENDPOINTS.IMAGES.BY_TYPE(type), { signal });
 	}
+
+	getSearches() {
+		return this.get(ENDPOINTS.ME.SEARCHES);
+	}
+
+	saveSearch(searchTerm) {
+		return this.post(
+			`${ENDPOINTS.ME.SEARCHES.replace("searches", "recent-searches")}`,
+			{ searchTerm },
+		);
+	}
+	clearSearches() {
+		return this.delete(ENDPOINTS.ME.SEARCHES);
+	}
 }
 
 const meService = new MeService();

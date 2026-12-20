@@ -53,13 +53,13 @@ export const LibraryMobile = async ({ state, section = null, ctx }) => {
 									<p class="lib-hero-sub" id="lib-recent-meta-mobile">— songs</p>
 								</div>
 							</a>
-							<a href="/library?section=following" class="lib-hero-card-mobile">
+							<!-- <a href="/library?section=following" class="lib-hero-card-mobile">
 								<div class="lib-hero-cover lhc-recent"><i class="bi bi-people-fill"></i></div>
 								<div class="lib-hero-info">
 									<p class="lib-hero-title">Following</p>
 									<p class="lib-hero-sub" id="lib-following-meta-mobile">— artists</p>
 								</div>
-							</a>
+							</a> -->
 						</div>
 
 						<div id="lib-playlists-section-mobile">
