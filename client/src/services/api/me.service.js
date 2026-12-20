@@ -56,7 +56,7 @@ class MeService extends BaseService {
 		// Axios would JSON-encode FormData under the instance's default header
 		return this.patch(ENDPOINTS.IMAGES.BASE, formData, {
 			signal,
-			headers: { "Content-Type": "multipart/form-data" },
+			headers: { "Content-Type": undefined }, // let the browser add the boundary
 			timeout: 0,
 		});
 	}

@@ -4,7 +4,7 @@ import { HomeMobile } from "./HomeMobile.js";
 import { homeEvents } from "@zecco/pages/Home/home.events.js";
 import { store } from "@zecco/store/index.js";
 import { trackService } from "@zecco/services/api/track.service.js";
-import { notificationService } from "@zecco/services/api/notification.service.js";
+import { notificationPoller } from "@zecco/services/notification.poller.js";
 
 const feedCache = {
 	data: null,
@@ -50,23 +50,12 @@ export const HomePage = async (ctx) => {
 
 	const isMobile = mobileScreen.matches;
 	const UI = isMobile ? HomeMobile : HomeDesktop;
-	const refreshUnread = async () => {
-		if (!isMounted || !data.isLoggedIn) return;
-		try {
-			const res = await notificationService.getUnreadCount();
-			if (!isMounted) return;
-			data.unreadCount = Number(res?.count) || 0;
-			await render();
-		} catch {}
-	};
 	const onUnread = (event) => {
 		data.unreadCount = Number(event.detail?.count) || 0;
 		void render();
 	};
 	window.addEventListener("notifications:unread", onUnread);
-	const onVisibility = () => { if (!document.hidden) void refreshUnread(); };
-	document.addEventListener("visibilitychange", onVisibility);
-	const unreadTimer = setInterval(refreshUnread, 60_000);
+	data.unreadCount = notificationPoller.getCount();
 
 	const render = async () => {
 		if (!isMounted) return;
@@ -110,7 +99,6 @@ export const HomePage = async (ctx) => {
 				if (!data.isLoggedIn) data.unreadCount = 0;
 				state = "content";
 				await render();
-				if (data.isLoggedIn) void refreshUnread();
 				return;
 			}
 
@@ -170,9 +158,7 @@ export const HomePage = async (ctx) => {
 						trackService.getExploreFeed({ limit: FEED_LIMIT }, signal),
 						trackService.getDiscoverFeed({ limit: FEED_LIMIT }, signal),
 						trackService.getForYouFeed(signal),
-						data.isLoggedIn
-							? notificationService.getUnreadCount({ signal })
-							: Promise.resolve({ data: 0 }),
+						Promise.resolve({ count: notificationPoller.getCount() }),
 					]),
 				]);
 			if (unreadResult.status === "fulfilled") {
@@ -254,8 +240,6 @@ export const HomePage = async (ctx) => {
 	root.__onUnmount = () => {
 		isMounted = false;
 		window.removeEventListener("notifications:unread", onUnread);
-		document.removeEventListener("visibilitychange", onVisibility);
-		clearInterval(unreadTimer);
 		controller?.abort();
 	};
 

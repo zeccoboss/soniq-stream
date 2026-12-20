@@ -356,6 +356,14 @@ a {
 	position: relative;
 }
 
+.nav-icon-wrap { position: relative; display: inline-flex; }
+.nav-badge {
+	position: absolute; top: -5px; right: -8px; min-width: 15px; height: 15px; padding: 0 4px;
+	border-radius: 999px; background: var(--accent); color: #000; font-size: .6rem; font-weight: 700;
+	line-height: 15px; text-align: center; font-style: normal; box-sizing: border-box; pointer-events: none;
+}
+.nav-badge[hidden] { display: none; }
+
 .nav-links::before {
 	content: "";
 	position: absolute;
@@ -545,6 +553,16 @@ a {
 	white-space: nowrap;
 	opacity: 0.9;
 	transition: all cubic-bezier(0.25, 1, 0.5, 1) 0.35s;
+}
+
+.sidebar.collapsed .nav-links .nav-icon-wrap {
+	display: inline-flex;
+	font-size: inherit;
+	opacity: 1;
+	color: inherit;
+}
+.sidebar.collapsed .nav-badge {
+	top: -4px; right: -6px; min-width: 13px; height: 13px; line-height: 13px; font-size: .55rem;
 }
 
 .sidebar.collapsed .nav-links:hover span {

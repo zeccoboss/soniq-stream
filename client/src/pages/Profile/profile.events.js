@@ -65,20 +65,24 @@ export const profileEvents = (root, { state, data, setState, setData }) => {
 			return;
 		}
 
-		const maxSize = 10 * 1024 * 1024;
-		if (!file.type.startsWith("image/")) {
-			toast({ message: "Choose an image file.", type: "warning" });
+		const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+		const maxSize = 5 * 1024 * 1024; // must match the server cap in images.route.js
+		if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+			toast({ message: "Use a JPEG, PNG or WebP image.", type: "warning" });
 			input.value = "";
 			return;
 		}
 		if (file.size > maxSize) {
-			toast({ message: "Images must be 10 MB or smaller.", type: "warning" });
+			toast({ message: "Images must be 5 MB or smaller.", type: "warning" });
 			input.value = "";
 			return;
 		}
 
 		const currentData = root.__profileData ?? data;
-		const previousUrl = type === "cover" ? currentData.user?.banner?.url : currentData.user?.avatar?.url;
+		const previousUrl =
+			type === "cover"
+				? currentData.user?.banner?.url
+				: currentData.user?.avatar?.url;
 		let objectUrl = null;
 		try {
 			// 2. Create Object URL for instant preview
@@ -109,21 +113,40 @@ export const profileEvents = (root, { state, data, setState, setData }) => {
 				if (fallbackEl) fallbackEl.style.display = "none";
 			}
 
-			const response = await meService.updateImage(type === "cover" ? "banner" : "avatar", file);
+			const response = await meService.updateImage(
+				type === "cover" ? "banner" : "avatar",
+				file,
+			);
 			const image = response?.data?.data ?? response?.data;
-			if (!image?.url) throw new Error(response?.message || "Image upload failed.");
+			if (!image?.url)
+				throw new Error(response?.message || "Image upload failed.");
 			const field = type === "cover" ? "banner" : "avatar";
 			const nextUser = { ...currentData.user, [field]: image };
 			await setData({ user: nextUser });
-			if (currentData.isOwner && store?.auth?.user) store.auth.updateUser({ [field]: image });
-			toast({ message: `${type === "cover" ? "Cover" : "Profile"} photo updated successfully.`, type: "success" });
+			if (currentData.isOwner && store?.auth?.user)
+				store.auth.updateUser({ [field]: image });
+			toast({
+				message: `${type === "cover" ? "Cover" : "Profile"} photo updated successfully.`,
+				type: "success",
+			});
 			URL.revokeObjectURL(objectUrl);
 		} catch (err) {
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
-			const imgEl = root.querySelector(isMobile ? (type === "cover" ? "#profile-mob-cover-img" : "#profile-mob-avatar-img") : (type === "cover" ? "#profile-cover-img" : "#profile-avatar-img"));
+			const imgEl = root.querySelector(
+				isMobile
+					? type === "cover"
+						? "#profile-mob-cover-img"
+						: "#profile-mob-avatar-img"
+					: type === "cover"
+						? "#profile-cover-img"
+						: "#profile-avatar-img",
+			);
 			if (imgEl && previousUrl) imgEl.src = previousUrl;
 			console.error("Image upload error:", err);
-			toast({ message: err?.message || `Failed to upload ${type} image.`, type: "error" });
+			toast({
+				message: err?.message || `Failed to upload ${type} image.`,
+				type: "error",
+			});
 		} finally {
 			input.value = "";
 		}
@@ -284,7 +307,8 @@ export const profileEvents = (root, { state, data, setState, setData }) => {
 						...currentData.user,
 						followersCount: Math.max(
 							0,
-							(currentData.user.followersCount ?? 0) + (wasFollowing ? -1 : 1),
+							(currentData.user.followersCount ?? 0) +
+								(wasFollowing ? -1 : 1),
 						),
 					},
 				});

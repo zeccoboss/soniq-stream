@@ -11,6 +11,9 @@ import {
 	removeFromLocalStorage,
 	writeToLocalStorage,
 } from "@zecco/services/storage/local-storage.js";
+import { notificationPoller } from "@zecco/services/notification.poller.js";
+
+let unread = 0;
 
 /**
  * sidebarEvents — all interactivity for the Aside sidebar.
@@ -28,6 +31,24 @@ export const sidebarEvents = (sidebarElement) => {
 	let sidebarFooter = sidebarElement.querySelector(".sidebar-footer");
 
 	const appContainer = document.getElementById("app");
+	const paintBadge = () => {
+		unread = notificationPoller.getCount();
+		const badge = sidebarElement.querySelector("#notification-nav-link .nav-badge");
+		if (!badge) return;
+		badge.textContent = unread > 9 ? "9+" : String(unread);
+		badge.hidden = unread === 0;
+	};
+	const onUnread = (event) => {
+		unread = Math.max(0, Number(event.detail?.count) || 0);
+		const badge = sidebarElement.querySelector("#notification-nav-link .nav-badge");
+		if (badge) {
+			badge.textContent = unread > 9 ? "9+" : String(unread);
+			badge.hidden = unread === 0;
+		}
+	};
+	window.addEventListener("notifications:unread", onUnread);
+	paintBadge();
+	if (store.auth.user && store.auth.isLoggedIn) notificationPoller.start();
 
 	if (!toggleBtn || !logoWrapper) return;
 
@@ -77,6 +98,9 @@ export const sidebarEvents = (sidebarElement) => {
 				currentActivePath,
 			);
 		}
+		if (store.auth.user && store.auth.isLoggedIn) notificationPoller.start();
+		else notificationPoller.stop();
+		paintBadge();
 
 		const newFooterHTML = buildFooterMarkup(store.auth.user);
 		const footerPlaceholder = sidebarElement.querySelector(".sidebar-footer");
@@ -136,6 +160,7 @@ export const sidebarEvents = (sidebarElement) => {
 			window.removeEventListener("router:navigate", onRouterNavigate);
 			unsubscribeAuth();
 			unsubscribeSidebar();
+			window.removeEventListener("notifications:unread", onUnread);
 			observer.disconnect();
 		}
 	});

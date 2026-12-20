@@ -70,12 +70,6 @@ export const uploadManager = {
 					emit();
 				},
 			});
-			console.log(
-				"[upload] resolved:",
-				response,
-				"progress:",
-				state.progress,
-			);
 			if (activeController !== controller) return;
 			if (
 				response?.success !== true ||

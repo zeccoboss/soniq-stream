@@ -132,10 +132,14 @@ const deleteObject = async ({ bucket, key }) => {
 			return true;
 		}
 
-		// Otherwise, handle regular S3 deletion
+		// Otherwise, handle regular S3 deletion (keys are stored as "<bucket>/<name>")
+		const s3Key = key.startsWith(`${bucket}/`)
+			? key.slice(bucket.length + 1)
+			: key;
 		await s3Client.send(
-			new DeleteObjectCommand({ Bucket: bucket, Key: key }),
+			new DeleteObjectCommand({ Bucket: bucket, Key: s3Key }),
 		);
+		return true;
 		return true;
 	} catch (err) {
 		console.error(
@@ -213,15 +217,14 @@ const storeTrackCover = async (cover) => {
 /**
  * Store a user image (avatar or cover photo).
  */
-const storeImage = async (file, uniqueName) => {
+const storeImage = async (file, uniqueName, type) => {
 	if (!file || typeof file !== "object") return null;
 
 	if (isProduction) {
 		try {
+			// multer's fieldname is always "image", so the folder comes from `type`
 			const folder =
-				file.fieldname === "avatar"
-					? "soniq_stream/avatars"
-					: "soniq_stream/banners";
+				type === "avatar" ? "soniq_stream/avatars" : "soniq_stream/banners";
 			const uploaded = await uploadToCloudinary(
 				file.buffer,
 				folder,
@@ -238,7 +241,7 @@ const storeImage = async (file, uniqueName) => {
 		}
 	}
 
-	// Local Fallback to S3
+	// Local Fallback to S3 (MinIO)
 	const ext = file.mimetype.slice(file.mimetype.indexOf("/") + 1);
 	const key = `${uniqueName}.${ext}`;
 	const uploadedKey = await uploadObject({
@@ -249,7 +252,9 @@ const storeImage = async (file, uniqueName) => {
 	});
 	if (!uploadedKey) return null;
 	return {
-		key: uploadedKey,
+		// Include the bucket in the key, same as storeTrackCover,
+		// so the URL becomes http://127.0.0.1:9000/<bucket>/<name>.webp
+		key: `${BUCKETS.images}/${uploadedKey}`,
 		baseUrl: process.env.MINIO_ENDPOINT || "http://127.0.0.1:9000",
 		type: "s3",
 	};

@@ -114,7 +114,7 @@ export const buildMenuMarkup = (user, activePath = "/") => {
 			</div>
 			<div class="nav-item">
 				<a href="/notification" id="notification-nav-link" data-nav-link="/notification" class="nav-links ${active("/notification")}">
-					<i class="bi bi-bell nav-icons"></i>
+					<span class="nav-icon-wrap"><i class="bi bi-bell nav-icons"></i>${isLoggedIn ? '<b class="nav-badge" hidden></b>' : ""}</span>
 					<span>Notifications</span>
 				</a>
 			</div>

@@ -4,6 +4,7 @@ import { NotificationMobile } from "./NotificationMobile.js";
 import { notificationEvents } from "./notification.events.js";
 import { notificationService } from "@zecco/services/api/notification.service.js";
 import { store } from "@zecco/store/index.js";
+import { notificationPoller } from "@zecco/services/notification.poller.js";
 
 const POLL_INTERVAL_MS = 30_000;
 
@@ -88,23 +89,12 @@ export const NotificationPage = async (ctx) => {
 		const idx = notifications.findIndex((n) => n.uuid === uuid);
 		if (idx === -1) return;
 		notifications[idx] = { ...notifications[idx], ...patch };
-		const count = notifications.filter((item) => !item.isRead).length;
-		window.dispatchEvent(
-			new CustomEvent("notifications:unread", { detail: { count } }),
-		);
+		void notificationPoller.refresh();
 		void render();
-	};
-	const dispatchUnread = async () => {
-		try {
-			const result = await notificationService.getUnreadCount();
-			window.dispatchEvent(new CustomEvent("notifications:unread", { detail: { count: Number(result?.count) || 0 } }));
-		} catch {}
 	};
 	const markAllRead = () => {
 		notifications = notifications.map((n) => n.isRead ? n : { ...n, isRead: true });
-		window.dispatchEvent(
-			new CustomEvent("notifications:unread", { detail: { count: 0 } }),
-		);
+		void notificationPoller.refresh();
 		void render();
 	};
 
@@ -120,7 +110,6 @@ export const NotificationPage = async (ctx) => {
 			notifications = getNotificationItems(res);
 			nextCursor = getNextCursor(res);
 			state = notifications.length ? "content" : "empty";
-			void dispatchUnread();
 		} catch (err) {
 			if (!isMounted) return;
 			state = "error";

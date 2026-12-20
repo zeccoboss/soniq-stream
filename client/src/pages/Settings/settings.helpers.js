@@ -222,7 +222,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 						<div class="settings-item-sub">Adjust bass, mid, and treble</div>
 					</div>
 				</div>
-				<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}" tabindex="0" tabindex="0"></div>
+				<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}" tabindex="0"></div>
 			</div>
 		`,
 		language: `
