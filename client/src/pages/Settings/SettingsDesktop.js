@@ -194,9 +194,9 @@ export const SettingsDesktop = async ({
 								</div>
 								<div class="settings-item-right">
 									<select class="settings-inline-select" id="settings-privacy-visibility">
-										<option value="public" ${settingsData?.profileVisibility === "public" ? "selected" : ""}>Public</option>
-										<option value="followers" ${settingsData?.profileVisibility === "followers" ? "selected" : ""}>Followers only</option>
-										<option value="private" ${settingsData?.profileVisibility === "private" ? "selected" : ""}>Private</option>
+										<option value="public" ${(settingsData?.visibility ?? "public") === "public" ? "selected" : ""}>Public</option>
+										<option value="followers" ${(settingsData?.visibility ?? "public") === "followers" ? "selected" : ""}>Followers only</option>
+										<option value="private" ${(settingsData?.visibility ?? "public") === "private" ? "selected" : ""}>Private</option>
 									</select>
 								</div>
 							</div>
@@ -208,7 +208,7 @@ export const SettingsDesktop = async ({
 										<div class="settings-item-sub">Let followers see what you play</div>
 									</div>
 								</div>
-								<div class="settings-toggle ${settingsData?.showActivity ? "on" : ""}" id="settings-toggle-activity" role="switch" aria-checked="${settingsData?.showActivity ? "true" : "false"}"></div>
+								<div class="settings-toggle ${settingsData?.privacy?.showListeningActivity ? "on" : ""}" id="settings-toggle-activity" role="switch" aria-checked="${settingsData?.privacy?.showListeningActivity ? "true" : "false"}" tabindex="0"></div>
 							</div>
 							<div class="settings-item">
 								<div class="settings-item-left">
@@ -218,7 +218,7 @@ export const SettingsDesktop = async ({
 										<div class="settings-item-sub">Display your follower count publicly</div>
 									</div>
 								</div>
-								<div class="settings-toggle ${settingsData?.showFollowers ? "on" : ""}" id="settings-toggle-followers" role="switch" aria-checked="${settingsData?.showFollowers ? "true" : "false"}"></div>
+								<div class="settings-toggle ${settingsData?.privacy?.showFollowers ? "on" : ""}" id="settings-toggle-followers" role="switch" aria-checked="${settingsData?.privacy?.showFollowers ? "true" : "false"}" tabindex="0"></div>
 							</div>
 							<div class="settings-item">
 								<div class="settings-item-left">
@@ -228,7 +228,7 @@ export const SettingsDesktop = async ({
 										<div class="settings-item-sub">Let others see tracks you've liked</div>
 									</div>
 								</div>
-								<div class="settings-toggle ${settingsData?.showLikes ? "on" : ""}" id="settings-toggle-likes" role="switch" aria-checked="${settingsData?.showLikes ? "true" : "false"}"></div>
+								<div class="settings-toggle ${settingsData?.privacy?.showLikes ? "on" : ""}" id="settings-toggle-likes" role="switch" aria-checked="${settingsData?.privacy?.showLikes ? "true" : "false"}" tabindex="0"></div>
 							</div>
 						</div>
 					</div>
@@ -265,7 +265,7 @@ export const SettingsDesktop = async ({
 										<div class="settings-item-sub">When someone follows you</div>
 									</div>
 								</div>
-								<div class="settings-toggle ${settingsData?.notificationFollowers ? "on" : ""}" id="settings-notif-followers" role="switch" aria-checked="${settingsData?.notificationFollowers ? "true" : "false"}"></div>
+								<div class="settings-toggle ${settingsData?.notifications?.followers ? "on" : ""}" id="settings-notif-followers" role="switch" aria-checked="${settingsData?.notifications?.followers ? "true" : "false"}" tabindex="0"></div>
 							</div>
 							<div class="settings-item">
 								<div class="settings-item-left">
@@ -275,7 +275,7 @@ export const SettingsDesktop = async ({
 										<div class="settings-item-sub">From artists you follow</div>
 									</div>
 								</div>
-								<div class="settings-toggle ${settingsData?.notificationUploads ? "on" : ""}" id="settings-notif-upload" role="switch" aria-checked="${settingsData?.notificationUploads ? "true" : "false"}"></div>
+								<div class="settings-toggle ${settingsData?.notifications?.uploads ? "on" : ""}" id="settings-notif-upload" role="switch" aria-checked="${settingsData?.notifications?.uploads ? "true" : "false"}" tabindex="0"></div>
 							</div>
 							<div class="settings-item">
 								<div class="settings-item-left">
@@ -285,7 +285,7 @@ export const SettingsDesktop = async ({
 										<div class="settings-item-sub">When someone likes your music</div>
 									</div>
 								</div>
-								<div class="settings-toggle ${settingsData?.notificationLikes ? "on" : ""}" id="settings-notif-likes" role="switch" aria-checked="${settingsData?.notificationLikes ? "true" : "false"}"></div>
+								<div class="settings-toggle ${settingsData?.notifications?.likes ? "on" : ""}" id="settings-notif-likes" role="switch" aria-checked="${settingsData?.notifications?.likes ? "true" : "false"}" tabindex="0"></div>
 							</div>
 						</div>
 					</div>
@@ -296,10 +296,10 @@ export const SettingsDesktop = async ({
 						<div class="settings-group-label">Streaming quality</div>
 						<div class="settings-select-wrap">
 							<select class="settings-select" id="settings-track-quality">
-								<option value="auto" ${settingsData?.streamingQuality === "auto" ? "selected" : ""}>Auto (recommended)</option>
-								<option value="low" ${settingsData?.streamingQuality === "low" ? "selected" : ""}>Low — 96 kbps</option>
-								<option value="normal" ${settingsData?.streamingQuality === "normal" ? "selected" : ""}>Normal — 160 kbps</option>
-								<option value="high" ${settingsData?.streamingQuality === "high" ? "selected" : ""}>High — 320 kbps</option>
+								<option value="auto" ${settingsData?.preferredTrackQuality === "auto" ? "selected" : ""}>Auto (recommended)</option>
+								<option value="low" ${settingsData?.preferredTrackQuality === "low" ? "selected" : ""}>Low — 96 kbps</option>
+								<option value="normal" ${settingsData?.preferredTrackQuality === "normal" ? "selected" : ""}>Normal — 160 kbps</option>
+								<option value="high" ${settingsData?.preferredTrackQuality === "high" ? "selected" : ""}>High — 320 kbps</option>
 							</select>
 						</div>
 						<div class="settings-group-label" style="margin-top:16px">Equalizer</div>
@@ -311,7 +311,7 @@ export const SettingsDesktop = async ({
 									<div class="settings-item-sub">Adjust bass, mid, and treble</div>
 								</div>
 							</div>
-							<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}"></div>
+							<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}" tabindex="0"></div>
 						</div>
 					</div>
 

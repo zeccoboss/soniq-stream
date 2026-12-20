@@ -93,17 +93,18 @@ export const formatRelativeTime = (dateInput) => {
  * @returns {string|null}
  */
 export const resolveNotificationLink = (n) => {
-	if (!n.target?.uuid) return null;
-	switch (n.target.type) {
-		case "Track":
-			return `/track/${n.target.uuid}`;
-		case "User":
-			return `/profile/${n.target.uuid}`;
-		case "Comment":
-			return null; // no standalone comment view yet
-		case "Playlist":
-			return `/playlist/${n.target.uuid}`;
-		default:
-			return null;
+	if (n.type === "follow") {
+		return n.actor?.uuid ? { type: "route", to: `/profile?identifier=${encodeURIComponent(n.actor.uuid)}` } : null;
 	}
+	if (n.target?.type === "User" && n.target.uuid) {
+		return { type: "route", to: `/profile?identifier=${encodeURIComponent(n.target.uuid)}` };
+	}
+	if (["like", "comment", "upload"].includes(n.type) && n.target?.type === "Track" && n.target.uuid) {
+		return { type: "play-track", uuid: n.target.uuid };
+	}
+	if (n.target?.type === "Playlist" && n.target.uuid) {
+		return { type: "route", to: `/playlist?identifier=${encodeURIComponent(n.target.uuid)}` };
+	}
+	return null;
 };
+

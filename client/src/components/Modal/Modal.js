@@ -174,7 +174,7 @@ export const showModal = ({
 				/* caller handles errors */
 			}
 		}
-		// hideModal();
+		hideModal();
 	});
 
 	// ── Mount ─────────────────────────────────────────────────

@@ -56,6 +56,11 @@ export const routes = [
 		component: ProfilePage,
 	},
 	{
+		// Public profile opened by username from the home feed.
+		path: "/profile/:username",
+		component: ProfilePage,
+	},
+	{
 		// Never a nav destination — always a drill-in from a card click.
 		// Public playlists are viewable by guests, so no auth guard;
 		// PlaylistPage itself handles private/not-found states.

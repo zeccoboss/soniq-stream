@@ -50,6 +50,23 @@ export const HomePage = async (ctx) => {
 
 	const isMobile = mobileScreen.matches;
 	const UI = isMobile ? HomeMobile : HomeDesktop;
+	const refreshUnread = async () => {
+		if (!isMounted || !data.isLoggedIn) return;
+		try {
+			const res = await notificationService.getUnreadCount();
+			if (!isMounted) return;
+			data.unreadCount = Number(res?.count) || 0;
+			await render();
+		} catch {}
+	};
+	const onUnread = (event) => {
+		data.unreadCount = Number(event.detail?.count) || 0;
+		void render();
+	};
+	window.addEventListener("notifications:unread", onUnread);
+	const onVisibility = () => { if (!document.hidden) void refreshUnread(); };
+	document.addEventListener("visibilitychange", onVisibility);
+	const unreadTimer = setInterval(refreshUnread, 60_000);
 
 	const render = async () => {
 		if (!isMounted) return;
@@ -93,21 +110,7 @@ export const HomePage = async (ctx) => {
 				if (!data.isLoggedIn) data.unreadCount = 0;
 				state = "content";
 				await render();
-				if (isMobile && data.isLoggedIn) {
-					notificationService
-						.getUnreadCount()
-						.then((res) => {
-							if (!isMounted) return;
-							const unreadData = res?.data;
-							data.unreadCount = Number(
-								typeof unreadData === "object"
-									? unreadData?.count ?? unreadData?.unreadCount
-									: unreadData,
-							) || 0;
-							render();
-						})
-						.catch(() => {});
-				}
+				if (data.isLoggedIn) void refreshUnread();
 				return;
 			}
 
@@ -167,18 +170,13 @@ export const HomePage = async (ctx) => {
 						trackService.getExploreFeed({ limit: FEED_LIMIT }, signal),
 						trackService.getDiscoverFeed({ limit: FEED_LIMIT }, signal),
 						trackService.getForYouFeed(signal),
-						isMobile && data.isLoggedIn
+						data.isLoggedIn
 							? notificationService.getUnreadCount({ signal })
 							: Promise.resolve({ data: 0 }),
 					]),
 				]);
 			if (unreadResult.status === "fulfilled") {
-				const unreadData = unreadResult.value?.data;
-				data.unreadCount = Number(
-					typeof unreadData === "object"
-						? unreadData?.count ?? unreadData?.unreadCount
-						: unreadData,
-				) || 0;
+				data.unreadCount = Number(unreadResult.value?.count) || 0;
 			}
 
 			// ── Explore Feed Parsing ────────────────────────
@@ -255,6 +253,9 @@ export const HomePage = async (ctx) => {
 
 	root.__onUnmount = () => {
 		isMounted = false;
+		window.removeEventListener("notifications:unread", onUnread);
+		document.removeEventListener("visibilitychange", onVisibility);
+		clearInterval(unreadTimer);
 		controller?.abort();
 	};
 

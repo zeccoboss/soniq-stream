@@ -70,13 +70,19 @@ export const uploadManager = {
 					emit();
 				},
 			});
-			console.log("[upload] resolved:", response, "progress:", state.progress);
+			console.log(
+				"[upload] resolved:",
+				response,
+				"progress:",
+				state.progress,
+			);
 			if (activeController !== controller) return;
 			if (
 				response?.success !== true ||
 				typeof response?.data?.track?.uuid !== "string" ||
 				state.progress !== 100
-			) throw new Error("The upload didn't complete. Please try again.");
+			)
+				throw new Error("The upload didn't complete. Please try again.");
 			state = {
 				...state,
 				status: "completed",
@@ -96,21 +102,21 @@ export const uploadManager = {
 						error: "You went offline, so the upload stopped. Reconnect and try again.",
 					};
 				} else state = emptyState();
-			}
-			else {
+			} else {
 				const status = error?.status ?? error?.response?.status;
 				const message =
-					error?.original?.code === "ERR_NETWORK" || error?.message === "Network Error"
+					error?.original?.code === "ERR_NETWORK" ||
+					error?.message === "Network Error"
 						? "Connection lost. Check your internet and try again."
 						: status === 429
-						? "You've reached your daily upload limit."
-						: status === 413
-							? "Track must be 50MB or smaller."
-							: status === 401 || status === 403
-								? "Session expired. Please log in again."
-								: error?.response?.data?.message ||
-									error?.message ||
-									"Something went wrong while uploading your track. Please try again.";
+							? "You've reached your daily upload limit."
+							: status === 413
+								? "Track must be 50MB or smaller."
+								: status === 401 || status === 403
+									? "Session expired. Please log in again."
+									: error?.response?.data?.message ||
+										error?.message ||
+										"Something went wrong while uploading your track. Please try again.";
 				state = {
 					...state,
 					status: "error",

@@ -17,7 +17,15 @@ const toPublicNotification = (n) => ({
 		? {
 				uuid: n.actor.uuid,
 				username: n.actor.username,
-				avatar: n.actor.avatar ?? null,
+				avatar: n.actor.avatar?.storage
+					? {
+							storage: {
+								key: n.actor.avatar.storage.key,
+								baseUrl: n.actor.avatar.storage.baseUrl,
+								type: n.actor.avatar.storage.type,
+							},
+						}
+					: null,
 			}
 		: null,
 	target: n.targetId

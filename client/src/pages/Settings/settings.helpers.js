@@ -117,9 +117,9 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 					</div>
 					<div class="settings-item-right">
 						<select class="settings-inline-select" id="settings-privacy-visibility">
-							<option value="public">Public</option>
-							<option value="followers">Followers only</option>
-							<option value="private">Private</option>
+							<option value="public" ${settingsData?.visibility === "public" ? "selected" : ""}>Public</option>
+							<option value="followers" ${settingsData?.visibility === "followers" ? "selected" : ""}>Followers only</option>
+							<option value="private" ${settingsData?.visibility === "private" ? "selected" : ""}>Private</option>
 						</select>
 					</div>
 				</div>
@@ -131,7 +131,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 							<div class="settings-item-sub">Let followers see what you play</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-toggle-activity" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle ${settingsData?.privacy?.showListeningActivity ? "on" : ""}" id="settings-toggle-activity" role="switch" aria-checked="${settingsData?.privacy?.showListeningActivity ? "true" : "false"}" tabindex="0"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -141,7 +141,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 							<div class="settings-item-sub">Display your follower count publicly</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-toggle-followers" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle ${settingsData?.privacy?.showFollowers ? "on" : ""}" id="settings-toggle-followers" role="switch" aria-checked="${settingsData?.privacy?.showFollowers ? "true" : "false"}" tabindex="0"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -151,7 +151,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 							<div class="settings-item-sub">Let others see tracks you've liked</div>
 						</div>
 					</div>
-					<div class="settings-toggle" id="settings-toggle-likes" role="switch" aria-checked="false"></div>
+					<div class="settings-toggle ${settingsData?.privacy?.showLikes ? "on" : ""}" id="settings-toggle-likes" role="switch" aria-checked="${settingsData?.privacy?.showLikes ? "true" : "false"}" tabindex="0"></div>
 				</div>
 			</div>
 		`,
@@ -179,7 +179,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 							<div class="settings-item-sub">When someone follows you</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-notif-followers" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle ${settingsData?.notifications?.followers ? "on" : ""}" id="settings-notif-followers" role="switch" aria-checked="${settingsData?.notifications?.followers ? "true" : "false"}" tabindex="0"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -189,7 +189,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 							<div class="settings-item-sub">From artists you follow</div>
 						</div>
 					</div>
-					<div class="settings-toggle on" id="settings-notif-upload" role="switch" aria-checked="true"></div>
+					<div class="settings-toggle ${settingsData?.notifications?.uploads ? "on" : ""}" id="settings-notif-upload" role="switch" aria-checked="${settingsData?.notifications?.uploads ? "true" : "false"}" tabindex="0"></div>
 				</div>
 				<div class="settings-item">
 					<div class="settings-item-left">
@@ -199,7 +199,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 							<div class="settings-item-sub">When someone likes your music</div>
 						</div>
 					</div>
-					<div class="settings-toggle" id="settings-notif-likes" role="switch" aria-checked="false"></div>
+					<div class="settings-toggle ${settingsData?.notifications?.likes ? "on" : ""}" id="settings-notif-likes" role="switch" aria-checked="${settingsData?.notifications?.likes ? "true" : "false"}" tabindex="0"></div>
 				</div>
 			</div>
 		`,
@@ -222,7 +222,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 						<div class="settings-item-sub">Adjust bass, mid, and treble</div>
 					</div>
 				</div>
-				<div class="settings-toggle" id="settings-toggle-eq" role="switch" aria-checked="false"></div>
+				<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}" tabindex="0" tabindex="0"></div>
 			</div>
 		`,
 		language: `

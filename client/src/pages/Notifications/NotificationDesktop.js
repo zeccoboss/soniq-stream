@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import {
 	buildNotificationCopy,
@@ -52,12 +53,13 @@ export const NotificationDesktop = async ({
 
 	const row = (n) => {
 		const { icon, si, html } = buildNotificationCopy(n);
+		const avatar = n.actor?.avatar?.storage?.type === "local" || !n.actor?.avatar
+			? defaultAvatar
+			: toCoverUrl(n.actor.avatar);
 		return `
 			<div class="notif-item ${n.isRead ? "" : "notif-item--unread"}" data-notif-uuid="${n.uuid}">
 				<div class="notif-item-icon ${si}"><i class="bi ${icon}"></i></div>
-				<div class="notif-item-avatar">
-					<img src="${n.actor?.avatar?.storage?.baseUrl ?? defaultAvatar}" alt="" onerror="this.src='${defaultAvatar}'" />
-				</div>
+				<div class="notif-item-avatar"><img src="${avatar}" alt="" onerror="this.onerror=null;this.src='${defaultAvatar}'" /></div>
 				<div class="notif-item-body">
 					<p class="notif-item-text">${html}</p>
 					<span class="notif-item-time">${formatRelativeTime(n.createdAt)}</span>
@@ -87,10 +89,8 @@ export const NotificationDesktop = async ({
 		buildNode(`
 			<section class="notif-sub-section notif-sub-section--centered" id="notif-empty" data-content="empty">
 				<div class="notif-empty-icon"><i class="bi bi-bell-slash"></i></div>
-				<h3 class="notif-empty-title">Nothing here yet</h3>
-				<p class="notif-empty-sub">
-					When people follow you, like or comment on your tracks, you'll see it here.
-				</p>
+				<h3 class="notif-empty-title">You're all caught up</h3>
+				<p class="notif-empty-sub">Follows, likes and new uploads will show up here.</p>
 			</section>
 		`);
 

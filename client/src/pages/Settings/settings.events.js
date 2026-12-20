@@ -6,7 +6,7 @@ import { authService } from "@zecco/services/api/auth.service.js";
 import { router } from "@zecco/routes/router.js";
 import meService from "@zecco/services/api/me.service.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
-import { showModal } from "@zecco/components/Modal/Modal.js";
+import { showModal, hideModal } from "@zecco/components/Modal/Modal.js";
 import {
 	filterSettingsPanels,
 	showMobPanel,
@@ -92,8 +92,9 @@ export const settingsEvents = (
 					await setState("loading");
 					await authService.logout();
 					store.clearAll();
-					toast({ message: "You have been logged out.", type: "info" });
+					hideModal();
 					router.replace("/auth/login");
+					toast({ message: "You have been logged out.", type: "info" });
 				} catch (err) {
 					console.error("Logout error:", err);
 					toast({
@@ -129,6 +130,7 @@ export const settingsEvents = (
 					await setState("loading");
 					await meService.deleteAccount(store.auth.user?.uuid);
 					store.clearAll();
+					hideModal();
 					toast({
 						message: "Your account has been permanently deleted.",
 						type: "info",
@@ -192,8 +194,8 @@ export const settingsEvents = (
 			const response = await meService.updateSettings(patch);
 			if (!response?.success) throw new Error(response?.message || "Setting update failed");
 			const saved = response.data;
-			store.auth.updateSettings(saved ?? patch);
-			root.__settingsData = store.auth.settings;
+					store.auth.updateSettings(saved ?? patch);
+					root.__settingsData = store.auth.settings;
 			toast({
 				message: `${friendlyName} updated successfully.`,
 				type: "success",
@@ -232,7 +234,7 @@ export const settingsEvents = (
 		const mobileRow = e.target.closest(".settings-mob-row");
 		if (mobileRow) {
 			const panel = mobileRow.dataset.panel;
-			if (panel) showMobPanel(panel);
+			if (panel) showMobPanel(panel, root.__settingsData ?? settingsData, userData);
 			return;
 		}
 
@@ -246,7 +248,7 @@ export const settingsEvents = (
 		const changePwdLink = e.target.closest("#settings-change-pwd-link");
 		if (changePwdLink) {
 			filterSettingsPanels("password");
-			showMobPanel("password");
+			showMobPanel("password", root.__settingsData ?? settingsData, userData);
 			setTimeout(
 				() => root.querySelector("#settings-pwd-current")?.focus(),
 				100,
@@ -257,7 +259,7 @@ export const settingsEvents = (
 		const editProfileLink = e.target.closest("#settings-edit-profile-btn");
 		if (editProfileLink) {
 			filterSettingsPanels("profile");
-			showMobPanel("profile");
+			showMobPanel("profile", root.__settingsData ?? settingsData, userData);
 			toast({ message: "Opening Profile Editor...", type: "info" });
 			return;
 		}
@@ -304,7 +306,7 @@ export const settingsEvents = (
 				const success = await saveSettingValue(
 					settingData.path,
 					isNow,
-					settingData.name,
+					settingData.label,
 				);
 
 				// Revert UI if the network request failed
@@ -314,6 +316,13 @@ export const settingsEvents = (
 				}
 			}
 			return;
+		}
+	});
+
+	root.addEventListener("keydown", (e) => {
+		if ((e.key === "Enter" || e.key === " ") && e.target.matches(".settings-toggle[role='switch']")) {
+			e.preventDefault();
+			e.target.click();
 		}
 	});
 

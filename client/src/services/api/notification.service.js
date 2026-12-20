@@ -15,8 +15,9 @@ class NotificationService extends BaseService {
 		});
 	}
 
-	getUnreadCount({ signal } = {}) {
-		return this.get(ENDPOINTS.NOTIFICATIONS.UNREAD_COUNT, { signal });
+	async getUnreadCount({ signal } = {}) {
+		const res = await this.get(ENDPOINTS.NOTIFICATIONS.UNREAD_COUNT, { signal });
+		return res?.data;
 	}
 
 	markAsRead(uuid) {

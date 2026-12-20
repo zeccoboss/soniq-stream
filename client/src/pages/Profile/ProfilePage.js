@@ -49,7 +49,7 @@ export const ProfilePage = async (ctx) => {
 	// ── Render ───────────────────────────────────────────────
 	const render = async () => {
 		if (!isMounted) return;
-		state = "content";
+		root.__profileData = data;
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
 		profileEvents(root, { state, data, setState, setData }); // added `data`
@@ -81,7 +81,8 @@ export const ProfilePage = async (ctx) => {
 			await render();
 
 			const currentUser = store?.auth.user;
-			const targetIdentifier = ctx?.query?.identifier ?? currentUser?.uuid;
+			const targetIdentifier =
+				ctx?.params?.username ?? ctx?.query?.identifier ?? currentUser?.uuid;
 			if (!targetIdentifier) {
 				state = "auth";
 				await render();

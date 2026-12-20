@@ -44,6 +44,8 @@ export const NotificationPage = async (ctx) => {
 	// ── Render ───────────────────────────────────────────────
 	const render = async () => {
 		if (!isMounted) return;
+		const scrollContainer = root.querySelector(".notif-mob-scroll, .notif-list");
+		const scrollTop = scrollContainer?.scrollTop ?? 0;
 		const view = await UI({
 			state,
 			notifications,
@@ -52,10 +54,13 @@ export const NotificationPage = async (ctx) => {
 			ctx,
 		});
 		root.replaceChildren(view);
+		const nextScrollContainer = root.querySelector(".notif-mob-scroll, .notif-list");
+		if (nextScrollContainer && scrollTop) nextScrollContainer.scrollTop = scrollTop;
 		notificationEvents(root, {
 			notifications,
 			setState,
 			updateNotification,
+			markAllRead,
 			loadMore,
 			hasNextPage: !!nextCursor,
 			isLoadingMore,
@@ -73,7 +78,19 @@ export const NotificationPage = async (ctx) => {
 		const idx = notifications.findIndex((n) => n.uuid === uuid);
 		if (idx === -1) return;
 		notifications[idx] = { ...notifications[idx], ...patch };
-		render();
+		void dispatchUnread();
+		void render();
+	};
+	const dispatchUnread = async () => {
+		try {
+			const result = await notificationService.getUnreadCount();
+			window.dispatchEvent(new CustomEvent("notifications:unread", { detail: { count: Number(result?.count) || 0 } }));
+		} catch {}
+	};
+	const markAllRead = () => {
+		notifications = notifications.map((n) => n.isRead ? n : { ...n, isRead: true });
+		void dispatchUnread();
+		void render();
 	};
 
 	// ── Data fetching ──────────────────────────────────────────
@@ -85,9 +102,10 @@ export const NotificationPage = async (ctx) => {
 			const res = await notificationService.getNotifications({ limit: 20 });
 			if (!isMounted) return;
 
-			notifications = res?.data ?? [];
-			nextCursor = res?.nextCursor ?? null;
+			notifications = res?.data?.items ?? [];
+			nextCursor = res?.data?.nextCursor ?? null;
 			state = notifications.length ? "content" : "empty";
+			void dispatchUnread();
 		} catch (err) {
 			if (!isMounted) return;
 			state = "error";
@@ -107,8 +125,10 @@ export const NotificationPage = async (ctx) => {
 			});
 			if (!isMounted) return;
 
-			notifications = [...notifications, ...(res?.data ?? [])];
-			nextCursor = res?.nextCursor ?? null;
+			const byUuid = new Map(notifications.map((item) => [item.uuid, item]));
+			for (const item of res?.data?.items ?? []) byUuid.set(item.uuid, item);
+			notifications = [...byUuid.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+			nextCursor = res?.data?.nextCursor ?? null;
 		} catch {
 			// Load-more failures are silent — the button just stays available to retry.
 		} finally {
@@ -124,16 +144,22 @@ export const NotificationPage = async (ctx) => {
 		if (document.hidden || state === "error") return;
 		try {
 			const res = await notificationService.getNotifications({ limit: 20 });
-			if (!isMounted || !res?.data) return;
+			if (!isMounted || !res?.data?.items) return;
 
-			const readMap = new Map(notifications.map((n) => [n.uuid, n.isRead]));
-			notifications = res.data.map((n) => ({
-				...n,
-				isRead: readMap.has(n.uuid)
-					? readMap.get(n.uuid) || n.isRead
-					: n.isRead,
-			}));
-			nextCursor = res.nextCursor ?? null;
+			const incoming = new Map(res.data.items.map((n) => [n.uuid, n]));
+			let changed = false;
+			const merged = notifications.map((item) => {
+				const fresh = incoming.get(item.uuid);
+				if (!fresh) return item;
+				incoming.delete(item.uuid);
+				if (item.isRead === fresh.isRead) return item;
+				changed = true;
+				return { ...item, isRead: fresh.isRead };
+			});
+			const additions = [...incoming.values()];
+			if (additions.length) changed = true;
+			if (!changed) return;
+			notifications = [...additions, ...merged].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 			state = notifications.length ? "content" : "empty";
 			await render();
 		} catch {

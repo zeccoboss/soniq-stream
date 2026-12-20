@@ -19,6 +19,7 @@
 	flex-direction: column;
 	overflow: hidden;
 	height: 100%;
+	min-height: 0;
 }
 
 /* ══════════════════════════════════════
@@ -133,7 +134,7 @@
 /* ── Panels container ── */
 .settings-panels {
 	flex: 1;
-	overflow: hidden;
+	overflow: auto;
 	position: relative;
 	min-height: 0;
 	isolation: isolate;
@@ -292,6 +293,10 @@
 	transition: background 0.2s;
 	flex-shrink: 0;
 	border: none;
+}
+.settings-toggle:focus-visible {
+	outline: 2px solid var(--accent, #8b5cf6);
+	outline-offset: 3px;
 }
 .settings-toggle.on {
 	background: var(--text-2);
@@ -1081,9 +1086,8 @@
 	border-bottom: 1px solid var(--glass-border);
 	flex-shrink: 0;
 	gap: 12px;
-	position: sticky;
-	top: 0;
-	z-index: 30;
+	position: relative;
+	z-index: 2;
 	height: var(--settings-mob-header-height);
 	background: var(--bg, var(--glass));
 	backdrop-filter: blur(6px);
@@ -1103,6 +1107,7 @@
 .settings-section-mobile.is-detail-open .settings-mob-stage {
 	/* Ensure content moves up once header is removed from flow */
 	padding-top: 0;
+	flex: 1;
 }
 .settings-mob-title {
 	font-family: var(--font-head);

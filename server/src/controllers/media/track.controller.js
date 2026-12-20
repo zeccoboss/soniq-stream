@@ -18,6 +18,10 @@ const Comment = require("../../models/comment.model");
 const User = require("../../models/user.model");
 const { createStreamPayload } = require("../../services/media.service");
 const { sanitizeTrackData } = require("../../services/dto.service");
+const {
+	createNotification,
+	notifyFollowersOfUpload,
+} = require("../../services/notification");
 
 // ── GET /api/media/track ───────────────────────────────────────────────────────
 const getAllTracks = async (req, res) => {
@@ -247,6 +251,12 @@ const uploadTrack = async (req, res) => {
 			{ returnDocument: "after" },
 		);
 
+		if (visibility === "public") {
+			notifyFollowersOfUpload({ uploaderId: userId, track }).catch((e) =>
+				console.error("[Notification] upload fan-out:", e.message),
+			);
+		}
+
 		return res.status(201).json({
 			success: true,
 			data: {
@@ -413,6 +423,15 @@ const toggleLike = async (req, res) => {
 
 		await User.findByIdAndUpdate(userId, update);
 
+		if (!isLiked) {
+			createNotification({
+				recipient: track.user,
+				actor: userId,
+				type: "like",
+				targetType: "Track",
+				targetId: track._id,
+			}).catch((e) => console.error("[Notification] like:", e.message));
+		}
 		res.status(200).json({
 			success: true,
 			message: isLiked ? "Unliked" : "Liked",

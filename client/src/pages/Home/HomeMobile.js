@@ -58,7 +58,7 @@ export const HomeMobile = async ({ state, ctx, data = {} }) => {
 						</button>
 						<button type="button" class="home-mob-notifications" id="home-mob-notifications" aria-label="Notifications">
 							<i class="bi bi-bell"></i>
-							${Number(data.unreadCount) > 0 ? `<span class="home-mob-unread-badge">${Number(data.unreadCount) > 99 ? "99+" : Number(data.unreadCount)}</span>` : ""}
+							${Number(data.unreadCount) > 0 ? `<span class="home-mob-unread-badge">${Number(data.unreadCount) > 9 ? "9+" : Number(data.unreadCount)}</span>` : ""}
 						</button>
 					</div>
 				</div>

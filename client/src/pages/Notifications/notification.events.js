@@ -2,6 +2,9 @@ import { notificationService } from "@zecco/services/api/notification.service.js
 import { router } from "@zecco/routes/router.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { resolveNotificationLink } from "./notification.helpers.js";
+import { trackService } from "@zecco/services/api/track.service.js";
+import { store } from "@zecco/store/index.js";
+import { toPlayerTrack } from "@zecco/pages/Library/library.helpers.js";
 
 /**
  * notificationEvents — wires interactions for both Desktop and Mobile views.
@@ -22,6 +25,7 @@ export const notificationEvents = (
 		notifications,
 		setState,
 		updateNotification,
+		markAllRead,
 		loadMore,
 		hasNextPage,
 		isLoadingMore,
@@ -33,9 +37,7 @@ export const notificationEvents = (
 		markAllBtn.disabled = true;
 		try {
 			await notificationService.markAllAsRead();
-			notifications.forEach((n) => {
-				updateNotification(n.uuid, { isRead: true });
-			});
+			markAllRead();
 		} catch (err) {
 			toast({
 				message: err.message || "Couldn't mark notifications as read.",
@@ -61,7 +63,19 @@ export const notificationEvents = (
 			}
 
 			const link = resolveNotificationLink(notif);
-			if (link) router.navigate(link);
+			if (link?.type === "route") router.navigate(link.to);
+			if (link?.type === "play-track") {
+				try {
+					const response = await trackService.getTrackByUuid(link.uuid);
+					const track = response?.data ?? response;
+					if (!track || track.isPrivate || track.isDeleted || track.status === "deleted" || track.status === "private") throw { status: 404 };
+					store.player.ensureAudioContext();
+					store.player.loadQueue([toPlayerTrack(track)], 0);
+				} catch (err) {
+					if (err?.status === 404 || err?.response?.status === 404) toast({ message: "This track is no longer available", type: "error" });
+					else toast({ message: "Couldn't play this track", type: "error" });
+				}
+			}
 		});
 	});
 
