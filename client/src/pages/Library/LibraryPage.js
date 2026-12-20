@@ -242,9 +242,14 @@ export const LibraryPage = async (ctx) => {
 	}
 
 	load();
+	const onLibraryInvalidate = () => {
+		if (isMounted && section === "uploads") load();
+	};
+	window.addEventListener("library:invalidate", onLibraryInvalidate);
 
 	root.__onUnmount = () => {
 		isMounted = false;
+		window.removeEventListener("library:invalidate", onLibraryInvalidate);
 		controller?.abort();
 	};
 

@@ -223,6 +223,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 						<i class="bi bi-exclamation-triangle"></i>
 						Keep this page open
 					</span>
+				<button class="upload-btn-secondary" id="upload-mob-cancel-btn" type="button">Cancel upload</button>
 				</div>
 
 				<div class="upload-mob-submit-bar">

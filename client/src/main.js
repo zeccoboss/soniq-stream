@@ -16,6 +16,7 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 import "./styles/base.css";
 import "./styles/media.css";
 import { initGlobalPlayerTriggers } from "./events/player-events";
+import { mountUploadIndicator } from "@zecco/components/UploadIndicator/UploadIndicator.js";
 
 const bootstrap = async () => {
 	// ── Global error handling ─────────────────────────────────────────────────────────
@@ -45,6 +46,7 @@ const bootstrap = async () => {
 	applyMiddleware();
 
 	initGlobalPlayerTriggers();
+	mountUploadIndicator();
 
 	// ── Initialize network status monitoring and event handling  ───────────────────────────────────
 	// networkHandler.init();

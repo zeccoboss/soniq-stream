@@ -4,7 +4,7 @@ import { UploadDesktop } from "./UploadDesktop.js";
 import { UploadMobile } from "./UploadMobile.js";
 import { uploadEvents } from "@zecco/pages/Upload/upload.events.js";
 import { store } from "@zecco/store/index.js";
-import { trackService } from "@zecco/services/api/track.service.js";
+import { uploadManager } from "@zecco/services/upload.manager.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import {
 	removeFromSessionStorage,
@@ -18,8 +18,7 @@ export const UploadPage = async (ctx) => {
 
 	let state = "skeleton";
 	let isMounted = true;
-	let isUploading = false;
-	let controller = null;
+	let unsubscribe = () => {};
 
 	// Data Persistence
 	let fileData = (() => {
@@ -71,7 +70,7 @@ export const UploadPage = async (ctx) => {
 
 	// ── LIVE BACKEND STREAMING METHOD ─────────────────────────
 	const startUpload = async () => {
-		if (isUploading) return;
+		if (uploadManager.get().status === "uploading") return;
 		if (!fileData.file) {
 			return toast({ message: "No track file selected.", type: "error" });
 		}
@@ -82,75 +81,7 @@ export const UploadPage = async (ctx) => {
 			return toast({ message: "Choose whether this track is public or private.", type: "warning" });
 		}
 
-		isUploading = true;
-		try {
-			state = "uploading";
-			controller = new AbortController();
-			await render();
-
-			// Prepare Multi-part form stream payload
-			const formData = new FormData();
-			formData.append("track", fileData.file); // Matches backend structure (e.g. upload.single("track"))
-			formData.append("genre", fileData.genre);
-			formData.append("visibility", fileData.visibility || "public");
-			if (fileData.title?.trim()) formData.append("title", fileData.title.trim());
-			if (fileData.artist?.trim()) formData.append("artist", fileData.artist.trim());
-
-			// Call your network service instance
-			const result = await trackService.uploadTrack(formData, {
-				signal: controller.signal,
-				timeout: 0,
-				onUploadProgress: (progressEvent) => {
-					if (!isMounted) return;
-					if (!progressEvent.total) return;
-					const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-
-					// Dynamically stream completion values to template percentage slots
-					const pctLabel = root.querySelector(
-						"#upload-pct, #upload-mob-pct",
-					);
-					if (pctLabel) pctLabel.textContent = `${percent}%`;
-
-					// Smoothly increment template progress CSS node bars
-					const pctFill = root.querySelector(
-						"#upload-progress-fill, #upload-mob-progress-fill",
-					);
-					if (pctFill) pctFill.style.width = `${percent}%`;
-				},
-			});
-			if (!result?.success) {
-				throw new Error(result?.message || "The server did not confirm the upload.");
-			}
-
-			if (!isMounted) return;
-
-			clearFileData();
-			state = "completed";
-			await render();
-			toast({ message: "Track published successfully!", type: "success" });
-		} catch (err) {
-			if (err?.name === "AbortError" || err?.code === "ERR_CANCELED" || !isMounted) return;
-
-			// If the user is unauthenticated or forbidden, boot them to auth state
-			if (err?.status === 401 || err?.status === 403) {
-				toast({
-					message: "Session expired. Please log in again.",
-					type: "error",
-				});
-				state = "auth";
-				await render();
-				return;
-			}
-
-			// Standard file errors...
-			console.error("[Upload Layer Error]:", err);
-			fileData = { ...fileData, errorMessage: err?.message || "Something went wrong while uploading your track. Please try again." };
-			state = "error";
-			await render();
-		} finally {
-			isUploading = false;
-			controller = null;
-		}
+		await uploadManager.start({ file: fileData.file, meta: fileData });
 	};
 
 	// Initial load logic
@@ -161,7 +92,12 @@ export const UploadPage = async (ctx) => {
 
 			const isLoggedIn = store?.auth.isLoggedIn ?? false;
 
-			if (!isLoggedIn) {
+			const upload = uploadManager.get();
+			if (upload.status === "uploading" || upload.status === "completed" || upload.status === "error") {
+				fileData = { ...fileData, file: upload.file, ...upload.meta, errorMessage: upload.error };
+				if (upload.status === "completed") clearFileData();
+				state = upload.errorStatus === 401 || upload.errorStatus === 403 ? "auth" : upload.status;
+			} else if (!isLoggedIn) {
 				state = "auth";
 			} else if (fileData.file) {
 				state = "form";
@@ -180,9 +116,26 @@ export const UploadPage = async (ctx) => {
 
 	loadData();
 
+	unsubscribe = uploadManager.subscribe((upload) => {
+		if (!isMounted) return;
+		if (upload.status === "uploading") state = "uploading";
+		else if (upload.status === "completed") { state = "completed"; clearFileData(); if (location.pathname === "/upload") toast({ message: "Track published successfully!", type: "success" }); }
+		else if (upload.status === "error") { state = upload.errorStatus === 401 || upload.errorStatus === 403 ? "auth" : "error"; fileData = { ...fileData, errorMessage: upload.error }; }
+		else if (state === "uploading") { clearFileData(); state = "dropzone"; }
+		const pct = root.querySelector("#upload-pct, #upload-mob-pct");
+		const fill = root.querySelector("#upload-progress-fill, #upload-mob-progress-fill");
+		if (pct) pct.textContent = `${upload.progress}%`;
+		if (fill) fill.style.width = `${upload.progress}%`;
+		if (["completed", "error"].includes(upload.status)) render();
+	});
+	const initialUpload = uploadManager.get();
+	if (initialUpload.status === "uploading") {
+		state = "uploading"; fileData = { ...fileData, file: initialUpload.file, ...initialUpload.meta };
+	}
+
 	root.__onUnmount = () => {
 		isMounted = false;
-		controller?.abort();
+		unsubscribe();
 	};
 
 	return root;

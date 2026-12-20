@@ -48,23 +48,6 @@ class MeService extends BaseService {
 		return this.patch(ENDPOINTS.ME.PLAYER, state, { signal });
 	}
 
-	async uploadTrack(formData, onProgress, signal = null) {
-		return this.post(ENDPOINTS.UPLOAD.TRACK, formData, {
-			signal,
-			headers: { "Content-Type": "multipart/form-data" },
-			timeout: 0, // overrides the 15s global timeout
-			onUploadProgress: (progressEvent) => {
-				if (progressEvent.total) {
-					onProgress(
-						Math.round(
-							(progressEvent.loaded * 100) / progressEvent.total,
-						),
-					);
-				}
-			},
-		});
-	}
-
 	/** @param {"avatar"|"banner"} type @param {File} file */
 	updateImage(type, file, signal = null) {
 		const formData = new FormData();

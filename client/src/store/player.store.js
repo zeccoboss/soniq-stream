@@ -123,7 +123,7 @@ class PlayerStore extends BaseStore {
 		audio.addEventListener("play", () => {
 			this.#isPlaying = true;
 			this.emit("player_store:play_state_changed", { isPlaying: true });
-			this.#broadcastChannel?.postMessage({ type: "PLAYING" });
+			this.#setupMediaSessionControls(); // iOS: handlers must be set after audio starts			this.#broadcastChannel?.postMessage({ type: "PLAYING" });
 			this.#startHeartbeat();
 			this.#updatePlaybackState();
 			this.#updatePositionState();
@@ -366,25 +366,37 @@ class PlayerStore extends BaseStore {
 	#setupMediaSessionControls() {
 		if (!("mediaSession" in navigator)) return;
 
-		// Handlers run inside the OS button press, so the audio context
-		// is woken up first.
+		// ensureAudioContext can throw when the screen is locked; never let it
+		// stop the actual skip.
+		const wake = () => {
+			try {
+				this.ensureAudioContext();
+			} catch {
+				/* ignore */
+			}
+		};
+
 		const handlers = {
 			play: () => {
-				this.ensureAudioContext();
+				wake();
 				this.play();
 			},
 			pause: () => this.pause(),
 			previoustrack: () => {
-				this.ensureAudioContext();
+				wake();
 				this.prevTrack();
 			},
 			nexttrack: () => {
-				this.ensureAudioContext();
+				wake();
 				this.nextTrack();
 			},
 			seekto: (details) => {
 				if (details.seekTime != null) this.seekTo(details.seekTime);
 			},
+			// On iOS, registering seek handlers REPLACES the prev/next buttons with
+			// +/-10s buttons, so make sure they stay unset.
+			seekbackward: null,
+			seekforward: null,
 		};
 
 		for (const [action, handler] of Object.entries(handlers)) {
@@ -833,10 +845,11 @@ class PlayerStore extends BaseStore {
 		// same track after a network hiccup shouldn't make the UI flash).
 		if (this.#currentTrack?.uuid !== track.uuid) {
 			this.#currentTrack = track;
-			this.#playRecordedFor = null; // a new track gets its own play count
+			this.#playRecordedFor = null;
 			this.#recoverAttempts = 0;
 			this.emit("player_store:track_changed", track);
 			this.#updateMediaSessionMetadata(track);
+			this.#setupMediaSessionControls(); // iOS: handlers must be set after metadata is set
 			this.#updatePlaybackState();
 		}
 		this.#syncPlayState();

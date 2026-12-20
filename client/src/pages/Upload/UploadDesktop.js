@@ -281,6 +281,7 @@ export const UploadDesktop = async ({ state, ctx, data = {} }) => {
 						<i class="bi bi-hourglass-split"></i>
 					</button>
 				</div>
+				<button class="upload-btn-secondary" id="upload-cancel-btn" type="button">Cancel upload</button>
 			</section>
 		`);
 

@@ -1,0 +1,6 @@
+.upload-indicator { position: fixed; z-index: 1200; right: 24px; bottom: calc(var(--footer-h, 72px) + 18px); display: flex; align-items: center; gap: 12px; width: 220px; padding: 10px 12px; color: var(--text-primary, #fff); background: var(--surface-2, #20232b); border: 1px solid var(--border-color, #3b3f49); border-radius: 999px; box-shadow: 0 8px 28px #0004; cursor: pointer; }
+.upload-indicator[hidden] { display: none; }
+.upload-indicator-label { white-space: nowrap; font-size: 12px; }
+.upload-indicator-track { flex: 1; height: 3px; overflow: hidden; background: #ffffff30; border-radius: 3px; }
+.upload-indicator-fill { display: block; height: 100%; background: #9b7bff; transition: width .2s ease; }
+@media (max-width: 767px) { .upload-indicator { right: 12px; bottom: calc(112px + env(safe-area-inset-bottom)); width: 190px; } }

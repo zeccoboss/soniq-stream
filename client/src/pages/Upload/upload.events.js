@@ -2,6 +2,7 @@
 /** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <explanation> */
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { parseAudioMetadata } from "./upload.helpers.js";
+import { uploadManager } from "@zecco/services/upload.manager.js";
 
 export const uploadEvents = (
 	root,
@@ -79,8 +80,13 @@ export const uploadEvents = (
 		}
 
 		// Remove File / Cancel Upload
+		if (e.target.closest("#upload-cancel-btn, #upload-mob-cancel-btn")) {
+			uploadManager.cancel();
+			return;
+		}
 		if (e.target.closest("#upload-file-remove, #upload-mob-file-remove")) {
 			if (state === "uploading") {
+				uploadManager.cancel();
 				toast({ message: "Upload cancelled.", type: "info" });
 			}
 			clearFileData();
@@ -106,6 +112,7 @@ export const uploadEvents = (
 
 		// Upload Another Track (Success Screen Reset to Dropzone)
 		if (e.target.closest("#upload-another-btn, #upload-mob-another-btn")) {
+			uploadManager.reset();
 			clearFileData();
 			setState("dropzone");
 		}
