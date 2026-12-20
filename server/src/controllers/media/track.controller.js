@@ -1,5 +1,8 @@
 const { cleanTitle } = require("../../helpers/feed-transformers.helper");
-const { processTrack } = require("../../metadata/meta-manager.metadata");
+const {
+	processTrack,
+	UploadError,
+} = require("../../metadata/meta-manager.metadata");
 const path = require("node:path");
 const {
 	deleteObject,
@@ -192,10 +195,15 @@ const uploadTrack = async (req, res) => {
 	}
 	const visibility = req.body.visibility || "public";
 	if (!["public", "private"].includes(visibility)) {
-		return res.status(400).json({ success: false, message: "Visibility must be public or private." });
+		return res.status(400).json({
+			success: false,
+			message: "Visibility must be public or private.",
+		});
 	}
 	if (typeof req.body.genre !== "string" || !req.body.genre.trim()) {
-		return res.status(400).json({ success: false, message: "A genre is required." });
+		return res
+			.status(400)
+			.json({ success: false, message: "A genre is required." });
 	}
 
 	const userId = req.user._id;
@@ -222,9 +230,18 @@ const uploadTrack = async (req, res) => {
 			});
 		}
 
-		const track = await processTrack(userId, req.file, { ...req.body, visibility });
+		const track = await processTrack(userId, req.file, {
+			...req.body,
+			visibility,
+		});
 
 		if (!track) {
+			if (err instanceof UploadError) {
+				return res
+					.status(err.status)
+					.json({ success: false, message: err.message });
+			}
+
 			return res
 				.status(500)
 				.json({ success: false, message: "Track processing failed" });

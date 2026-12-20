@@ -1,6 +1,11 @@
 const { selectCover, parseBuffer } = require("music-metadata");
 const { v4: uuidV4 } = require("uuid");
-const { storeTrack, storeTrackCover } = require("../services/s3.service");
+const {
+	storeTrack,
+	storeTrackCover,
+	deleteObject,
+	BUCKETS,
+} = require("../services/s3.service");
 const ImageModel = require("../models/image.model");
 const TrackModel = require("../models/track.model");
 const sharp = require("sharp");
@@ -80,27 +85,29 @@ const buildTrackPayload = (file, trackKey, coverId, metadata, data = {}) => {
 		? process.env.B2_ENDPOINT
 		: process.env.MINIO_ENDPOINT || "http://127.0.0.1:9000";
 
-	// Clean utility to convert any incoming format into a safe array
-	const reqGenres = Array.isArray(data.genre)
-		? data.genre
-		: data.genre
-			? [data.genre]
-			: [];
-	const metaGenres = Array.isArray(common.genre)
-		? common.genre
-		: common.genre
-			? [common.genre]
-			: [];
+	// Turn any incoming value into a clean, de-duplicated array of strings
+	const toArray = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+	const clean = (list) => [
+		...new Set(list.map((g) => String(g).trim()).filter(Boolean)),
+	];
+	const reqGenres = clean(toArray(data.genre));
+	const metaGenres = clean(toArray(common.genre));
 
-	// Combine them into a single flat array with unique values
-	const combinedGenres = [...new Set([...reqGenres, ...metaGenres])];
+	// The genre the user picked wins; tags inside the file are only a fallback
+	const genre = reqGenres.length
+		? reqGenres
+		: metaGenres.length
+			? metaGenres
+			: ["Unknown"];
 
 	return {
 		uuid: uuidV4(),
 		size: String(file.size),
 		name: file.originalname ?? null,
 		artist: data.artist?.trim() || common.artist || "Unknown Artist",
-		artists: data.artist?.trim() ? [data.artist.trim()] : (common.artists ?? []),
+		artists: data.artist?.trim()
+			? [data.artist.trim()]
+			: (common.artists ?? []),
 		album: common.album ?? null,
 		bitrate: format.bitrate ?? null,
 		codec: format.codec ?? null,
@@ -110,10 +117,12 @@ const buildTrackPayload = (file, trackKey, coverId, metadata, data = {}) => {
 		hasAudio: format.hasAudio ?? false,
 		hasVideo: format.hasVideo ?? false,
 		hasCover: !!coverId,
-		title: data.title?.trim() || common.title || file.originalname || null,
+		title: cleanTitle(
+			data.title?.trim() || common.title || file.originalname,
+		),
 		sampleRate: format.sampleRate ?? null,
 		year: common.year ?? null,
-		format: file.mimetype ?? "track/mpeg",
+		format: file.mimetype ?? "audio/mpeg",
 		cover: coverId ?? null,
 		videoId: null,
 		storage: {
@@ -121,7 +130,7 @@ const buildTrackPayload = (file, trackKey, coverId, metadata, data = {}) => {
 			baseUrl: trackBaseUrl,
 			type: "s3",
 		},
-		genre: combinedGenres.length > 0 ? combinedGenres : ["Unknown"],
+		genre,
 		visibility: data.visibility ?? "public",
 	};
 };
@@ -142,8 +151,17 @@ const processTrack = async (userId, file, data) => {
 	try {
 		metadata = await parseBuffer(file.buffer, { mimeType: file.mimetype });
 	} catch (err) {
-		console.error("[MetaManager] parseBuffer failed:", err);
-		return null;
+		console.error("[MetaManager] parseBuffer failed:", err.message);
+		throw new UploadError(
+			"We couldn't read this file. Is it a valid audio file?",
+			422,
+		);
+	}
+	if (
+		metadata.format?.hasAudio === false ||
+		!(metadata.format?.duration > 0)
+	) {
+		throw new UploadError("This file doesn't contain playable audio.", 422);
 	}
 
 	// ── 2. Upload cover art (non-blocking if absent) ───────────────────────────
@@ -152,22 +170,48 @@ const processTrack = async (userId, file, data) => {
 	// ── 3. Upload track to S3/B2 ───────────────────────────────────────────────
 	const trackName = generateUniqueName("Track");
 	const trackKey = await storeTrack(file, trackName);
-
 	if (!trackKey) {
-		console.error("[MetaManager] Track upload to S3 failed — aborting");
-		return null;
+		throw new UploadError(
+			"Storage is unavailable right now. Please try again.",
+			503,
+		);
 	}
 
-	// ── 4. Build payload and persist (Passing 'data' down here) ──────────────
 	const payload = buildTrackPayload(file, trackKey, coverId, metadata, data);
-
 	try {
-		const track = await TrackModel.create({ ...payload, user: userId });
-		return track;
+		return await TrackModel.create({ ...payload, user: userId });
 	} catch (err) {
 		console.error("[MetaManager] TrackModel.create failed:", err);
+		// don't leave an unreferenced audio file behind
+		await deleteObject({ bucket: BUCKETS.tracks, key: trackKey }).catch(
+			() => {},
+		);
+		if (coverId) await ImageModel.deleteOne({ _id: coverId }).catch(() => {});
 		return null;
 	}
 };
 
-module.exports = { processTrack };
+class UploadError extends Error {
+	constructor(message, status = 400) {
+		super(message);
+		this.status = status;
+	}
+}
+
+const cleanTitle = (raw) => {
+	const t = String(raw ?? "")
+		.replace(/\.(mp3|wav|flac|aac|m4a|ogg)$/i, "") // extension
+		.replace(/_+/g, " ")
+		.replace(/\b(www\.)?[a-z0-9-]+\.(com|net|org|ng|co|info)\b/gi, "") // site tags
+		.replace(
+			/[([]\s*(official\s*)?(music\s*)?(video|audio|lyrics?|lyric video|visuali[sz]er|hd|hq|\d+\s*kbps)[^)\]]*[)\]]/gi,
+			"",
+		)
+		.replace(/^\s*\d{1,3}\s*[-–.)]\s+/, "") // "01 - "
+		.replace(/\s{2,}/g, " ")
+		.replace(/^[\s\-–]+|[\s\-–]+$/g, "")
+		.trim();
+	return t || "Untitled";
+};
+
+module.exports = { processTrack, UploadError };
