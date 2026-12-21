@@ -34,9 +34,9 @@ const coverImg = (src, alt, cls = "") =>
 	<div class="home-cover-fallback">${initials(alt)}</div>`;
 
 // ── Section head ─────────────────────────────────────────────
-const sectionHead = (title, actionId = "", actionLabel = "See all") =>
+const sectionHead = (title, actionId = "", actionLabel = "See all", subtitle = "") =>
 	`<div class="home-sec-head">
-		<h2 class="home-sec-title">${title}</h2>
+		<div><h2 class="home-sec-title">${title}</h2>${subtitle ? `<div class="home-sec-sub">${subtitle}</div>` : ""}</div>
 		${
 			actionId
 				? `<button class="home-sec-action" id="${actionId}">
@@ -126,18 +126,10 @@ const trackCard = (track, { compact = false } = {}) => `
 	<div class="home-track-card ${compact ? "home-track-card--compact" : ""}" data-uuid="${track.uuid ?? ""}">
 		<div class="home-track-card-cover">
 			${coverImg(track.cover, track.title)}
-			${compact ? `<button class="home-card-like ${track.isLiked ? "is-liked" : ""}" data-track-like aria-label="Like" aria-pressed="${!!track.isLiked}"><i class="bi ${track.isLiked ? "bi-heart-fill" : "bi-heart"}"></i></button>` : `<button class="home-card-play" aria-label="Play ${track.title}">
-				<i class="bi bi-play-fill"></i>
-			</button>`}
+			<button class="home-card-like ${track.isLiked ? "is-liked" : ""}" data-track-like aria-label="Like" aria-pressed="${!!track.isLiked}"><i class="bi ${track.isLiked ? "bi-heart-fill" : "bi-heart"}"></i></button>
 		</div>
 		<span class="home-card-title">${track.title}</span>
 		<span class="home-card-artist">${track.artist}</span>
-		${!compact && track.plays != null
-				? `<span class="home-card-plays">
-					<i class="bi bi-play"></i> ${Number(track.plays).toLocaleString()}
-				</span>`
-				: ""
-		}
 	</div>
 `;
 
@@ -146,7 +138,7 @@ const newUploadsSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec" id="home-new-upload">
-			${sectionHead("New upload", "home-see-all-upload")}
+			${sectionHead("New upload", "home-see-all-upload", "See all", "Fresh from the community")}
 			${trackPager(tracks, { id: "home-upload-pager" })}
 		</section>
 	`;
@@ -157,9 +149,9 @@ const trendingSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec" id="home-trending">
-			${sectionHead("Trending Now", "home-see-all-trending")}
-			<div class="home-hscroll" id="home-trending-scroll">
-				${tracks.map(trackCard).join("")}
+			${sectionHead("Trending Now", "home-see-all-trending", "See all", "Hot this week")}
+			<div class="home-hscroll home-trending-rail" id="home-trending-scroll">
+				${tracks.map((t) => trackCard(t, { compact: true })).join("")}
 			</div>
 		</section>
 	`;
@@ -170,7 +162,7 @@ const topTracksSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec" id="home-top-tracks">
-			${sectionHead("Top Tracks", "home-see-all-top")}
+			${sectionHead("Top Tracks", "home-see-all-top", "See all", "Most liked")}
 			<div class="home-hscroll home-top-rail" id="home-top-rail">
 				${tracks.map((t) => trackCard(t, { compact: true })).join("")}
 			</div>
@@ -220,13 +212,14 @@ export const DiscoverView = (data = {}, isMobile = false) => {
 				!hasContent
 					? discoverEmptyState()
 					: `
+					${trendingSection(trending)}
+					${newUploadsSection(newUploads)}
+					${topTracksSection(topTracks)}
+					<!-- Playlists + Artists rails go here -->
 					<div class="home-genre-row-wrap">
 						${sectionHead("Browse Genres", "home-see-all-genres")}
 						${genreCardRow(genres)}
 					</div>
-					${trendingSection(trending)}
-					${newUploadsSection(newUploads)}
-					${topTracksSection(topTracks)}
 				`
 			}
 		</div>

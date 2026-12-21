@@ -446,6 +446,10 @@
 	color: var(--text-1);
 	margin: 0.7rem 0 0.1rem 0;
 }
+.home-sec-sub {
+	color: var(--text-3);
+	font-size: 0.7rem;
+}
 .home-sec-action {
 	display: flex;
 	align-items: center;
@@ -508,19 +512,21 @@
 .home-genre-card {
 	scroll-snap-align: start;
 	flex-shrink: 0;
-	width: 86px;
-	height: 86px;
-	border-radius: var(--radius-sm);
+	width: 120px;
+	height: 84px;
+	border-radius: 16px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: flex-end;
+	justify-content: center;
 	gap: 5px;
 	padding: 10px 8px;
 	cursor: pointer;
 	position: relative;
 	overflow: hidden;
-	border: none;
+	border: 1px solid var(--glass-border);
+	background: var(--glass);
+	backdrop-filter: var(--blur);
 	font-family: var(--font-body);
 	transition: transform 0.15s;
 }
@@ -534,11 +540,7 @@
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: radial-gradient(
-		circle at 30% 25%,
-		rgba(255, 255, 255, 0.15),
-		transparent 65%
-	);
+	background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(0,0,0,0.04));
 	pointer-events: none;
 }
 
@@ -909,7 +911,8 @@
 .home-pager-page--last {
 	flex-basis: 100%;
 }
-@media (min-width: 1024px) {
+@media (min-width: 720px) {
+	.home-genre-card { width: 140px; height: 96px; }
 	.home-track-card--compact { width: 128px; }
 	.home-track-card--compact .home-track-card-cover { width: 128px; }
 	.home-pager-page {
