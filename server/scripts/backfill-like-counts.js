@@ -8,6 +8,14 @@ const Notification = require("../src/models/notification.model");
 (async () => {
 	await connectDB();
 
+	// todo: remove this once we have a proper migration system in place. This is just a one-off script to fix likeCount on tracks after the recent bug that caused them to be wrong.
+	console.log(
+		"Connected to:",
+		mongoose.connection.host,
+		"/",
+		mongoose.connection.name,
+	);
+
 	// 1. Recount likes from the source of truth (users' likedTracksIds)
 	const rows = await User.aggregate([
 		{ $unwind: "$likedTracksIds" },
