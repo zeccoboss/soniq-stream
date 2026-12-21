@@ -50,9 +50,16 @@ export const HomePage = async (ctx) => {
 
 	const isMobile = mobileScreen.matches;
 	const UI = isMobile ? HomeMobile : HomeDesktop;
+	const paintMobileUnreadBadge = () => {
+		const badge = root.querySelector(".home-mob-unread-badge");
+		if (!badge) return;
+		const count = Math.max(0, Number(data.unreadCount) || 0);
+		badge.textContent = count > 9 ? "9+" : count ? String(count) : "";
+		badge.hidden = count === 0;
+	};
 	const onUnread = (event) => {
 		data.unreadCount = Number(event.detail?.count) || 0;
-		void render();
+		paintMobileUnreadBadge();
 	};
 	window.addEventListener("notifications:unread", onUnread);
 	data.unreadCount = notificationPoller.getCount();
@@ -61,6 +68,7 @@ export const HomePage = async (ctx) => {
 		if (!isMounted) return;
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
+		paintMobileUnreadBadge();
 		homeEvents(root, { state, setState, setData, ctx, data });
 	};
 

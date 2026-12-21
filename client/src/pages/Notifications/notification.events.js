@@ -5,6 +5,7 @@ import { resolveNotificationLink } from "./notification.helpers.js";
 import { trackService } from "@zecco/services/api/track.service.js";
 import { store } from "@zecco/store/index.js";
 import { toPlayerTrack } from "@zecco/pages/Library/library.helpers.js";
+import { notificationPoller } from "@zecco/services/notification.poller.js";
 
 /**
  * notificationEvents — wires interactions for both Desktop and Mobile views.
@@ -57,8 +58,11 @@ export const notificationEvents = (
 
 			if (!notif.isRead) {
 				updateNotification(uuid, { isRead: true }); // optimistic
-				notificationService.markAsRead(uuid).catch(() => {
+				notificationService.markAsRead(uuid).then(() => {
+					void notificationPoller.refresh();
+				}).catch(() => {
 					updateNotification(uuid, { isRead: false }); // revert on failure
+					void notificationPoller.refresh();
 				});
 			}
 

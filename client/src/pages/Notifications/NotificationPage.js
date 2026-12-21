@@ -89,7 +89,6 @@ export const NotificationPage = async (ctx) => {
 		const idx = notifications.findIndex((n) => n.uuid === uuid);
 		if (idx === -1) return;
 		notifications[idx] = { ...notifications[idx], ...patch };
-		void notificationPoller.refresh();
 		void render();
 	};
 	const markAllRead = () => {

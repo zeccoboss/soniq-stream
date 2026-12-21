@@ -242,6 +242,7 @@
 	font-weight: 800;
 	line-height: 1;
 }
+.home-mob-unread-badge[hidden] { display: none; }
 
 /* Mobile search pill */
 .home-mob-search {

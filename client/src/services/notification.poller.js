@@ -2,8 +2,10 @@ import { notificationService } from "@zecco/services/api/notification.service.js
 
 let timer = null;
 let count = 0;
-let requestInFlight = false;
+let activeRequest = null;
+let refreshQueued = false;
 let generation = 0;
+const POLL_INTERVAL_MS = 10_000;
 
 const publish = (next) => {
 	if (next === count) return;
@@ -11,9 +13,14 @@ const publish = (next) => {
 	window.dispatchEvent(new CustomEvent("notifications:unread", { detail: { count } }));
 };
 
-const fetchCount = async () => {
-	if (requestInFlight || document.hidden || !navigator.onLine) return;
-	requestInFlight = true;
+const fetchCount = async ({ queueIfBusy = false } = {}) => {
+	if (activeRequest) {
+		if (queueIfBusy) refreshQueued = true;
+		return;
+	}
+	if (document.hidden || !navigator.onLine) return;
+	const request = {};
+	activeRequest = request;
 	const startedAt = generation;
 	try {
 		const result = await notificationService.getUnreadCount();
@@ -22,7 +29,11 @@ const fetchCount = async () => {
 	} catch {
 		// Auth and network errors leave the last known count intact.
 	} finally {
-		requestInFlight = false;
+		if (activeRequest === request) activeRequest = null;
+		if (refreshQueued) {
+			refreshQueued = false;
+			void fetchCount();
+		}
 	}
 };
 
@@ -34,19 +45,21 @@ export const notificationPoller = {
 		if (timer) return;
 		document.addEventListener("visibilitychange", onVisibility);
 		window.addEventListener("focus", onFocus);
-		void fetchCount();
-		timer = setInterval(fetchCount, 30_000);
+		void fetchCount({ queueIfBusy: true });
+		timer = setInterval(fetchCount, POLL_INTERVAL_MS);
 	},
 	stop() {
 		if (timer) clearInterval(timer);
 		generation += 1;
 		timer = null;
+		refreshQueued = false;
 		document.removeEventListener("visibilitychange", onVisibility);
 		window.removeEventListener("focus", onFocus);
-		requestInFlight = false;
 		count = 0;
 		window.dispatchEvent(new CustomEvent("notifications:unread", { detail: { count: 0 } }));
 	},
-	refresh() { return fetchCount(); },
+	refresh() {
+		return fetchCount({ queueIfBusy: true });
+	},
 	getCount() { return count; },
 };
