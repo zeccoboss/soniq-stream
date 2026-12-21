@@ -107,7 +107,7 @@ export const adminEvents = (root, { state, setState }) => {
 				action: () => adminService.updateReportStatus(reportId, "dismissed"),
 			});
 		},
-		"remove-reported": (targetId, targetType) => {
+		"remove-reported": (targetId, targetType, reportId) => {
 			if (!targetId) return;
 			const remove =
 				targetType === "track"
@@ -125,7 +125,14 @@ export const adminEvents = (root, { state, setState }) => {
 				confirmLabel: "Remove content",
 				type: "danger",
 				successMessage: "Reported content removed.",
-				action: remove,
+				action: async () => {
+					await remove();
+					try {
+						if (reportId) await adminService.updateReportStatus(reportId, "resolved");
+					} catch (error) {
+						console.error("[Admin] Could not resolve report after content removal:", error);
+					}
+				},
 			});
 		},
 	};
@@ -137,6 +144,7 @@ export const adminEvents = (root, { state, setState }) => {
 		handlers[button.dataset.action]?.(
 			button.dataset.uuid,
 			button.dataset.targetType,
+			button.dataset.reportUuid,
 		);
 	};
 	const handleRetryClick = () => setState("skeleton");

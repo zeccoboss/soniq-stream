@@ -12,6 +12,7 @@ const normalizeUser = (user) => ({
 	avatar: getMediaUrl(user?.avatar),
 	isVerified: user?.isVerified ?? user?.verified ?? false,
 	isActive: user?.isActive ?? true,
+	isBanned: user?.isActive === false,
 	joinedAt: user?.joinedAt ?? user?.createdAt ?? null,
 });
 
@@ -24,7 +25,7 @@ const normalizeTrack = (track) => ({
 });
 const normalizeReport = (report) => ({
 	...report,
-	reportedBy: report?.reportedBy?.username ?? report?.reportedBy ?? "unknown",
+	reportedBy: report?.reportedBy?.username ?? report?.reportedBy ?? "Deleted user",
 	targetUuid: report?.targetUuid ?? report?.targetId?.uuid ?? "",
 	targetType: String(report?.targetType ?? report?.target?.type ?? "").toLowerCase(),
 });

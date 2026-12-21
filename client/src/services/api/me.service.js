@@ -31,8 +31,11 @@ class MeService extends BaseService {
 	}
 
 	/** Server route is DELETE /users/:uuid (owner or admin). */
-	deleteAccount(userUuid, signal = null) {
-		return this.delete(ENDPOINTS.USER.PROFILE(userUuid), { signal });
+	deleteAccount(userUuid, password, signal = null) {
+		return this.delete(ENDPOINTS.USER.PROFILE(userUuid), {
+			data: { password },
+			signal,
+		});
 	}
 
 	// ── Library / player ─────────────────────────────────────

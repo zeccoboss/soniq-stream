@@ -59,8 +59,12 @@ apiClient.interceptors.response.use(
 		const isAuthMissingOrInvalid =
 			error.response?.data?.code === "UNAUTHENTICATED";
 		const isRefreshRequest = originalRequest.url?.includes("/auth/refresh");
+		const isIncorrectDeletePassword =
+			originalRequest.method?.toLowerCase() === "delete" &&
+			error.response?.data?.message === "Incorrect password";
 		const shouldTryRefresh =
 			isUnauthorized &&
+			!isIncorrectDeletePassword &&
 			(isTokenExpired ||
 				isAuthMissingOrInvalid ||
 				!error.response?.data?.code);

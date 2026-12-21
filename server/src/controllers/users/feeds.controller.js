@@ -7,6 +7,29 @@ const {
 	getFollowingFeed,
 } = require("../../services/feeds");
 
+const {
+	getSectionPage,
+} = require("../../services/feeds/sections-feed.service");
+
+const getSection = async (req, res) => {
+	try {
+		const data = await getSectionPage({
+			key: req.params.key,
+			limit: req.query.limit,
+			cursor: req.query.cursor,
+		});
+		return res.status(200).json({ success: true, ...data });
+	} catch (err) {
+		if (err.status === 400) {
+			return res.status(400).json({ success: false, message: err.message });
+		}
+		console.error("[Feed] Section Error:", err);
+		return res
+			.status(500)
+			.json({ success: false, message: "Failed to load section" });
+	}
+};
+
 const getDiscover = async (req, res) => {
 	try {
 		const data = await getDiscoverFeed({
@@ -97,4 +120,5 @@ module.exports = {
 	getLibrary,
 	getProfile,
 	getFollowing,
+	getSection,
 };

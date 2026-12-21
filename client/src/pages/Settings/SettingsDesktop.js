@@ -381,9 +381,11 @@ export const SettingsDesktop = async ({
 									Tracks, playlists, followers, and history. This cannot be undone.
 								</p>
 							</div>
-							<button class="settings-danger-btn" id="settings-delete-btn">
-								Delete Account
-							</button>
+							<div class="settings-delete-actions">
+								<label class="settings-field-label" for="settings-delete-password">Confirm your password</label>
+								<input type="password" class="settings-input" id="settings-delete-password" autocomplete="current-password" />
+								<button class="settings-danger-btn" id="settings-delete-btn">Delete Account</button>
+							</div>
 						</div>
 					</div>
 

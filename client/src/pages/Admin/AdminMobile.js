@@ -367,10 +367,10 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 									<i class="bi bi-${targetType === "track" ? "music-note" : "person"}"></i>
 								</div>
 								<div class="admin-report-info">
-									<span class="admin-report-title">${r.targetTitle ?? "—"}</span>
+									<span class="admin-report-title">${targetRef ? (r.targetTitle ?? "—") : "Removed content"}</span>
 									<span class="admin-report-reason">${r.reason ?? "—"}</span>
 									<span class="admin-report-meta">
-										@${r.reportedBy ?? "unknown"} · ${timeAgo(r.createdAt)}
+										@${r.reportedBy ?? "Deleted user"} · ${timeAgo(r.createdAt)}
 									</span>
 								</div>
 								<div class="admin-row-actions">
@@ -378,10 +378,10 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 										data-action="dismiss-report" data-uuid="${r.uuid ?? ""}" title="Dismiss">
 										<i class="bi bi-check-lg"></i>
 									</button>
-									<button class="admin-action-btn admin-action-btn--red"
-										data-action="remove-reported" data-uuid="${targetRef}" data-target-type="${targetType}" title="Remove">
+									${targetRef ? `<button class="admin-action-btn admin-action-btn--red"
+										data-action="remove-reported" data-uuid="${targetRef}" data-report-uuid="${r.uuid ?? ""}" data-target-type="${targetType}" title="Remove">
 										<i class="bi bi-trash"></i>
-									</button>
+									</button>` : ""}
 								</div>
 							</div>
 							`;

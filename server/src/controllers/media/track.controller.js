@@ -372,30 +372,26 @@ const toggleLike = async (req, res) => {
 				.json({ success: false, message: "Track not found" });
 		}
 
-		const user = await User.findById(userId);
-		// Fixed: schema field is likedTracksIds, not likedTracks
-		const isLiked = user.likedTracksIds.includes(track._id);
+		const user = await User.findById(userId).select("likedTracksIds");
+		const isLiked = user.likedTracksIds.some((id) => id.equals(track._id));
 
-		const update = isLiked
-			? { $pull: { likedTracksIds: track._id } }
-			: { $addToSet: { likedTracksIds: track._id } };
+		const result = isLiked
+			? await User.updateOne(
+					{ _id: userId, likedTracksIds: track._id },
+					{ $pull: { likedTracksIds: track._id } },
+				)
+			: await User.updateOne(
+					{ _id: userId, likedTracksIds: { $ne: track._id } },
+					{ $addToSet: { likedTracksIds: track._id } },
+				);
 
-		await User.findByIdAndUpdate(userId, update);
-
-		if (!isLiked) {
-			createNotification({
-				recipient: track.user,
-				actor: userId,
-				type: "like",
-				targetType: "Track",
-				targetId: track._id,
-			}).catch((e) => console.error("[Notification] like:", e.message));
+		// Count only changes if the like list really changed
+		if (result.modifiedCount) {
+			await Track.updateOne(
+				{ _id: track._id },
+				{ $inc: { likeCount: isLiked ? -1 : 1 } },
+			);
 		}
-		res.status(200).json({
-			success: true,
-			message: isLiked ? "Unliked" : "Liked",
-			liked: !isLiked,
-		});
 	} catch (error) {
 		res.status(500).json({ success: false, message: error.message });
 	}

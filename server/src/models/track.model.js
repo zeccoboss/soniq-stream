@@ -54,6 +54,7 @@ const trackSchema = new Schema(
 			trim: true,
 		},
 		playCount: { type: Number, default: 0 },
+		likeCount: { type: Number, default: 0, min: 0 },
 	},
 	{
 		timestamps: true,
@@ -73,6 +74,7 @@ trackSchema.index({ user: 1, createdAt: -1 });
 // Search optimization
 trackSchema.index({ artist: 1 });
 trackSchema.index({ genre: 1 });
+trackSchema.index({ visibility: 1, likeCount: -1, _id: -1 }); // "top tracks" paging
 
 const TrackModel = mongoose.model("Track", trackSchema);
 module.exports = TrackModel;

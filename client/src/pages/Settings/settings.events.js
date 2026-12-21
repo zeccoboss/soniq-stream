@@ -109,6 +109,12 @@ export const settingsEvents = (
 	};
 
 	const handleDeleteAccount = async () => {
+		const password = root.querySelector("#settings-delete-password")?.value ?? "";
+		if (!password.trim()) {
+			toast({ message: "Enter your password to continue", type: "warning" });
+			return;
+		}
+
 		if (networkHandler.getStatus() === "offline") {
 			toast({
 				message: "Internet connection required to delete account.",
@@ -128,7 +134,7 @@ export const settingsEvents = (
 			onConfirm: async () => {
 				try {
 					await setState("loading");
-					await meService.deleteAccount(store.auth.user?.uuid);
+					await meService.deleteAccount(store.auth.user?.uuid, password);
 					store.clearAll();
 					hideModal();
 					toast({
@@ -138,6 +144,11 @@ export const settingsEvents = (
 					router.replace("/auth/login");
 				} catch (err) {
 					console.error("Delete account error:", err);
+					if (err?.status === 401) {
+						await setState("content");
+						toast({ message: "Incorrect password", type: "error" });
+						return;
+					}
 					toast({
 						message:
 							"Failed to delete account: " +

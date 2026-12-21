@@ -11,11 +11,23 @@ const { deleteObject, BUCKETS } = require("../s3.service");
 
 /**
  * Permanently removes a user and everything that hangs off them.
- * Permission checks (owner/admin, last-admin) are the CALLER's job.
+ * Permission checks (owner/admin, last-admin, password) are the CALLER's job.
+ * Safe to retry: the account document is deleted last, and every step is idempotent.
  * @param {Object} user - a Mongoose User doc (needs at least _id)
  */
 const removeUser = async (user) => {
 	const userId = user._id;
+
+	// 0. Their likes on other people's tracks: take them back out of likeCount,
+	//    then clear the list so a retry can never subtract twice.
+	const mine = await User.findById(userId).select("likedTracksIds").lean();
+	if (mine?.likedTracksIds?.length) {
+		await Track.updateMany(
+			{ _id: { $in: mine.likedTracksIds }, likeCount: { $gt: 0 } },
+			{ $inc: { likeCount: -1 } },
+		);
+		await User.updateOne({ _id: userId }, { $set: { likedTracksIds: [] } });
+	}
 
 	// 1. Tracks: storage, covers, likes, playlist entries, comments (shared logic)
 	const tracks = await Track.find({ user: userId });

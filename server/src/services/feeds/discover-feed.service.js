@@ -1,5 +1,6 @@
 const TrackModel = require("../../models/track.model");
 const { toTrackPayload } = require("../../helpers/feed-transformers.helper");
+const { getSectionPage } = require("./sections-feed.service");
 
 const IMAGE_POPULATE = {
 	path: "cover",
@@ -23,18 +24,22 @@ const getDiscoverFeed = async ({ limit = 10 }) => {
 			.populate(IMAGE_POPULATE)
 			.lean({ virtuals: true });
 
-	const [newUploads, trending, topTracks, popular] = await Promise.all([
-		fetchTracks({ createdAt: -1 }), // Newest
-		fetchTracks({ playCount: -1 }), // Trending by plays
-		fetchTracks({ likeCount: -1 }), // Top by likes
-		fetchTracks({ playCount: -1 }), // Assuming this was meant to be another metric or sorted differently
+	const [newPage, topPage, trending, popular] = await Promise.all([
+		getSectionPage({ key: "new", limit: queryLimit }),
+		getSectionPage({ key: "top", limit: queryLimit }),
+		fetchTracks({ playCount: -1 }),
+		fetchTracks({ playCount: -1 }),
 	]);
 
 	return {
-		newUploads: await Promise.all(newUploads.map(toTrackPayload)),
+		newUploads: newPage.items,
 		trending: await Promise.all(trending.map(toTrackPayload)),
-		topTracks: await Promise.all(topTracks.map(toTrackPayload)),
+		topTracks: topPage.items,
 		popular: await Promise.all(popular.map(toTrackPayload)),
+		cursors: {
+			newUploads: newPage.nextCursor,
+			topTracks: topPage.nextCursor,
+		},
 	};
 };
 

@@ -66,11 +66,12 @@ export class BaseService {
 	/**
 	 * Standard DELETE request
 	 */
-	async delete(url, { params = {}, signal } = {}) {
+	async delete(url, { params = {}, signal, data } = {}) {
 		try {
 			const res = await apiClient.delete(url, {
 				params: this._cleanParams(params),
 				signal,
+				data,
 			});
 
 			return res.data;

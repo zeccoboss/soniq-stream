@@ -278,6 +278,7 @@ const updateUser = async (req, res) => {
 
 // ── DELETE /users/:uuid ────────────────────────────────────────────────────────
 // ── DELETE /users/:uuid ────────────────────────────────────────────────────────
+// ── DELETE /users/:uuid ────────────────────────────────────────────────────────
 const deleteUser = async (req, res) => {
 	try {
 		const { uuid } = req.params;
@@ -295,6 +296,28 @@ const deleteUser = async (req, res) => {
 			return res
 				.status(404)
 				.json({ success: false, message: "User not found" });
+		}
+
+		// Self-deletion needs the owner's password. Admins deleting someone else are
+		// already JWT + role gated. OAuth accounts have no usable password (random hash).
+		if (isOwner) {
+			const actor = await UserModel.findById(req.user._id).select(
+				"password authProviders",
+			);
+			const isOAuthOnly = (actor?.authProviders?.length ?? 0) > 0;
+
+			if (!isOAuthOnly) {
+				const { password } = req.body ?? {};
+				const passwordMatches =
+					typeof password === "string" &&
+					actor?.password &&
+					(await bcrypt.compare(password, actor.password));
+				if (!passwordMatches) {
+					return res
+						.status(401)
+						.json({ success: false, message: "Incorrect password" });
+				}
+			}
 		}
 
 		// Admin accounts: only the owner can delete themselves, and never the last admin
