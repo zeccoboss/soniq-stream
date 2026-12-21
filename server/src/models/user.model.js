@@ -46,8 +46,11 @@ const userSchema = new Schema(
 		},
 		genres: {
 			type: [String],
-			validate: [genreLimit, "You must select between 1 and 5 genres."],
-			required: true,
+			default: [],
+			validate: {
+				validator: (genres) => genres.length <= 5,
+				message: "You can select a maximum of 5 genres.",
+			},
 		},
 		termsAccepted: {
 			type: Boolean,
