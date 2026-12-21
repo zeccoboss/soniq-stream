@@ -641,6 +641,34 @@
 	flex-direction: column;
 	gap: 6px;
 }
+.home-top-rail {
+	gap: 8px;
+	scroll-snap-type: x proximity;
+}
+.home-track-card--compact {
+	width: 112px;
+	gap: 8px;
+}
+.home-track-card--compact .home-track-card-cover {
+	width: 112px;
+	height: auto;
+	aspect-ratio: 1;
+	border-radius: 12px;
+}
+.home-card-like {
+	position: absolute;
+	right: 6px;
+	bottom: 6px;
+	width: 30px;
+	height: 30px;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.35);
+	backdrop-filter: blur(10px);
+	color: #fff;
+	cursor: pointer;
+}
+.home-card-like.is-liked { color: hsl(350, 85%, 60%); }
 .home-track-card-cover {
 	width: 128px;
 	height: 128px;
@@ -882,6 +910,8 @@
 	flex-basis: 100%;
 }
 @media (min-width: 1024px) {
+	.home-track-card--compact { width: 128px; }
+	.home-track-card--compact .home-track-card-cover { width: 128px; }
 	.home-pager-page {
 		flex-basis: calc(50% - 6px);
 	}

@@ -179,8 +179,8 @@ export const homeEvents = (
 				const likeButton = e.target.closest("[data-track-like]");
 				if (likeButton) {
 					e.stopPropagation();
-					const row = likeButton.closest(".home-track-row");
-					const uuid = row?.dataset.uuid;
+					const trackElement = likeButton.closest("[data-uuid]");
+					const uuid = trackElement?.dataset.uuid;
 					if (!uuid) return;
 					if (!store.auth.isLoggedIn) {
 						toast({ message: "Log in to like tracks", type: "info" });
@@ -196,7 +196,7 @@ export const homeEvents = (
 					if (!track) return;
 					const setLiked = (liked) => {
 						track.isLiked = liked;
-						root.querySelectorAll(`.home-track-row[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => {
+						root.querySelectorAll(`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => {
 							button.classList.toggle("is-liked", liked);
 							button.setAttribute("aria-pressed", String(liked));
 							const icon = button.querySelector("i");
@@ -207,7 +207,7 @@ export const homeEvents = (
 					const previous = !!track.isLiked;
 					setLiked(!previous);
 					pendingLikes.add(uuid);
-					root.querySelectorAll(`.home-track-row[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = true; });
+					root.querySelectorAll(`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = true; });
 					trackService.toggleLike(uuid).then((res) => {
 						if (typeof res?.liked === "boolean") setLiked(res.liked);
 					}).catch(() => {
@@ -215,7 +215,7 @@ export const homeEvents = (
 						toast({ message: "Couldn't update your likes.", type: "error" });
 					}).finally(() => {
 						pendingLikes.delete(uuid);
-						root.querySelectorAll(`.home-track-row[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = false; });
+						root.querySelectorAll(`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = false; });
 					});
 					return;
 				}
