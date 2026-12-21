@@ -50,7 +50,7 @@ const issueTokensAndRedirect = async (user, res) => {
 
 	res.cookie("jwt", refreshToken, cookieOptions);
 	res.redirect(
-		`${process.env.OAUTH_SUCCESS_REDIRECT}?accessToken=${accessToken}`,
+		`${process.env.OAUTH_SUCCESS_REDIRECT}&accessToken=${accessToken}`,
 	);
 };
 
