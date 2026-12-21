@@ -6,7 +6,10 @@ import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { bindAdminSearch } from "./admin.helpers.js";
 
 /** Shared interaction layer for desktop and mobile admin views. */
-export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) => {
+export const adminEvents = (
+	root,
+	{ state, setState, loadMore, refreshAdmin, searchTab, queries },
+) => {
 	// AdminPage replaces children in the same root on each render.
 	root?.__adminEventCleanup?.();
 	if (!root) return;
@@ -15,10 +18,12 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 	let updatedAt = null;
 	const updateLabel = () => {
 		const label = root.querySelector("[data-refresh-label]");
-		if (!label || !updatedAt) return;
-		const mins = Math.floor((Date.now() - updatedAt) / 60000);
+		if (!label || !root.__updatedAt) return;
+		const mins = Math.floor((Date.now() - root.__updatedAt) / 60000);
 		label.textContent = mins ? `Updated ${mins}m ago` : "Updated just now";
 	};
+	updateLabel(); // a re-render wipes the label, so restore it
+
 	let refreshTimer = null;
 	const refresh = async () => {
 		hideModal();
@@ -40,11 +45,18 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			onConfirm: async () => {
 				try {
 					const result = await action();
-					toast({ message: typeof successMessage === "function" ? successMessage(result) : successMessage, type: "success" });
+					toast({
+						message:
+							typeof successMessage === "function"
+								? successMessage(result)
+								: successMessage,
+						type: "success",
+					});
 					await refresh();
 				} catch (error) {
 					toast({
-						message: error?.message ?? "That action could not be completed.",
+						message:
+							error?.message ?? "That action could not be completed.",
 						type: "error",
 					});
 					hideModal();
@@ -61,14 +73,19 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			try {
 				const error = await refreshAdmin?.();
 				if (error) throw error;
-				updatedAt = Date.now();
+				root.__updatedAt = Date.now();
 				updateLabel();
-				if (refreshTimer) clearInterval(refreshTimer);
-				refreshTimer = setInterval(updateLabel, 30000);
+				if (!root.__refreshTimer)
+					root.__refreshTimer = setInterval(updateLabel, 30000);
 			} catch (error) {
-				toast({ message: error?.message ?? "Could not refresh admin data.", type: "error" });
+				toast({
+					message: error?.message ?? "Could not refresh admin data.",
+					type: "error",
+				});
 			} finally {
-				const currentButton = root.querySelector('[data-action="refresh-admin"]');
+				const currentButton = root.querySelector(
+					'[data-action="refresh-admin"]',
+				);
 				currentButton && (currentButton.disabled = false);
 				currentButton?.querySelector("i")?.classList.remove("spinning");
 			}
@@ -83,24 +100,63 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			} catch (error) {
 				button.disabled = false;
 				button.textContent = "Load more";
-				toast({ message: error?.message ?? "Could not load more items.", type: "error" });
+				toast({
+					message: error?.message ?? "Could not load more items.",
+					type: "error",
+				});
 			}
 		},
 		"open-row-menu": (_uuid, _targetType, _reportUuid, button) => {
 			const { kind, uuid, verified, banned } = button.dataset;
 			if (!uuid || !["user", "track"].includes(kind)) return;
-			const actions = kind === "user"
-				? [
-					{ label: "View profile", icon: "bi-person", onClick: () => handlers["view-user"](uuid) },
-					...(verified === "false" ? [{ label: "Verify email", icon: "bi-patch-check", onClick: () => handlers["verify-user"](uuid) }] : []),
-					{ label: banned === "true" ? "Unban" : "Ban", icon: banned === "true" ? "bi-check-circle" : "bi-slash-circle", onClick: () => handlers[banned === "true" ? "unban" : "ban"](uuid) },
-					{ label: "Delete", icon: "bi-trash", onClick: () => handlers["delete-user"](uuid) },
-				]
-				: [
-					{ label: "Play", icon: "bi-play", onClick: () => handlers["play-track"](uuid) },
-					{ label: "Remove", icon: "bi-trash", onClick: () => handlers["remove-track"](uuid) },
-				];
-			showActionSheet({ title: kind === "user" ? "User actions" : "Track actions", actions });
+			const actions =
+				kind === "user"
+					? [
+							{
+								label: "View profile",
+								icon: "bi-person",
+								onClick: () => handlers["view-user"](uuid),
+							},
+							...(verified === "false"
+								? [
+										{
+											label: "Verify email",
+											icon: "bi-patch-check",
+											onClick: () => handlers["verify-user"](uuid),
+										},
+									]
+								: []),
+							{
+								label: banned === "true" ? "Unban" : "Ban",
+								icon:
+									banned === "true"
+										? "bi-check-circle"
+										: "bi-slash-circle",
+								onClick: () =>
+									handlers[banned === "true" ? "unban" : "ban"](uuid),
+							},
+							{
+								label: "Delete",
+								icon: "bi-trash",
+								onClick: () => handlers["delete-user"](uuid),
+							},
+						]
+					: [
+							{
+								label: "Play",
+								icon: "bi-play",
+								onClick: () => handlers["play-track"](uuid),
+							},
+							{
+								label: "Remove",
+								icon: "bi-trash",
+								onClick: () => handlers["remove-track"](uuid),
+							},
+						];
+			showActionSheet({
+				title: kind === "user" ? "User actions" : "Track actions",
+				actions,
+			});
 		},
 		"view-user": (userId) => {
 			if (userId) router.navigate(`/profile?identifier=${userId}`);
@@ -109,7 +165,8 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			if (!uuid) return;
 			runConfirmedAction({
 				title: "Verify this user's email?",
-				message: "They will be able to sign in without confirming their email.",
+				message:
+					"They will be able to sign in without confirming their email.",
 				confirmLabel: "Verify",
 				type: "success",
 				successMessage: (result) => result?.message ?? "User verified.",
@@ -120,7 +177,8 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			if (!userId) return;
 			runConfirmedAction({
 				title: "Ban this user?",
-				message: "They will not be able to sign in until they are unbanned.",
+				message:
+					"They will not be able to sign in until they are unbanned.",
 				confirmLabel: "Ban user",
 				type: "danger",
 				successMessage: "User banned.",
@@ -142,7 +200,8 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			if (!userId) return;
 			runConfirmedAction({
 				title: "Delete this user?",
-				message: "This permanently deletes the account and cannot be undone.",
+				message:
+					"This permanently deletes the account and cannot be undone.",
 				confirmLabel: "Delete user",
 				type: "danger",
 				successMessage: "User deleted.",
@@ -150,7 +209,11 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			});
 		},
 		"play-track": (trackId) => {
-			if (trackId) toast({ message: "Track playback from Admin is not available yet.", type: "info" });
+			if (trackId)
+				toast({
+					message: "Track playback from Admin is not available yet.",
+					type: "info",
+				});
 		},
 		"remove-track": (trackId) => {
 			if (!trackId) return;
@@ -164,16 +227,22 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 			});
 		},
 		"view-report": (reportId) => {
-			if (reportId) toast({ message: "Report details are not available yet.", type: "info" });
+			if (reportId)
+				toast({
+					message: "Report details are not available yet.",
+					type: "info",
+				});
 		},
 		"dismiss-report": (reportId) => {
 			if (!reportId) return;
 			runConfirmedAction({
 				title: "Dismiss this report?",
-				message: "This marks the report as dismissed without removing content.",
+				message:
+					"This marks the report as dismissed without removing content.",
 				confirmLabel: "Dismiss report",
 				successMessage: "Report dismissed.",
-				action: () => adminService.updateReportStatus(reportId, "dismissed"),
+				action: () =>
+					adminService.updateReportStatus(reportId, "dismissed"),
 			});
 		},
 		"remove-reported": (targetId, targetType, reportId) => {
@@ -185,7 +254,10 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 						? () => adminService.deleteUser(targetId)
 						: null;
 			if (!remove) {
-				toast({ message: "This report has no removable target.", type: "warning" });
+				toast({
+					message: "This report has no removable target.",
+					type: "warning",
+				});
 				return;
 			}
 			runConfirmedAction({
@@ -197,9 +269,16 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 				action: async () => {
 					await remove();
 					try {
-						if (reportId) await adminService.updateReportStatus(reportId, "resolved");
+						if (reportId)
+							await adminService.updateReportStatus(
+								reportId,
+								"resolved",
+							);
 					} catch (error) {
-						console.error("[Admin] Could not resolve report after content removal:", error);
+						console.error(
+							"[Admin] Could not resolve report after content removal:",
+							error,
+						);
 					}
 				},
 			});
@@ -222,22 +301,80 @@ export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) =
 	if (state === "content") {
 		root.addEventListener("click", handleActionClick);
 		[
-			["#admin-user-search, #admin-mob-user-search", "#admin-users-list, #admin-mob-users-list", ".admin-user-row", "users"],
-			["#admin-track-search, #admin-mob-track-search", "#admin-tracks-list, #admin-mob-tracks-list", ".admin-track-row", "tracks"],
-		].forEach(([inputSelector, listSelector, rowSelector, label]) => {
-			searchCleanups.push(
-				bindAdminSearch({
-					input: root.querySelector(inputSelector),
-					list: root.querySelector(listSelector),
-					rowSelector,
-					label,
-				}),
-			);
+			{
+				tab: "users",
+				input: "#admin-user-search, #admin-mob-user-search",
+				list: "#admin-users-list, #admin-mob-users-list",
+				row: ".admin-user-row",
+			},
+			{
+				tab: "tracks",
+				input: "#admin-track-search, #admin-mob-track-search",
+				list: "#admin-tracks-list, #admin-mob-tracks-list",
+				row: ".admin-track-row",
+			},
+		].forEach(({ tab, input: inputSel, list: listSel, row }) => {
+			const input = root.querySelector(inputSel);
+			const list = root.querySelector(listSel);
+			if (!input || !list) return;
+
+			const q = queries?.[tab] ?? "";
+			input.value = q; // render rebuilt the input, so put the active query back
+
+			if (q && !list.querySelector(row)) {
+				const empty = document.createElement("p");
+				empty.className = "admin-search-empty";
+				empty.textContent = `No ${tab} match “${q}”.`; // textContent, never innerHTML
+				list.insertAdjacentElement("afterend", empty);
+			}
+
+			let timer = null;
+			const run = () => {
+				const value = input.value.trim();
+				if (value === (queries?.[tab] ?? "")) return;
+				searchTab(tab, value)
+					.then(() => {
+						const fresh = root.querySelector(inputSel);
+						if (fresh && fresh !== input) {
+							fresh.focus();
+							fresh.setSelectionRange(
+								fresh.value.length,
+								fresh.value.length,
+							);
+						}
+					})
+					.catch((e) =>
+						toast({
+							message: e?.message ?? "Search failed.",
+							type: "error",
+						}),
+					);
+			};
+			const onInput = () => {
+				clearTimeout(timer);
+				timer = setTimeout(run, 350);
+			};
+			const onKeyDown = (e) => {
+				if (e.key !== "Escape" || !input.value) return;
+				input.value = "";
+				clearTimeout(timer);
+				run();
+			};
+			input.addEventListener("input", onInput);
+			input.addEventListener("keydown", onKeyDown);
+			searchCleanups.push(() => {
+				clearTimeout(timer);
+				input.removeEventListener("input", onInput);
+				input.removeEventListener("keydown", onKeyDown);
+			});
 		});
 	}
 
-	const retryButton = root.querySelector("#admin-retry-btn, #admin-mob-retry-btn");
-	if (state === "error" && retryButton) retryButton.addEventListener("click", handleRetryClick);
+	const retryButton = root.querySelector(
+		"#admin-retry-btn, #admin-mob-retry-btn",
+	);
+	if (state === "error" && retryButton)
+		retryButton.addEventListener("click", handleRetryClick);
 
 	root.__adminEventCleanup = () => {
 		if (refreshTimer) clearInterval(refreshTimer);

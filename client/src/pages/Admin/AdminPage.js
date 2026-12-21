@@ -25,12 +25,21 @@ const normalizeTrack = (track) => ({
 });
 const normalizeReport = (report) => ({
 	...report,
-	reportedBy: report?.reportedBy?.username ?? report?.reportedBy ?? "Deleted user",
+	reportedBy:
+		report?.reportedBy?.username ?? report?.reportedBy ?? "Deleted user",
 	targetUuid: report?.targetUuid ?? report?.targetId?.uuid ?? "",
-	targetType: String(report?.targetType ?? report?.target?.type ?? "").toLowerCase(),
+	targetType: String(
+		report?.targetType ?? report?.target?.type ?? "",
+	).toLowerCase(),
 });
 const normalizeItems = (tab, items = []) =>
-	items.map(tab === "users" ? normalizeUser : tab === "tracks" ? normalizeTrack : normalizeReport);
+	items.map(
+		tab === "users"
+			? normalizeUser
+			: tab === "tracks"
+				? normalizeTrack
+				: normalizeReport,
+	);
 
 /**
  * AdminPage — Admin control panel orchestrator
@@ -88,14 +97,14 @@ const AdminPage = async (ctx) => {
 	const render = async () => {
 		if (!isMounted) return;
 		const view = await UI({ state, ctx, data });
-		root.replaceChildren(view);
 		adminEvents(root, {
 			state,
 			setState,
 			ctx,
-			loadMore, // exposed so tab views can page beyond the initial cursor
+			loadMore,
 			refreshAdmin,
 			searchTab,
+			queries,
 		});
 	};
 
@@ -125,9 +134,17 @@ const AdminPage = async (ctx) => {
 			const { signal } = controller ?? {};
 			const fetchers = {
 				users: () =>
-					adminService.getUsers({ cursor: bucket.nextCursor, q: queries.users, signal }),
+					adminService.getUsers({
+						cursor: bucket.nextCursor,
+						q: queries.users,
+						signal,
+					}),
 				tracks: () =>
-					adminService.getTracks({ cursor: bucket.nextCursor, q: queries.tracks, signal }),
+					adminService.getTracks({
+						cursor: bucket.nextCursor,
+						q: queries.tracks,
+						signal,
+					}),
 				reports: () =>
 					adminService.getReports({ cursor: bucket.nextCursor, signal }),
 			};
@@ -153,22 +170,31 @@ const AdminPage = async (ctx) => {
 		data[tab] = { list: [], nextCursor: null, hasNextPage: false };
 		const version = ++requestVersions[tab];
 		try {
-			const res = tab === "users"
-				? await adminService.getUsers({ q: queries.users })
-				: await adminService.getTracks({ q: queries.tracks });
+			const res =
+				tab === "users"
+					? await adminService.getUsers({ q: queries.users })
+					: await adminService.getTracks({ q: queries.tracks });
 			if (!isMounted || version !== requestVersions[tab]) return;
-			data[tab] = { list: normalizeItems(tab, res?.data), nextCursor: res?.nextCursor ?? null, hasNextPage: res?.hasNextPage ?? false };
+			data[tab] = {
+				list: normalizeItems(tab, res?.data),
+				nextCursor: res?.nextCursor ?? null,
+				hasNextPage: res?.hasNextPage ?? false,
+			};
 			await render();
 		} catch (error) {
 			if (version === requestVersions[tab] && isMounted) throw error;
 		} finally {
-			if (version === requestVersions[tab]) root.querySelector(`#admin-${tab}-list, #admin-mob-${tab}-list`)?.classList.remove("is-loading");
+			if (version === requestVersions[tab])
+				root
+					.querySelector(`#admin-${tab}-list, #admin-mob-${tab}-list`)
+					?.classList.remove("is-loading");
 		}
 	};
 
 	const refreshAdmin = async () => {
 		const tab = ctx?.query?.tab ?? "overview";
-		if (tab !== "overview") data[tab] = { list: [], nextCursor: null, hasNextPage: false };
+		if (tab !== "overview")
+			data[tab] = { list: [], nextCursor: null, hasNextPage: false };
 		return loadData();
 	};
 
@@ -208,8 +234,13 @@ const AdminPage = async (ctx) => {
 
 				data.platformStats = overview.stats ?? {};
 				data.recentUsers = (overview.recentUsers ?? []).map(normalizeUser);
-				data.recentTracks = (overview.recentTracks ?? []).map(normalizeTrack);
-				data.recentReports = normalizeItems("reports", overview.recentReports);
+				data.recentTracks = (overview.recentTracks ?? []).map(
+					normalizeTrack,
+				);
+				data.recentReports = normalizeItems(
+					"reports",
+					overview.recentReports,
+				);
 				data.users = { list: [], nextCursor: null, hasNextPage: false };
 				data.tracks = { list: [], nextCursor: null, hasNextPage: false };
 				data.reports = { list: [], nextCursor: null, hasNextPage: false };
@@ -217,14 +248,15 @@ const AdminPage = async (ctx) => {
 				// Individual tabs fetch their own full, paginated dataset on demand
 				const fetchers = {
 					users: () => adminService.getUsers({ q: queries.users, signal }),
-					tracks: () => adminService.getTracks({ q: queries.tracks, signal }),
+					tracks: () =>
+						adminService.getTracks({ q: queries.tracks, signal }),
 					reports: () => adminService.getReports({ signal }),
 				};
 
 				const res = await fetchers[tab]?.();
 				if (res) {
 					data[tab] = {
-					list: normalizeItems(tab, res.data),
+						list: normalizeItems(tab, res.data),
 						nextCursor: res.nextCursor ?? null,
 						hasNextPage: res.hasNextPage ?? false,
 					};
