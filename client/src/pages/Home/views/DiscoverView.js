@@ -212,14 +212,13 @@ export const DiscoverView = (data = {}, isMobile = false) => {
 				!hasContent
 					? discoverEmptyState()
 					: `
-					${trendingSection(trending)}
-					${newUploadsSection(newUploads)}
-					${topTracksSection(topTracks)}
-					<!-- Playlists + Artists rails go here -->
 					<div class="home-genre-row-wrap">
 						${sectionHead("Browse Genres", "home-see-all-genres")}
 						${genreCardRow(genres)}
 					</div>
+					${trendingSection(trending)}
+					${newUploadsSection(newUploads)}
+					${topTracksSection(topTracks)}
 				`
 			}
 		</div>
