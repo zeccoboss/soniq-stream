@@ -9,10 +9,11 @@ const {
 	getSection,
 } = require("../../controllers/users/feeds.controller");
 
-router.get("/discover", getDiscover);
-router.get("/explore", getExplore);
-router.get("/sections/:key", getSection);
+router.get("/discover", optionalJWT, getDiscover);
+router.get("/explore", optionalJWT, getExplore);
+router.get("/sections/:key", optionalJWT, getSection);
 router.get("/for-you", optionalJWT, getForYou);
+
 // verifyJWT;
 
 module.exports = router;

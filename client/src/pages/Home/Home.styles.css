@@ -512,8 +512,8 @@
 .home-genre-card {
 	scroll-snap-align: start;
 	flex-shrink: 0;
-	width: 120px;
-	height: 84px;
+	width: 104px;
+	height: 72px;
 	border-radius: 16px;
 	display: flex;
 	flex-direction: column;
@@ -644,7 +644,7 @@
 	gap: 6px;
 }
 .home-top-rail {
-	gap: 8px;
+	gap: 10px;
 	scroll-snap-type: x proximity;
 }
 .home-track-card--compact {
@@ -671,6 +671,33 @@
 	cursor: pointer;
 }
 .home-card-like.is-liked { color: hsl(350, 85%, 60%); }
+.home-top-rail .home-track-card--compact {
+	flex: 0 0 104px;
+	width: 104px;
+}
+.home-section .home-top-rail .home-track-card--compact {
+	flex: 0 0 104px;
+	width: 104px;
+}
+.home-top-rail .home-track-card--compact .home-track-card-cover {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+}
+.home-section .home-top-rail .home-track-card--compact .home-track-card-cover {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+}
+.home-top-rail .home-card-title { font-size: 0.74rem; }
+.home-top-rail .home-card-artist { font-size: 0.66rem; }
+.home-top-rail .home-card-like {
+	width: 26px;
+	height: 26px;
+	right: 5px;
+	bottom: 5px;
+	font-size: 0.8rem;
+}
 .home-track-card-cover {
 	width: 128px;
 	height: 128px;
@@ -912,7 +939,15 @@
 	flex-basis: 100%;
 }
 @media (min-width: 720px) {
-	.home-genre-card { width: 140px; height: 96px; }
+	.home-genre-card { width: 120px; height: 82px; }
+	.home-top-rail .home-track-card--compact {
+		flex: 0 0 120px;
+		width: 120px;
+	}
+	.home-section .home-top-rail .home-track-card--compact {
+		flex: 0 0 120px;
+		width: 120px;
+	}
 	.home-track-card--compact { width: 128px; }
 	.home-track-card--compact .home-track-card-cover { width: 128px; }
 	.home-pager-page {

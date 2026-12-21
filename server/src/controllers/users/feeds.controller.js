@@ -6,6 +6,7 @@ const {
 	getLibraryFeed,
 	getFollowingFeed,
 } = require("../../services/feeds");
+const { markLiked } = require("../../helpers/mark-liked.helper");
 
 const {
 	getSectionPage,
@@ -18,6 +19,8 @@ const getSection = async (req, res) => {
 			limit: req.query.limit,
 			cursor: req.query.cursor,
 		});
+
+		await markLiked(req.user?._id, data.items);
 		return res.status(200).json({ success: true, ...data });
 	} catch (err) {
 		if (err.status === 400) {
@@ -37,6 +40,14 @@ const getDiscover = async (req, res) => {
 			limit: req.query.limit,
 		});
 
+		await markLiked(
+			req.user?._id,
+			data.newUploads,
+			data.trending,
+			data.topTracks,
+			data.popular,
+		);
+
 		return res.status(200).json({
 			success: true,
 			...data,
@@ -53,6 +64,7 @@ const getDiscover = async (req, res) => {
 
 const getExplore = async (req, res) => {
 	const data = await getExploreFeed(req.query);
+	await markLiked(req.user?._id, data.newThisWeek, data.trendingTracks);
 	res.json({
 		success: true,
 		...data,
