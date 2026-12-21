@@ -116,6 +116,24 @@ const trackRow = (track, index) => `
 	</div>
 `;
 
+// ── Track pager (five rows per horizontal page) ──────────────
+const trackPager = (tracks = [], { id }) => {
+	const pages = [];
+	for (let start = 0; start < tracks.length; start += 5) {
+		pages.push(`
+			<div class="home-pager-page">
+				${tracks.slice(start, start + 5).map((t, rowIndex) => trackRow(t, start + rowIndex)).join("")}
+			</div>
+		`);
+	}
+
+	return `
+		<div class="home-pager" id="${id}">
+			<div class="home-pager-track">${pages.join("")}</div>
+		</div>
+	`;
+};
+
 // ── Track card (horizontal scroll card) ─────────────────────
 const trackCard = (track) => `
 	<div class="home-track-card" data-uuid="${track.uuid ?? ""}">
@@ -143,9 +161,7 @@ const newUploadsSection = (tracks = []) => {
 	return `
 		<section class="home-sec" id="home-new-upload">
 			${sectionHead("New upload", "home-see-all-upload")}
-			<div class="home-track-list" id="home-upload-list">
-				${tracks.map((t, i) => trackRow(t, i)).join("")}
-			</div>
+			${trackPager(tracks, { id: "home-upload-pager" })}
 		</section>
 	`;
 };
@@ -169,9 +185,7 @@ const topTracksSection = (tracks = []) => {
 	return `
 		<section class="home-sec" id="home-top-tracks">
 			${sectionHead("Top Tracks", "home-see-all-top")}
-			<div class="home-track-list" id="home-top-list">
-				${tracks.map((t, i) => trackRow(t, i)).join("")}
-			</div>
+			${trackPager(tracks, { id: "home-top-pager" })}
 		</section>
 	`;
 };

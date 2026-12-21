@@ -170,7 +170,7 @@ export const homeEvents = (
 	// Delegated on the scroll containers so new content from
 	// genre filtering is also covered without re-attaching
 	root
-		.querySelectorAll(".home-track-list, .home-hscroll, .home-mob-scroll")
+		.querySelectorAll(".home-track-list, .home-pager, .home-hscroll, .home-mob-scroll")
 		.forEach((container) => {
 			container.addEventListener("click", (e) => {
 				// Track row
