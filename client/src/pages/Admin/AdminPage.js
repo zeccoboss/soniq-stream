@@ -97,6 +97,7 @@ const AdminPage = async (ctx) => {
 	const render = async () => {
 		if (!isMounted) return;
 		const view = await UI({ state, ctx, data });
+		root.replaceChildren(view);
 		adminEvents(root, {
 			state,
 			setState,
@@ -107,7 +108,6 @@ const AdminPage = async (ctx) => {
 			queries,
 		});
 	};
-
 	// const render = async () => {
 	// 	if (!isMounted) return;
 	// 	const view = await UI({ state, ctx, data });

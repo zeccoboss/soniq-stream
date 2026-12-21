@@ -16,6 +16,23 @@ export const registerEvents = (
 	root,
 	{ step, draft, saveDraft, clearDraft, goToStep },
 ) => {
+	root.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" || !event.target.matches("input, select")) return;
+		event.preventDefault();
+		// Sync current controls before validation because draft persistence is debounced.
+		root.querySelectorAll(".reg-input").forEach((input) => {
+			const key = getKeyFromId(input.id);
+			if (key) saveDraft({ [key]: input.value.trim() });
+		});
+		if (step === 2) {
+			const password = root.querySelector("#reg-pwd, #reg-mob-pwd")?.value.trim();
+			const confirm = root.querySelector("#reg-pwd-confirm, #reg-mob-pwd-confirm")?.value.trim();
+			if (password) saveDraft({ password });
+			if (confirm) saveDraft({ passwordConfirm: confirm });
+		}
+		root.querySelector("#reg-next-1, #reg-mob-next-1, #reg-next-2, #reg-mob-next-2, #reg-submit, #reg-mob-submit")?.click();
+	});
+
 	const clearFieldHighlights = () => {
 		root
 			.querySelectorAll(

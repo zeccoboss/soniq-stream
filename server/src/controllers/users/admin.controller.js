@@ -83,8 +83,8 @@ const getUsers = async (req, res) => {
 // @route GET /api/v1/admin/tracks
 const getTracks = async (req, res) => {
 	try {
-		const { limit, cursor, order } = req.query;
-		const result = await getTracksFeed({ limit, cursor, order });
+		const { limit, cursor, order, q } = req.query;
+		const result = await getTracksFeed({ limit, cursor, order, q });
 		res.json({ success: true, ...result });
 	} catch (error) {
 		console.error("[Admin] getTracks:", error);

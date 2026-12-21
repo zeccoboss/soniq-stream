@@ -38,6 +38,11 @@ export const loginEvents = async (root, { render }) => {
 	const submitBtn = root.querySelector(
 		"#login-submit-btn, #login-mob-submit-btn",
 	);
+	root.addEventListener("keydown", (e) => {
+		if (e.key !== "Enter" || !e.target.matches("#login-identifier, #login-pwd")) return;
+		e.preventDefault();
+		submitBtn?.click();
+	});
 	submitBtn?.addEventListener("click", async (e) => {
 		e.preventDefault();
 
