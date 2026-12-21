@@ -92,27 +92,14 @@ const genreCardRow = (genres = []) => `
 // ── Track row item (vertical list) ──────────────────────────
 const trackRow = (track, index) => `
 	<div class="home-track-row" data-uuid="${track.uuid ?? ""}" data-index="${index}">
-		<span class="home-track-num">${index + 1}</span>
 		<div class="home-track-cover">
 			${coverImg(track.cover, track.title)}
 		</div>
 		<div class="home-track-meta">
 			<span class="home-track-title">${track.title}</span>
 			<span class="home-track-artist">${track.artist}</span>
-			${
-				track.genre
-					? `<div class="home-track-tags">
-						<span class="home-track-tag">${track.genre.toUpperCase()}</span>
-					</div>`
-					: ""
-			}
 		</div>
-		<div class="home-track-actions">
-			<span class="home-track-dur">${formatTrackDuration(track.duration)}</span>
-			<button class="home-track-more" aria-label="More options">
-				<i class="bi bi-three-dots-vertical"></i>
-			</button>
-		</div>
+		<button class="home-track-like ${track.isLiked ? "is-liked" : ""}" data-track-like aria-label="Like" aria-pressed="${!!track.isLiked}"><i class="bi ${track.isLiked ? "bi-heart-fill" : "bi-heart"}"></i></button>
 	</div>
 `;
 
@@ -121,7 +108,7 @@ const trackPager = (tracks = [], { id }) => {
 	const pages = [];
 	for (let start = 0; start < tracks.length; start += 5) {
 		pages.push(`
-			<div class="home-pager-page">
+			<div class="home-pager-page${start + 5 >= tracks.length ? " home-pager-page--last" : ""}">
 				${tracks.slice(start, start + 5).map((t, rowIndex) => trackRow(t, start + rowIndex)).join("")}
 			</div>
 		`);

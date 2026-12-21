@@ -3,6 +3,9 @@ import { store } from "@zecco/store/index.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { showModal } from "@zecco/components/Modal/Modal.js";
+import { trackService } from "@zecco/services/api/track.service.js";
+
+const pendingLikes = new Set();
 
 /**
  * homeEvents — Home page interaction layer
@@ -173,6 +176,49 @@ export const homeEvents = (
 		.querySelectorAll(".home-track-list, .home-pager, .home-hscroll, .home-mob-scroll")
 		.forEach((container) => {
 			container.addEventListener("click", (e) => {
+				const likeButton = e.target.closest("[data-track-like]");
+				if (likeButton) {
+					e.stopPropagation();
+					const row = likeButton.closest(".home-track-row");
+					const uuid = row?.dataset.uuid;
+					if (!uuid) return;
+					if (!store.auth.isLoggedIn) {
+						toast({ message: "Log in to like tracks", type: "info" });
+						return;
+					}
+					if (pendingLikes.has(uuid)) return;
+					const pool = [
+						...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),
+						...(data.popularRightNow ?? []), ...(data.recentPlays ?? []), ...(data.liked ?? []),
+						...(data.genreRecs ?? []), ...(data.trendingTracks ?? []), ...(data.newThisWeek ?? []),
+					];
+					const track = pool.find((item) => item.uuid === uuid);
+					if (!track) return;
+					const setLiked = (liked) => {
+						track.isLiked = liked;
+						root.querySelectorAll(`.home-track-row[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => {
+							button.classList.toggle("is-liked", liked);
+							button.setAttribute("aria-pressed", String(liked));
+							const icon = button.querySelector("i");
+							icon?.classList.toggle("bi-heart", !liked);
+							icon?.classList.toggle("bi-heart-fill", liked);
+						});
+					};
+					const previous = !!track.isLiked;
+					setLiked(!previous);
+					pendingLikes.add(uuid);
+					root.querySelectorAll(`.home-track-row[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = true; });
+					trackService.toggleLike(uuid).then((res) => {
+						if (typeof res?.liked === "boolean") setLiked(res.liked);
+					}).catch(() => {
+						setLiked(previous);
+						toast({ message: "Couldn't update your likes.", type: "error" });
+					}).finally(() => {
+						pendingLikes.delete(uuid);
+						root.querySelectorAll(`.home-track-row[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = false; });
+					});
+					return;
+				}
 				// Track row
 				const row = e.target.closest(".home-track-row");
 				if (row) {
