@@ -2,18 +2,34 @@ const mongoose = require("mongoose");
 const { rolesList } = require("../config/roles-list.config");
 const { Schema } = mongoose;
 
-// Helper to limit the genres array to a maximum of 5
-function genreLimit(val) {
-	return val.length > 0 && val.length <= 5;
-}
-
 const userSchema = new Schema(
 	{
-		uuid: { type: String, required: true, unique: true, index: true },
+		uuid: {
+			type: String,
+			required: true,
+			unique: true,
+			index: true,
+		},
 
-		// Split fullname into first and last to match the frontend payload
-		firstName: { type: String, required: true, trim: true },
-		lastName: { type: String, required: true, trim: true },
+		// ── Personal Information ──────────────────────────────
+
+		firstName: {
+			type: String,
+			required: function () {
+				return this.authProviders?.includes("local") ?? true;
+			},
+			default: null,
+			trim: true,
+		},
+
+		lastName: {
+			type: String,
+			required: function () {
+				return this.authProviders?.includes("local") ?? true;
+			},
+			default: null,
+			trim: true,
+		},
 
 		username: {
 			type: String,
@@ -21,6 +37,7 @@ const userSchema = new Schema(
 			trim: true,
 			index: true,
 		},
+
 		email: {
 			type: String,
 			required: true,
@@ -29,21 +46,41 @@ const userSchema = new Schema(
 			lowercase: true,
 			trim: true,
 		},
-		password: { type: String, required: true },
 
-		// ── New Registration Fields ──────────────────────────────
-		dob: { type: Date, required: true },
+		password: {
+			type: String,
+			required: true,
+		},
+
+		// ── Registration Information ──────────────────────────
+
+		dob: {
+			type: Date,
+			required: function () {
+				return this.authProviders?.includes("local") ?? true;
+			},
+			default: null,
+		},
+
 		gender: {
 			type: String,
 			enum: ["male", "female", "other", "prefer-not"],
-			required: true,
+			required: function () {
+				return this.authProviders?.includes("local") ?? true;
+			},
+			default: null,
 		},
+
 		country: {
 			type: String,
-			required: true,
+			required: function () {
+				return this.authProviders?.includes("local") ?? true;
+			},
+			default: null,
 			uppercase: true,
-			trim: true, // Stores "NG", "US", etc.
+			trim: true,
 		},
+
 		genres: {
 			type: [String],
 			default: [],
@@ -52,19 +89,51 @@ const userSchema = new Schema(
 				message: "You can select a maximum of 5 genres.",
 			},
 		},
+
 		termsAccepted: {
 			type: Boolean,
-			required: true,
-			// Custom validator to ensure they actually passed 'true'
-			validate: [(val) => val === true, "User must accept terms of service"],
+			default: false,
+			required: function () {
+				return this.authProviders?.includes("local") ?? true;
+			},
+			validate: {
+				validator: function (value) {
+					return !this.authProviders?.includes("local") || value === true;
+				},
+				message: "User must accept terms of service.",
+			},
 		},
-		// ─────────────────────────────────────────────────────────
 
-		roles: { type: [Number], default: [rolesList.User], required: true },
-		bio: { type: String, default: null },
-		verified: { type: Boolean, default: false, index: true },
-		refreshToken: { default: null, type: String },
-		isActive: { type: Boolean, default: true },
+		// ── Roles and Account Status ──────────────────────────
+
+		roles: {
+			type: [Number],
+			default: [rolesList.User],
+			required: true,
+		},
+
+		bio: {
+			type: String,
+			default: null,
+		},
+
+		verified: {
+			type: Boolean,
+			default: false,
+			index: true,
+		},
+
+		refreshToken: {
+			type: String,
+			default: null,
+		},
+
+		isActive: {
+			type: Boolean,
+			default: true,
+		},
+
+		// ── Music Player State ────────────────────────────────
 
 		playerState: {
 			currentTrack: {
@@ -72,58 +141,154 @@ const userSchema = new Schema(
 				ref: "Track",
 				default: null,
 			},
-			progressMs: { type: Number, default: 0 },
-			isPlaying: { type: Boolean, default: false },
-			lastUpdated: { type: Date, default: Date.now },
+			progressMs: {
+				type: Number,
+				default: 0,
+			},
+			isPlaying: {
+				type: Boolean,
+				default: false,
+			},
+			lastUpdated: {
+				type: Date,
+				default: Date.now,
+			},
 		},
+
+		// ── Images ────────────────────────────────────────────
+
 		avatar: {
 			type: Schema.Types.ObjectId,
 			ref: "Image",
 		},
+
 		banner: {
 			type: Schema.Types.ObjectId,
 			ref: "Image",
 		},
+
+		// ── Settings ──────────────────────────────────────────
+
 		settings: {
 			type: Schema.Types.ObjectId,
 			ref: "Settings",
 			default: null,
 		},
+
+		// ── Authentication Providers ──────────────────────────
+
 		authProviders: {
 			type: [String],
 			enum: ["local", "google", "github"],
 			default: ["local"],
 		},
 
-		// Relationships
-		followingId: [{ type: Schema.Types.ObjectId, ref: "User" }], // Users this user is following
-		followersId: [{ type: Schema.Types.ObjectId, ref: "User" }], // Users following this user
-		uploadsTracksId: [{ type: Schema.Types.ObjectId, ref: "Track" }], // Tracks uploaded by this user
-		likedTracksIds: [{ type: Schema.Types.ObjectId, ref: "Track" }], // Tracks liked by this user
-		playlistIds: [{ type: Schema.Types.ObjectId, ref: "Playlist" }], // Playlists created by this user
-		savedPlaylistIds: [{ type: Schema.Types.ObjectId, ref: "Playlist" }], // Playlists saved by this user
-		recentPlaysIds: [{ type: Schema.Types.ObjectId, ref: "RecentPlay" }], // Tracks recently played by this user
-		recentTrackIds: [{ type: Schema.Types.ObjectId, ref: "Track" }], // newest first, capped
-		recentSearches: { type: [String], default: [] }, // newest first, capped at 10
+		// ── Relationships ─────────────────────────────────────
 
-		// Verifying email
-		verificationToken: { type: String, default: null },
-		verificationTokenExpiry: { type: Date, default: null },
-		lastUserVerificationSentAt: { type: Date, default: null },
+		followingId: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "User",
+			},
+		],
 
-		// Verifying password
-		passwordVerificationToken: { type: String, default: null },
-		passwordVerificationTokenExpiry: { type: Date, default: null },
-		lastPasswordVerificationSentAt: { type: Date, default: null },
+		followersId: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "User",
+			},
+		],
+
+		uploadsTracksId: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "Track",
+			},
+		],
+
+		likedTracksIds: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "Track",
+			},
+		],
+
+		playlistIds: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "Playlist",
+			},
+		],
+
+		savedPlaylistIds: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "Playlist",
+			},
+		],
+
+		recentPlaysIds: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "RecentPlay",
+			},
+		],
+
+		recentTrackIds: [
+			{
+				type: Schema.Types.ObjectId,
+				ref: "Track",
+			},
+		],
+
+		recentSearches: {
+			type: [String],
+			default: [],
+		},
+
+		// ── Email Verification ────────────────────────────────
+
+		verificationToken: {
+			type: String,
+			default: null,
+		},
+
+		verificationTokenExpiry: {
+			type: Date,
+			default: null,
+		},
+
+		lastUserVerificationSentAt: {
+			type: Date,
+			default: null,
+		},
+
+		// ── Password Verification ─────────────────────────────
+
+		passwordVerificationToken: {
+			type: String,
+			default: null,
+		},
+
+		passwordVerificationTokenExpiry: {
+			type: Date,
+			default: null,
+		},
+
+		lastPasswordVerificationSentAt: {
+			type: Date,
+			default: null,
+		},
 	},
 	{
 		timestamps: true,
+
 		toJSON: {
 			virtuals: true,
+
 			transform: (_doc, ret) => {
 				delete ret._id;
 				delete ret.__v;
-				// Optionally delete password here so it never leaks in JSON responses
 				delete ret.password;
 				return ret;
 			},
@@ -131,7 +296,11 @@ const userSchema = new Schema(
 	},
 );
 
+// ── Indexes ─────────────────────────────────────────────────
+
 userSchema.index({ likedTracksIds: 1 });
+
+// ── Virtual Properties ──────────────────────────────────────
 
 userSchema.virtual("uploadsCount").get(function () {
 	return this.uploadsTracksId?.length || 0;
@@ -157,15 +326,18 @@ userSchema.virtual("recentPlaysCount").get(function () {
 	return this.recentPlaysIds?.length || 0;
 });
 
-// Virtual for fullname (to support any existing backend code that relies on user.fullname)
+// Full name
 userSchema.virtual("fullname").get(function () {
-	return `${this.firstName} ${this.lastName}`.trim();
+	return [this.firstName, this.lastName].filter(Boolean).join(" ");
 });
 
-// Virtual for displayName (to support any existing backend code that relies on user.displayName)
+// Display name
 userSchema.virtual("displayName").get(function () {
-	return `${this.firstName} ${this.lastName}`.trim();
+	return [this.firstName, this.lastName].filter(Boolean).join(" ");
 });
+
+// ── Model ───────────────────────────────────────────────────
 
 const UserModel = mongoose.model("User", userSchema);
+
 module.exports = UserModel;

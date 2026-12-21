@@ -98,29 +98,41 @@ const findOrCreateUser = async ({ email, fullname, username, provider }) => {
 			user.authProviders = [...(user.authProviders ?? []), provider];
 			await user.save();
 		}
+
 		return user;
 	}
+
+	// Split OAuth fullname into firstName and lastName
+	const nameParts = (fullname ?? "").trim().split(/\s+/).filter(Boolean);
+
+	const firstName = nameParts[0] ?? null;
+	const lastName = nameParts.slice(1).join(" ") || null;
 
 	// New OAuth user
 	user = await UserModel.create({
 		uuid: uuidV4(),
-		email,
-		fullname: fullname ?? null,
+		email: email.toLowerCase().trim(),
+		firstName,
+		lastName,
 		username: `${username ?? email.split("@")[0]}_${uuidV4().slice(0, 6)}`,
-		password: await bcrypt.hash(uuidV4(), 10), // unusable random password
+		password: await bcrypt.hash(uuidV4(), 10),
 		roles: [rolesList.User],
 		verified: true,
 		authProviders: [provider],
+		termsAccepted: false,
 		avatar: null,
-		cover: null,
+		banner: null,
 	});
 
-	// Create default settings for the new user
-	const newSettings = await SettingsModel.create({ user: user._id });
-	user.settings = newSettings._id;
-	user.save();
+	// Create default settings
+	const newSettings = await SettingsModel.create({
+		user: user._id,
+	});
 
-	// Create default images — don't block if it fails
+	user.settings = newSettings._id;
+	await user.save();
+
+	// Create default images — don't block OAuth if it fails
 	try {
 		await createDefaultImages(user);
 	} catch (err) {
