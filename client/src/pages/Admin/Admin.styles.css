@@ -27,6 +27,17 @@
 	gap: 20px;
 	border-bottom: 1px solid var(--glass-border);
 }
+.admin-refresh-wrap { display: flex; align-items: center; gap: 7px; padding-bottom: 12px; }
+.admin-refresh-btn {
+	width: 32px; height: 32px; display: grid; place-items: center;
+	border: 1px solid var(--glass-border); border-radius: 9px;
+	background: var(--glass); color: var(--text-2); cursor: pointer;
+}
+.admin-refresh-btn:hover:not(:disabled) { background: var(--glass-hover); color: var(--text-1); }
+.admin-refresh-btn:disabled { opacity: 0.65; cursor: wait; }
+.admin-refresh-btn i.spinning { animation: admin-refresh-spin 0.8s linear infinite; }
+.admin-refresh-label { color: var(--text-3); font-size: 0.56rem; white-space: nowrap; }
+@keyframes admin-refresh-spin { to { transform: rotate(360deg); } }
 .admin-header-left {
 	display: flex;
 	flex-direction: column;
@@ -118,6 +129,7 @@
 	flex-shrink: 0;
 	border-bottom: 1px solid var(--glass-border);
 }
+.admin-mob-header .admin-refresh-wrap { padding: 0 16px 8px; justify-content: flex-end; }
 .admin-mob-header-top {
 	display: flex;
 	align-items: flex-end;
@@ -532,6 +544,11 @@
 	border: 1px solid rgba(255, 74, 74, 0.2);
 	color: var(--error);
 }
+.admin-badge-pill--amber {
+	background: rgba(245, 158, 11, 0.1);
+	border: 1px solid rgba(245, 158, 11, 0.2);
+	color: #fbbf24;
+}
 
 /* ══════════════════════════════════════
    TRACK ROW — shared
@@ -741,6 +758,25 @@
 .admin-action-btn--green:hover {
 	background: rgba(74, 222, 128, 0.14);
 	border-color: rgba(74, 222, 128, 0.3);
+}
+.admin-load-more {
+	width: 100%;
+	margin-top: 12px;
+	padding: 10px 14px;
+	border: 1px solid var(--glass-border);
+	border-radius: 10px;
+	background: var(--glass);
+	color: var(--text-2);
+	font: inherit;
+	cursor: pointer;
+}
+.admin-load-more:hover:not(:disabled) {
+	background: var(--glass-hover);
+	color: var(--text-1);
+}
+.admin-load-more:disabled {
+	opacity: 0.65;
+	cursor: wait;
 }
 
 /* ══════════════════════════════════════

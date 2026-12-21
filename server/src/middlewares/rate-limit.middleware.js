@@ -38,4 +38,25 @@ const forgotPasswordLimiter = createLimiter(
 	"Too many password reset requests. Please try again in 10 minutes.",
 );
 
-module.exports = { loginLimiter, registerLimiter, forgotPasswordLimiter };
+// Only failed attempts count (wrong password etc). Successful deletes don't,
+// so admins removing several users aren't throttled.
+const deleteAccountLimiter = rateLimit({
+	windowMs: 15 * 60 * 1000,
+	max: 10,
+	standardHeaders: true,
+	legacyHeaders: false,
+	skipSuccessfulRequests: true,
+	handler: (_req, res) => {
+		res.status(429).json({
+			success: false,
+			message: "Too many failed attempts. Please try again in 15 minutes.",
+		});
+	},
+});
+
+module.exports = {
+	loginLimiter,
+	registerLimiter,
+	forgotPasswordLimiter,
+	deleteAccountLimiter,
+};

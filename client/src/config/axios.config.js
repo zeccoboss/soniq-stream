@@ -1,3 +1,4 @@
+import toast from "@zecco/components/Toast/Toast";
 import { appConfig } from "@zecco/config/app.config";
 import { router } from "@zecco/routes/router";
 import { readFromLocalStorage } from "@zecco/services/storage/local-storage";
@@ -44,12 +45,39 @@ const processQueue = (error, token = null) => {
 	failedQueue = [];
 };
 
+let sessionEnding = false;
+const endSession = (code) => {
+	if (sessionEnding) return; // many requests can fail at once, so only handle the first
+	sessionEnding = true;
+
+	const message =
+		code === "ACCOUNT_SUSPENDED"
+			? "Your account has been suspended."
+			: "This account no longer exists.";
+
+	store.clearAll(); // wipes token, user, player state, so polling stops too
+	router.replace("/auth/login");
+	try {
+		toast({ message, type: "error", duration: 5000 });
+	} catch (e) {
+		console.warn("[Session] could not show toast:", e?.message);
+	}
+
+	setTimeout(() => (sessionEnding = false), 3000);
+};
+
 // ========================================================
 // Response Interceptor
 // ========================================================
 apiClient.interceptors.response.use(
 	(response) => response,
 	async (error) => {
+		const code = error.response?.data?.code;
+		if (code === "ACCOUNT_DELETED" || code === "ACCOUNT_SUSPENDED") {
+			endSession(code);
+			return Promise.reject(error);
+		}
+
 		const originalRequest = error.config;
 		if (!originalRequest) return Promise.reject(error);
 
@@ -59,6 +87,7 @@ apiClient.interceptors.response.use(
 		const isAuthMissingOrInvalid =
 			error.response?.data?.code === "UNAUTHENTICATED";
 		const isRefreshRequest = originalRequest.url?.includes("/auth/refresh");
+		const isLoginRequest = originalRequest.url?.includes("/auth/login");
 		const isIncorrectDeletePassword =
 			originalRequest.method?.toLowerCase() === "delete" &&
 			error.response?.data?.message === "Incorrect password";
@@ -69,7 +98,12 @@ apiClient.interceptors.response.use(
 				isAuthMissingOrInvalid ||
 				!error.response?.data?.code);
 
-		if (shouldTryRefresh && !originalRequest._retry && !isRefreshRequest) {
+		if (
+			shouldTryRefresh &&
+			!originalRequest._retry &&
+			!isRefreshRequest &&
+			!isLoginRequest
+		) {
 			if (isRefreshing) {
 				return new Promise((resolve, reject) => {
 					failedQueue.push({ resolve, reject });

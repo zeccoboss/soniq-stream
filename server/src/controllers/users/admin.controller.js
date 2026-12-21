@@ -71,8 +71,8 @@ const getStats = async (req, res) => {
 // @route GET /api/v1/admin/users
 const getUsers = async (req, res) => {
 	try {
-		const { limit, cursor, order } = req.query;
-		const result = await getUsersFeed({ limit, cursor, order });
+		const { limit, cursor, order, q } = req.query;
+		const result = await getUsersFeed({ limit, cursor, order, q });
 		res.json({ success: true, ...result });
 	} catch (error) {
 		console.error("[Admin] getUsers:", error);
@@ -225,6 +225,45 @@ const toggleUserStatus = async (req, res) => {
 	}
 };
 
+// @route PATCH /api/v1/admin/users/:uuid/verify
+const verifyUserAsAdmin = async (req, res) => {
+	try {
+		const { uuid } = req.params;
+
+		// Atomic: only matches if the user exists AND is still unverified.
+		// Two admins clicking at once → the second one matches nothing.
+		const user = await User.findOneAndUpdate(
+			{ uuid, verified: false },
+			{
+				$set: {
+					verified: true,
+					verificationToken: null,
+					verificationTokenExpiry: null,
+				},
+			},
+			{ new: true, projection: "username uuid verified" },
+		);
+
+		if (!user) {
+			// Nothing matched: either no such user, or already verified
+			const exists = await User.exists({ uuid });
+			return res.status(exists ? 409 : 404).json({
+				message: exists ? "User is already verified" : "User not found",
+			});
+		}
+
+		console.log(`[Admin] ${req.user._id} verified ${uuid}`);
+		res.json({
+			success: true,
+			message: `${user.username} has been verified`,
+			isVerified: true,
+		});
+	} catch (error) {
+		console.error("[Admin] verifyUserAsAdmin:", error);
+		res.status(500).json({ message: "Verification failed" });
+	}
+};
+
 module.exports = {
 	getOverview,
 	getStats,
@@ -235,4 +274,5 @@ module.exports = {
 	updateUserRole,
 	toggleUserStatus,
 	updateReportStatus,
+	verifyUserAsAdmin,
 };

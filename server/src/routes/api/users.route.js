@@ -7,6 +7,9 @@ const { createUserSchema } = require("../../validators/user.validator");
 const verifyJWT = require("../../middlewares/verify-jwt.middleware");
 const optionalJWT = require("../../middlewares/optional-jwt.middleware");
 const { loginLimiter } = require("../../middlewares/rate-limit.middleware");
+const {
+	deleteAccountLimiter,
+} = require("../../middlewares/rate-limit.middleware");
 
 // ── PUBLIC ROUTES ─────────────────────────────────────────────
 // /search must come before any bare "/:uuid" — otherwise Express
@@ -19,7 +22,9 @@ router.route("/:uuid").get(optionalJWT, usersControllers.getUser); // optional a
 router.use(verifyJWT);
 
 router.route("/me").put(usersControllers.updateUser);
-router.route("/:uuid").delete(loginLimiter, usersControllers.deleteUser); // controller allows owner OR admin
+router
+	.route("/:uuid")
+	.delete(deleteAccountLimiter, usersControllers.deleteUser); // controller allows owner OR admin
 
 // ── ADMIN ONLY ROUTES ───────────────────────────────────────────
 router.use(verifyRoles(rolesList.Admin));

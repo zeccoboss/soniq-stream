@@ -38,12 +38,21 @@ const verifyJWT = async (req, res, next) => {
 			"isActive",
 		);
 
+		// Account was deleted while the person was still signed in.
+		// 401 + code lets the client end the session instead of retrying forever.
 		if (!user) {
-			return res.status(404).json({ message: "User not found." });
+			return res.status(401).json({
+				code: "ACCOUNT_DELETED",
+				message: "This account no longer exists.",
+			});
 		}
 
+		// Account was banned while the person was still signed in.
 		if (!user.isActive) {
-			return res.status(403).json({ message: "Account suspended." });
+			return res.status(403).json({
+				code: "ACCOUNT_SUSPENDED",
+				message: "Your account has been suspended.",
+			});
 		}
 
 		// Attach data to request for downstream middlewares

@@ -21,6 +21,7 @@ export const ENDPOINTS = {
 		DELETE_TRACK: (track_uuid) => `/admin/tracks/${track_uuid}`,
 		UPDATE_USER_ROLE: (user_uuid) => `/admin/users/${user_uuid}/role`,
 		TOGGLE_USER_STATUS: (user_uuid) => `/admin/users/${user_uuid}/status`,
+		VERIFY_USER: (uuid) => `/admin/users/${uuid}/verify`,
 	},
 
 	// ==================================================

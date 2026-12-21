@@ -68,6 +68,8 @@ const AdminPage = async (ctx) => {
 	let state = "skeleton";
 	let isMounted = true;
 	let controller = null;
+	const queries = { users: "", tracks: "" };
+	const requestVersions = { users: 0, tracks: 0 };
 
 	let data = {
 		platformStats: {},
@@ -92,6 +94,8 @@ const AdminPage = async (ctx) => {
 			setState,
 			ctx,
 			loadMore, // exposed so tab views can page beyond the initial cursor
+			refreshAdmin,
+			searchTab,
 		});
 	};
 
@@ -121,9 +125,9 @@ const AdminPage = async (ctx) => {
 			const { signal } = controller ?? {};
 			const fetchers = {
 				users: () =>
-					adminService.getUsers({ cursor: bucket.nextCursor, signal }),
+					adminService.getUsers({ cursor: bucket.nextCursor, q: queries.users, signal }),
 				tracks: () =>
-					adminService.getTracks({ cursor: bucket.nextCursor, signal }),
+					adminService.getTracks({ cursor: bucket.nextCursor, q: queries.tracks, signal }),
 				reports: () =>
 					adminService.getReports({ cursor: bucket.nextCursor, signal }),
 			};
@@ -142,6 +146,30 @@ const AdminPage = async (ctx) => {
 			if (err?.status !== 499)
 				console.error("[AdminPage] loadMore error:", err);
 		}
+	};
+
+	const searchTab = async (tab, query) => {
+		queries[tab] = query.trim();
+		data[tab] = { list: [], nextCursor: null, hasNextPage: false };
+		const version = ++requestVersions[tab];
+		try {
+			const res = tab === "users"
+				? await adminService.getUsers({ q: queries.users })
+				: await adminService.getTracks({ q: queries.tracks });
+			if (!isMounted || version !== requestVersions[tab]) return;
+			data[tab] = { list: normalizeItems(tab, res?.data), nextCursor: res?.nextCursor ?? null, hasNextPage: res?.hasNextPage ?? false };
+			await render();
+		} catch (error) {
+			if (version === requestVersions[tab] && isMounted) throw error;
+		} finally {
+			if (version === requestVersions[tab]) root.querySelector(`#admin-${tab}-list, #admin-mob-${tab}-list`)?.classList.remove("is-loading");
+		}
+	};
+
+	const refreshAdmin = async () => {
+		const tab = ctx?.query?.tab ?? "overview";
+		if (tab !== "overview") data[tab] = { list: [], nextCursor: null, hasNextPage: false };
+		return loadData();
 	};
 
 	// ── Data loader ──────────────────────────────────────────
@@ -188,8 +216,8 @@ const AdminPage = async (ctx) => {
 			} else {
 				// Individual tabs fetch their own full, paginated dataset on demand
 				const fetchers = {
-					users: () => adminService.getUsers({ signal }),
-					tracks: () => adminService.getTracks({ signal }),
+					users: () => adminService.getUsers({ q: queries.users, signal }),
+					tracks: () => adminService.getTracks({ q: queries.tracks, signal }),
 					reports: () => adminService.getReports({ signal }),
 				};
 
@@ -220,7 +248,9 @@ const AdminPage = async (ctx) => {
 				console.error("[AdminPage] Load error:", err);
 				state = "error";
 				await render();
+				return err;
 			}
+			return null;
 		}
 	};
 

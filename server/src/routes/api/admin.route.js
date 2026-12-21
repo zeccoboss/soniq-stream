@@ -17,6 +17,7 @@ router.get("/users", adminController.getUsers);
 router.get("/tracks", adminController.getTracks);
 router.get("/reports", adminController.getReports);
 router.patch("/reports/:uuid", adminController.updateReportStatus);
+router.patch("/users/:uuid/verify", adminController.verifyUserAsAdmin);
 
 // ── Content Management ──────────────────────────────────────
 router.delete("/tracks/:uuid", adminController.deleteTrackAsAdmin);

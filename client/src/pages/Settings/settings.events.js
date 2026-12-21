@@ -71,7 +71,10 @@ export const settingsEvents = (
 		} catch (err) {
 			console.error("Password change error:", err);
 			toast({
-				message: err?.status === 400 ? "Current password is incorrect." : (err?.message || "Failed to update password."),
+				message:
+					err?.status === 400
+						? "Current password is incorrect."
+						: err?.message || "Failed to update password.",
 				type: "error",
 			});
 		} finally {
@@ -88,28 +91,27 @@ export const settingsEvents = (
 			confirmLabel: "Yes, Logout",
 			cancelLabel: "Cancel",
 			onConfirm: async () => {
+				await setState("loading");
 				try {
-					await setState("loading");
 					await authService.logout();
-					store.clearAll();
-					hideModal();
-					router.replace("/auth/login");
-					toast({ message: "You have been logged out.", type: "info" });
 				} catch (err) {
-					console.error("Logout error:", err);
-					toast({
-						message:
-							"Logout failed: " + (err?.message || "Unknown error"),
-						type: "error",
-					});
-					await setState("content");
+					// Server unreachable or account gone: we still end the session locally
+					console.warn(
+						"[Logout] server call failed, clearing locally:",
+						err?.message,
+					);
 				}
+				store.clearAll();
+				hideModal();
+				router.replace("/auth/login");
+				toast({ message: "You have been logged out.", type: "info" });
 			},
 		});
 	};
 
 	const handleDeleteAccount = async () => {
-		const password = root.querySelector("#settings-delete-password")?.value ?? "";
+		const password =
+			root.querySelector("#settings-delete-password")?.value ?? "";
 		if (!password.trim()) {
 			toast({ message: "Enter your password to continue", type: "warning" });
 			return;
@@ -168,7 +170,11 @@ export const settingsEvents = (
 				theme.charAt(0).toUpperCase() + theme.slice(1).toLowerCase();
 			const themeMethod = `set${formattedTheme}`;
 
-			const ok = await saveSettingValue("theme", theme.toLowerCase(), "Theme");
+			const ok = await saveSettingValue(
+				"theme",
+				theme.toLowerCase(),
+				"Theme",
+			);
 			if (!ok) return;
 			if (themeManager[themeMethod]) themeManager[themeMethod]();
 			updateVisualSelection(root, theme);
@@ -182,7 +188,6 @@ export const settingsEvents = (
 				message: `Theme changed to ${formattedTheme}`,
 				type: "success",
 			});
-
 		} catch (err) {
 			console.error("Theme change error:", err);
 			toast({ message: "Failed to change theme.", type: "error" });
@@ -203,10 +208,11 @@ export const settingsEvents = (
 		try {
 			const patch = buildPatch(key, value);
 			const response = await meService.updateSettings(patch);
-			if (!response?.success) throw new Error(response?.message || "Setting update failed");
+			if (!response?.success)
+				throw new Error(response?.message || "Setting update failed");
 			const saved = response.data;
-					store.auth.updateSettings(saved ?? patch);
-					root.__settingsData = store.auth.settings;
+			store.auth.updateSettings(saved ?? patch);
+			root.__settingsData = store.auth.settings;
 			toast({
 				message: `${friendlyName} updated successfully.`,
 				type: "success",
@@ -245,7 +251,8 @@ export const settingsEvents = (
 		const mobileRow = e.target.closest(".settings-mob-row");
 		if (mobileRow) {
 			const panel = mobileRow.dataset.panel;
-			if (panel) showMobPanel(panel, root.__settingsData ?? settingsData, userData);
+			if (panel)
+				showMobPanel(panel, root.__settingsData ?? settingsData, userData);
 			return;
 		}
 
@@ -259,7 +266,11 @@ export const settingsEvents = (
 		const changePwdLink = e.target.closest("#settings-change-pwd-link");
 		if (changePwdLink) {
 			filterSettingsPanels("password");
-			showMobPanel("password", root.__settingsData ?? settingsData, userData);
+			showMobPanel(
+				"password",
+				root.__settingsData ?? settingsData,
+				userData,
+			);
 			setTimeout(
 				() => root.querySelector("#settings-pwd-current")?.focus(),
 				100,
@@ -331,7 +342,10 @@ export const settingsEvents = (
 	});
 
 	root.addEventListener("keydown", (e) => {
-		if ((e.key === "Enter" || e.key === " ") && e.target.matches(".settings-toggle[role='switch']")) {
+		if (
+			(e.key === "Enter" || e.key === " ") &&
+			e.target.matches(".settings-toggle[role='switch']")
+		) {
 			e.preventDefault();
 			e.target.click();
 		}

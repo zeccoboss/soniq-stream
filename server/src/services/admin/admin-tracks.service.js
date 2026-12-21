@@ -1,10 +1,24 @@
 const Track = require("../../models/track.model");
 const { sanitizeTrackData } = require("../dto.service");
+const { escapeRegex } = require("../../helpers/escape-regex.helper");
 
-const getTracksFeed = async ({ limit = 20, cursor, order = "desc" } = {}) => {
+const getTracksFeed = async ({
+	limit = 20,
+	cursor,
+	order = "desc",
+	q,
+} = {}) => {
 	const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 20));
 	const sortOrder = order === "asc" ? 1 : -1;
-	const filter = {};
+	const conditions = [];
+
+	const term = String(q || "")
+		.trim()
+		.slice(0, 60);
+	if (term) {
+		const rx = new RegExp(escapeRegex(term), "i");
+		conditions.push({ $or: [{ title: rx }, { artist: rx }] });
+	}
 
 	if (cursor) {
 		const decodedCursor = Buffer.from(cursor, "base64").toString("ascii");
@@ -12,11 +26,15 @@ const getTracksFeed = async ({ limit = 20, cursor, order = "desc" } = {}) => {
 		const cursorDate = new Date(cursorTime);
 		const op = order === "asc" ? "$gt" : "$lt";
 
-		filter.$or = [
-			{ createdAt: { [op]: cursorDate } },
-			{ createdAt: cursorDate, _id: { [op]: cursorId } },
-		];
+		conditions.push({
+			$or: [
+				{ createdAt: { [op]: cursorDate } },
+				{ createdAt: cursorDate, _id: { [op]: cursorId } },
+			],
+		});
 	}
+
+	const filter = conditions.length ? { $and: conditions } : {};
 
 	const tracks = await Track.find(filter)
 		.sort({ createdAt: sortOrder, _id: sortOrder })
@@ -46,8 +64,5 @@ const getTracksFeed = async ({ limit = 20, cursor, order = "desc" } = {}) => {
 		count: tracks.length,
 	};
 };
-
-// Kept separate from the paginated feed — admin delete-by-force still needs a direct lookup+delete,
-// which stays in the controller since it's a mutation, not a read feed.
 
 module.exports = { getTracksFeed };

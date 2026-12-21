@@ -13,17 +13,17 @@ class AdminService extends BaseService {
 	}
 
 	// ── Admin Users ───────────────────────────────────────────────
-	getUsers({ limit, cursor, order, signal } = {}) {
+	getUsers({ limit, cursor, order, q, signal } = {}) {
 		return this.get(ENDPOINTS.ADMIN.USERS, {
-			params: { limit, cursor, order },
+			params: { limit, cursor, order, q },
 			signal,
 		});
 	}
 
 	// ── Admin Tracks ───────────────────────────────────────────────
-	getTracks({ limit, cursor, order, signal } = {}) {
+	getTracks({ limit, cursor, order, q, signal } = {}) {
 		return this.get(ENDPOINTS.ADMIN.TRACKS, {
-			params: { limit, cursor, order },
+			params: { limit, cursor, order, q },
 			signal,
 		});
 	}
@@ -62,6 +62,10 @@ class AdminService extends BaseService {
 
 	toggleUserStatus(user_uuid) {
 		return this.patch(ENDPOINTS.ADMIN.TOGGLE_USER_STATUS(user_uuid));
+	}
+
+	verifyUser(user_uuid) {
+		return this.patch(ENDPOINTS.ADMIN.VERIFY_USER(user_uuid));
 	}
 }
 

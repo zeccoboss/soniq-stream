@@ -1,15 +1,25 @@
 import { showModal, hideModal } from "@zecco/components/Modal/Modal.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { adminService } from "@zecco/services/api/admin.service.js";
+import { router } from "@zecco/routes/router.js";
+import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { bindAdminSearch } from "./admin.helpers.js";
 
 /** Shared interaction layer for desktop and mobile admin views. */
-export const adminEvents = (root, { state, setState }) => {
+export const adminEvents = (root, { state, setState, loadMore, refreshAdmin }) => {
 	// AdminPage replaces children in the same root on each render.
 	root?.__adminEventCleanup?.();
 	if (!root) return;
 
 	const searchCleanups = [];
+	let updatedAt = null;
+	const updateLabel = () => {
+		const label = root.querySelector("[data-refresh-label]");
+		if (!label || !updatedAt) return;
+		const mins = Math.floor((Date.now() - updatedAt) / 60000);
+		label.textContent = mins ? `Updated ${mins}m ago` : "Updated just now";
+	};
+	let refreshTimer = null;
 	const refresh = async () => {
 		hideModal();
 		await setState("skeleton");
@@ -29,8 +39,8 @@ export const adminEvents = (root, { state, setState }) => {
 			confirmLabel,
 			onConfirm: async () => {
 				try {
-					await action();
-					toast({ message: successMessage, type: "success" });
+					const result = await action();
+					toast({ message: typeof successMessage === "function" ? successMessage(result) : successMessage, type: "success" });
 					await refresh();
 				} catch (error) {
 					toast({
@@ -44,8 +54,67 @@ export const adminEvents = (root, { state, setState }) => {
 	};
 
 	const handlers = {
+		"refresh-admin": async (_uuid, _type, _reportUuid, button) => {
+			const icon = button.querySelector("i");
+			button.disabled = true;
+			icon?.classList.add("spinning");
+			try {
+				const error = await refreshAdmin?.();
+				if (error) throw error;
+				updatedAt = Date.now();
+				updateLabel();
+				if (refreshTimer) clearInterval(refreshTimer);
+				refreshTimer = setInterval(updateLabel, 30000);
+			} catch (error) {
+				toast({ message: error?.message ?? "Could not refresh admin data.", type: "error" });
+			} finally {
+				const currentButton = root.querySelector('[data-action="refresh-admin"]');
+				currentButton && (currentButton.disabled = false);
+				currentButton?.querySelector("i")?.classList.remove("spinning");
+			}
+		},
+		"load-more": async (_uuid, _targetType, _reportUuid, button) => {
+			const tab = button?.dataset.tab;
+			if (!tab || !loadMore) return;
+			button.disabled = true;
+			button.textContent = "Loading…";
+			try {
+				await loadMore(tab);
+			} catch (error) {
+				button.disabled = false;
+				button.textContent = "Load more";
+				toast({ message: error?.message ?? "Could not load more items.", type: "error" });
+			}
+		},
+		"open-row-menu": (_uuid, _targetType, _reportUuid, button) => {
+			const { kind, uuid, verified, banned } = button.dataset;
+			if (!uuid || !["user", "track"].includes(kind)) return;
+			const actions = kind === "user"
+				? [
+					{ label: "View profile", icon: "bi-person", onClick: () => handlers["view-user"](uuid) },
+					...(verified === "false" ? [{ label: "Verify email", icon: "bi-patch-check", onClick: () => handlers["verify-user"](uuid) }] : []),
+					{ label: banned === "true" ? "Unban" : "Ban", icon: banned === "true" ? "bi-check-circle" : "bi-slash-circle", onClick: () => handlers[banned === "true" ? "unban" : "ban"](uuid) },
+					{ label: "Delete", icon: "bi-trash", onClick: () => handlers["delete-user"](uuid) },
+				]
+				: [
+					{ label: "Play", icon: "bi-play", onClick: () => handlers["play-track"](uuid) },
+					{ label: "Remove", icon: "bi-trash", onClick: () => handlers["remove-track"](uuid) },
+				];
+			showActionSheet({ title: kind === "user" ? "User actions" : "Track actions", actions });
+		},
 		"view-user": (userId) => {
-			if (userId) toast({ message: "User details are not available yet.", type: "info" });
+			if (userId) router.navigate(`/profile?identifier=${userId}`);
+		},
+		"verify-user": (uuid) => {
+			if (!uuid) return;
+			runConfirmedAction({
+				title: "Verify this user's email?",
+				message: "They will be able to sign in without confirming their email.",
+				confirmLabel: "Verify",
+				type: "success",
+				successMessage: (result) => result?.message ?? "User verified.",
+				action: () => adminService.verifyUser(uuid),
+			});
 		},
 		ban: (userId) => {
 			if (!userId) return;
@@ -145,6 +214,7 @@ export const adminEvents = (root, { state, setState }) => {
 			button.dataset.uuid,
 			button.dataset.targetType,
 			button.dataset.reportUuid,
+			button,
 		);
 	};
 	const handleRetryClick = () => setState("skeleton");
@@ -170,6 +240,7 @@ export const adminEvents = (root, { state, setState }) => {
 	if (state === "error" && retryButton) retryButton.addEventListener("click", handleRetryClick);
 
 	root.__adminEventCleanup = () => {
+		if (refreshTimer) clearInterval(refreshTimer);
 		root.removeEventListener("click", handleActionClick);
 		retryButton?.removeEventListener("click", handleRetryClick);
 		searchCleanups.forEach((cleanup) => cleanup());

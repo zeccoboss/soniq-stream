@@ -71,7 +71,7 @@ export const loginEvents = async (root, { render }) => {
 
 			// Success toast is still good here for the transition
 			toast({
-				message: `Welcome back <strong>${me.data.username}</strong>!`,
+				message: `Welcome back, ${me.data.username}!`,
 				type: "success",
 			});
 			router.redirect("/?tab=discover");

@@ -94,6 +94,7 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 						${reportBadgeCount ? `<span class="admin-tab-badge">${reportBadgeCount}</span>` : ""}
 					</a>
 				</nav>
+				<div class="admin-refresh-wrap"><button class="admin-refresh-btn" data-action="refresh-admin" aria-label="Refresh admin data"><i class="bi bi-arrow-clockwise"></i></button><span class="admin-refresh-label" data-refresh-label></span></div>
 			</header>
 		`);
 	};
@@ -135,6 +136,7 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 						)
 						.join("")}
 				</div>
+				${users.hasNextPage ? `<button class="admin-load-more" data-action="load-more" data-tab="users">Load more</button>` : ""}
 			</div>
 		`);
 
@@ -222,6 +224,7 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 							<span class="admin-user-handle">@${u.username} · ${timeAgo(u.joinedAt)}</span>
 						</div>
 						<div class="admin-row-actions">
+					<button class="admin-action-btn" data-action="open-row-menu" data-kind="user" data-uuid="${u.uuid ?? ""}" data-verified="${u.isVerified}" data-banned="${u.isBanned}"><i class="bi bi-three-dots"></i></button>
 							${
 								u.isBanned
 									? `<button class="admin-action-btn admin-action-btn--green"
@@ -268,21 +271,14 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 								<span class="admin-user-name">
 									${u.displayName ?? u.username}
 									${u.isVerified ? `<i class="bi bi-patch-check-fill admin-verified-icon"></i>` : ""}
+									${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}
 									${u.isBanned ? `<span class="admin-badge-pill admin-badge-pill--red">Banned</span>` : ""}
 								</span>
 								<span class="admin-user-handle">@${u.username} · ${timeAgo(u.joinedAt)}</span>
 							</div>
 							<div class="admin-row-actions">
-								<button class="admin-action-btn" data-action="view-user" data-uuid="${u.uuid ?? ""}" title="View">
-									<i class="bi bi-eye"></i>
-								</button>
-								<button class="admin-action-btn ${u.isBanned ? "admin-action-btn--green" : "admin-action-btn--red"}"
-									data-action="${u.isBanned ? "unban" : "ban"}" data-uuid="${u.uuid ?? ""}">
-									<i class="bi bi-${u.isBanned ? "check-circle" : "slash-circle"}"></i>
-								</button>
-								<button class="admin-action-btn admin-action-btn--red"
-									data-action="delete-user" data-uuid="${u.uuid ?? ""}" title="Delete">
-									<i class="bi bi-trash"></i>
+				<button class="admin-action-btn" data-action="open-row-menu" data-kind="user" data-uuid="${u.uuid ?? ""}" data-verified="${u.isVerified}" data-banned="${u.isBanned}">
+					<i class="bi bi-three-dots"></i>
 								</button>
 							</div>
 						</div>
@@ -290,6 +286,7 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 						})
 						.join("")}
 				</div>
+				${tracks.hasNextPage ? `<button class="admin-load-more" data-action="load-more" data-tab="tracks">Load more</button>` : ""}
 			</div>
 		</div>
 	`;
@@ -327,10 +324,9 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 									${timeAgo(t.uploadedAt)}
 								</span>
 							</div>
-							<div class="admin-row-actions">
-								<button class="admin-action-btn admin-action-btn--red"
-									data-action="remove-track" data-uuid="${t.uuid ?? ""}" title="Remove">
-									<i class="bi bi-trash"></i>
+			<div class="admin-row-actions">
+				<button class="admin-action-btn" data-action="open-row-menu" data-kind="track" data-uuid="${t.uuid ?? ""}">
+					<i class="bi bi-three-dots"></i>
 								</button>
 							</div>
 						</div>
@@ -390,6 +386,7 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 					</div>
 				`
 				}
+				${reports.hasNextPage ? `<button class="admin-load-more" data-action="load-more" data-tab="reports">Load more</button>` : ""}
 			</div>
 		</div>
 	`;

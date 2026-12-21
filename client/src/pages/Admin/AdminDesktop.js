@@ -103,6 +103,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 						${reportBadgeCount ? `<span class="admin-tab-badge">${reportBadgeCount}</span>` : ""}
 					</a>
 				</nav>
+				<div class="admin-refresh-wrap"><button class="admin-refresh-btn" data-action="refresh-admin" aria-label="Refresh admin data"><i class="bi bi-arrow-clockwise"></i></button><span class="admin-refresh-label" data-refresh-label></span></div>
 			</header>
 		`);
 	};
@@ -229,7 +230,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${initials(u.displayName ?? u.username)}</div>
 							</div>
 							<div class="admin-user-info">
-								<span class="admin-user-name">${u.displayName ?? u.username}</span>
+								<span class="admin-user-name">${u.displayName ?? u.username} ${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}</span>
 								<span class="admin-user-handle">@${u.username}</span>
 							</div>
 							<div class="admin-user-badges">
@@ -238,6 +239,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 							</div>
 							<span class="admin-user-date">${timeAgo(u.joinedAt)}</span>
 							<div class="admin-row-actions">
+								${!u.isVerified ? `<button class="admin-action-btn admin-action-btn--green" data-action="verify-user" data-uuid="${u.uuid ?? ""}" title="Verify email"><i class="bi bi-patch-check"></i></button>` : ""}
 								<button class="admin-action-btn" data-action="view-user" data-uuid="${u.uuid ?? ""}"
 									title="View profile">
 									<i class="bi bi-eye"></i>
@@ -253,6 +255,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 						})
 						.join("")}
 				</div>
+				${users.hasNextPage ? `<button class="admin-load-more" data-action="load-more" data-tab="users">Load more</button>` : ""}
 			</div>
 
 		</div>
@@ -287,7 +290,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${initials(u.displayName ?? u.username)}</div>
 							</div>
 							<div class="admin-user-info">
-								<span class="admin-user-name">${u.displayName ?? u.username}</span>
+								<span class="admin-user-name">${u.displayName ?? u.username} ${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}</span>
 								<span class="admin-user-handle">@${u.username}</span>
 							</div>
 							<div class="admin-user-badges">
@@ -296,6 +299,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 							</div>
 							<span class="admin-user-date">${timeAgo(u.joinedAt)}</span>
 							<div class="admin-row-actions">
+								${!u.isVerified ? `<button class="admin-action-btn admin-action-btn--green" data-action="verify-user" data-uuid="${u.uuid ?? ""}" title="Verify email"><i class="bi bi-patch-check"></i></button>` : ""}
 								<button class="admin-action-btn" data-action="view-user" data-uuid="${u.uuid ?? ""}" title="View">
 									<i class="bi bi-eye"></i>
 								</button>
@@ -314,6 +318,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 						})
 						.join("")}
 				</div>
+				${tracks.hasNextPage ? `<button class="admin-load-more" data-action="load-more" data-tab="tracks">Load more</button>` : ""}
 			</div>
 		</div>
 	`;
@@ -438,6 +443,7 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 					</div>
 				`
 				}
+				${reports.hasNextPage ? `<button class="admin-load-more" data-action="load-more" data-tab="reports">Load more</button>` : ""}
 			</div>
 		</div>
 	`;
