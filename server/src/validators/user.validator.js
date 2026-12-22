@@ -92,9 +92,48 @@ const changePasswordSchema = z
 		path: ["newPassword"],
 	});
 
+const updateMeSchema = z
+	.object({
+		username: z
+			.string()
+			.trim()
+			.min(3, "Username must be at least 3 characters")
+			.max(30, "Username must be 30 characters or fewer")
+			.regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers and underscores only")
+			.optional(),
+		firstName: z.string().trim().max(50, "First name is too long").optional(),
+		lastName: z.string().trim().max(50, "Last name is too long").optional(),
+		bio: z
+			.string()
+			.trim()
+			.max(300, "Bio must be 300 characters or fewer")
+			.optional(),
+	})
+	.refine((v) => Object.keys(v).length > 0, {
+		message: "Nothing to update",
+	});
+
+const validateUpdateMe = (req, res, next) => {
+	const result = updateMeSchema.safeParse(req.body ?? {});
+	if (!result.success) {
+		const errors = result.error.errors.map((e) => ({
+			field: e.path[0] ?? "form",
+			message: e.message,
+		}));
+		return res.status(400).json({
+			success: false,
+			message: errors[0].message,
+			errors,
+		});
+	}
+	req.body = result.data; // trimmed, unknown keys dropped
+	next();
+};
+
 module.exports = {
 	updateUserSchema,
 	createUserSchema,
 	updateSettingsSchema,
 	changePasswordSchema,
+	validateUpdateMe,
 };

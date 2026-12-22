@@ -235,8 +235,11 @@ const updateUser = async (req, res) => {
 
 		const updates = {};
 		if (username !== undefined) updates.username = username;
-		if (firstName !== undefined) updates.firstName = firstName;
-		if (lastName !== undefined) updates.lastName = lastName;
+		// empty name means "clear it"
+		if (firstName !== undefined)
+			updates.firstName = firstName === "" ? null : firstName;
+		if (lastName !== undefined)
+			updates.lastName = lastName === "" ? null : lastName;
 		if (bio !== undefined) updates.bio = bio === "" ? null : bio;
 
 		const user = await UserModel.findByIdAndUpdate(
@@ -269,6 +272,11 @@ const updateUser = async (req, res) => {
 				.json({ success: false, message: "Username is already taken" });
 		}
 		console.error("[Users] updateUser:", err);
+
+		if (err?.name === "ValidationError") {
+			return res.status(400).json({ success: false, message: err.message });
+		}
+
 		res.status(500).json({
 			success: false,
 			message: "Internal server error",

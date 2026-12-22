@@ -3,7 +3,10 @@ const usersControllers = require("../../controllers/users/users.controller");
 const { rolesList } = require("../../config/roles-list.config");
 const { verifyRoles } = require("../../middlewares/verify-roles.middleware");
 const { validate } = require("../../middlewares/validate.middleware");
-const { createUserSchema } = require("../../validators/user.validator");
+const {
+	createUserSchema,
+	validateUpdateMe,
+} = require("../../validators/user.validator");
 const verifyJWT = require("../../middlewares/verify-jwt.middleware");
 const optionalJWT = require("../../middlewares/optional-jwt.middleware");
 const { loginLimiter } = require("../../middlewares/rate-limit.middleware");
@@ -21,7 +24,7 @@ router.route("/:uuid").get(optionalJWT, usersControllers.getUser); // optional a
 // ── SELF-SERVICE ROUTES (any logged-in user) ───────────────────
 router.use(verifyJWT);
 
-router.route("/me").put(usersControllers.updateUser);
+router.route("/me").put(validateUpdateMe, usersControllers.updateUser);
 router
 	.route("/:uuid")
 	.delete(deleteAccountLimiter, usersControllers.deleteUser); // controller allows owner OR admin
