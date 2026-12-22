@@ -102,7 +102,6 @@ const MobileFullPlayer = () => {
 			<div class="mfp-view" id="mfp-queue-view" data-view="queue">
 
 				<div class="mfp-queue-current">
-					<button class="mfp-icon-btn" id="mfp-queue-close-btn" aria-label="Close queue"><i class="bi bi-chevron-down"></i></button>
 					<div class="mfp-qi-cover mfp-queue-current-cover" id="mfp-queue-now-cover"><img src="${defaultCover}" alt="" id="mfp-queue-now-img" onerror="this.style.display='none'" /></div>
 					<div class="mfp-qt-info"><div class="mfp-qt-title" id="mfp-queue-now-title">Midnight Drive</div><div class="mfp-qt-artist" id="mfp-queue-now-artist">Artist Name</div></div>
 					<button class="mfp-queue-control" id="mfp-queue-play-btn" aria-label="Play or pause"><i class="bi bi-play-fill"></i></button>

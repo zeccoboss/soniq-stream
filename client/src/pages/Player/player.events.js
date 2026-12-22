@@ -8,6 +8,7 @@ import { trackService } from "@zecco/services/api/track.service.js";
 import { playlistService } from "@zecco/services/api/playlist.service.js";
 import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 
@@ -483,7 +484,7 @@ export const playerEvents = (
 
 		const previousScroll = queueListEl.scrollTop;
 
-		const label = prefix === "dfp" ? `<p class="${prefix}-queue-section-label ${prefix}-queue-next-label">Queue</p>` : "";
+		const label = "";
 
 		// The WHOLE queue, always in the same order. Next / Prev only move
 		// the highlight, so rows never appear, vanish or jump around.
@@ -497,16 +498,18 @@ export const playerEvents = (
 									? "is-played"
 									: "";
 						const duration = Number(track.duration ?? track.durationSeconds ?? 0);
-						const trailing = prefix === "mfp" && state === "is-current"
-							? `<div class="mfp-eq" aria-hidden="true"><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div></div>`
-							: `<span class="${prefix}-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>`;
+						const moreButton = `<button class="${prefix}-qi-more" aria-label="More actions for ${escapeHtml(track.title ?? "track")}"><i class="bi bi-three-dots"></i></button>`;
+						const trailing = prefix === "dfp"
+							? `<span class="dfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}`
+							: `<span class="mfp-qi-trailing"><span class="mfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}</span>`;
 						return `
 				<div class="${prefix}-queue-item ${state}" data-index="${i}" data-uuid="${escapeHtml(track.uuid)}"${
 					state === "is-current" ? ' aria-current="true"' : ""
 				}>
-					${prefix === "dfp" ? `<div class="${prefix}-qi-drag"><i class="bi bi-grip-vertical"></i></div>` : ""}
 					<div class="${prefix}-qi-cover">
 						<img src="${escapeHtml(trackCover(track))}" alt="" onerror="this.style.display='none'" />
+						${prefix === "dfp" && state === "is-current" ? `<div class="dfp-eq" aria-hidden="true"><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div></div>` : ""}
+						${prefix === "mfp" && state === "is-current" ? `<div class="mfp-eq" aria-hidden="true"><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div></div>` : ""}
 					</div>
 					<div class="${prefix}-qi-info">
 						<div class="${prefix}-qi-title">${escapeHtml(track.title ?? "—")}</div>
@@ -544,12 +547,36 @@ export const playerEvents = (
 	queueListEl?.addEventListener("click", (e) => {
 		const item = e.target.closest("[data-uuid]");
 		if (!item || !queueListEl.contains(item)) return;
+		const moreButton = e.target.closest(".dfp-qi-more, .mfp-qi-more");
+		if (moreButton) {
+			e.stopPropagation();
+			const track = player().queue[Number(item.dataset.index)];
+			if (!track?.uuid) return;
+			const artistUuid = track.user?.uuid ?? track.artistUuid;
+			showOptionsMenu(moreButton, {
+				title: escapeHtml(track.title || "Track options"),
+				actions: [
+					{ label: "Add to playlist", icon: "bi-music-note-list", onClick: () => addTrackToPlaylist(track) },
+					{ label: "Share", icon: "bi-share", onClick: () => shareTrack(track) },
+					{ label: "Go to artist", icon: "bi-person-circle", onClick: () => artistUuid && viewNavigate("/profile", { identifier: artistUuid }) },
+					{ label: "Download", icon: "bi-download", onClick: () => downloadTrack(track) },
+				],
+			});
+			return;
+		}
 		if (
 			e.target.closest(
 				".dfp-qi-more, .mfp-qi-more, .dfp-qi-drag, .mfp-qi-drag",
 			)
 		)
 			return;
+		if (
+			queueListEl.id.startsWith("mfp") &&
+			Number(item.dataset.index) === player().queueIndex
+		) {
+			queueView?.classList.remove("active-mfp-view");
+			return;
+		}
 
 		// MOBILE-CRITICAL: synchronous, before any async work
 		player().ensureAudioContext();
@@ -844,7 +871,8 @@ export const playerEvents = (
 	$("dfp-back-btn")?.addEventListener("click", goBack);
 	// same destination as the desktop back button and swipe-down
 	$("mfp-collapse-btn")?.addEventListener("click", goBack);
-	$("mfp-more-btn")?.addEventListener("click", () => {
+	const mobileMoreButton = $("mfp-more-btn");
+	mobileMoreButton?.addEventListener("click", () => {
 		const track = player().currentTrack;
 		if (!track?.uuid) return;
 		const artistUuid = track.user?.uuid ?? track.artistUuid;
@@ -852,7 +880,7 @@ export const playerEvents = (
 		const sleepLabel = sleepRemaining > 0
 			? `Sleep timer · ${Math.ceil(sleepRemaining / 60000)} min left`
 			: "Sleep timer";
-		showActionSheet({
+		showOptionsMenu(mobileMoreButton, {
 			title: escapeHtml(track.title || "Track options"),
 			actions: [
 				{ label: "Add to playlist", icon: "bi-music-note-list", onClick: () => addTrackToPlaylist(track) },
@@ -863,60 +891,6 @@ export const playerEvents = (
 			],
 		});
 	});
-
-	// ── Desktop queue: docked when wide, floating overlay when narrow ─
-	// Decided by the width of the PLAYER area (not the window), so it also
-	// reacts to the sidebar collapsing / expanding.
-	const COMPACT_WIDTH = 980;
-	const fullPlayerEl = root.querySelector(".desktop-full-player");
-	const queueToggleBtn = $("dfp-queue-toggle-btn");
-
-	if (fullPlayerEl) {
-		const isCompact = () => fullPlayerEl.classList.contains("dfp-compact");
-		const isOverlayOpen = () =>
-			fullPlayerEl.classList.contains("dfp-queue-open");
-
-		const setQueueOpen = (open) => {
-			fullPlayerEl.classList.toggle("dfp-queue-open", open);
-			queueToggleBtn?.setAttribute("aria-expanded", String(open));
-			if (open) updateQueuePanel({ scrollToCurrent: true });
-		};
-
-		closeDesktopQueue = () => {
-			if (!isCompact() || !isOverlayOpen()) return false;
-			setQueueOpen(false);
-			return true;
-		};
-
-		const applyCompact = (width) => {
-			if (!width) return; // not laid out yet
-			const compact = width < COMPACT_WIDTH;
-			if (compact === isCompact()) return;
-			fullPlayerEl.classList.toggle("dfp-compact", compact);
-			if (!compact) setQueueOpen(false); // docked again: drop overlay state
-		};
-
-		const resizeObserver = new ResizeObserver(([entry]) =>
-			applyCompact(entry.contentRect.width),
-		);
-		resizeObserver.observe(fullPlayerEl);
-		applyCompact(fullPlayerEl.clientWidth);
-		unsubs.push(() => resizeObserver.disconnect());
-
-		// Wide: the button collapses/expands the docked panel.
-		// Narrow: it opens/closes the overlay.
-		queueToggleBtn?.addEventListener("click", () => {
-			if (isCompact()) setQueueOpen(!isOverlayOpen());
-			else fullPlayerEl.classList.toggle("dfp-queue-collapsed");
-		});
-
-		$("dfp-queue-backdrop")?.addEventListener("click", () =>
-			setQueueOpen(false),
-		);
-		$("dfp-queue-close-btn")?.addEventListener("click", () =>
-			setQueueOpen(false),
-		);
-	}
 
 	// ── Mobile queue panel ─────────────────────────────────────
 	const queueView = $("mfp-queue-view");
@@ -934,7 +908,8 @@ export const playerEvents = (
 		player().nextTrack();
 	});
 
-	$("mfp-queue-close-btn")?.addEventListener("click", () => {
+	$("mfp-queue-current")?.addEventListener("click", (event) => {
+		if (event.target.closest("button")) return;
 		queueView?.classList.remove("active-mfp-view");
 	});
 

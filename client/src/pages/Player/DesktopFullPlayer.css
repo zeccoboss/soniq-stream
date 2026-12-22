@@ -1,180 +1,73 @@
-:root {
-	--text-1: hsl(210, 12%, 96%);
-	--text-2: hsl(210, 8%, 70%);
-	--text-3: hsl(210, 6%, 45%);
+/* The overlay is a direct grid child of #app, alongside #main. */
+#app.player-open-desktop .player-overlay {
+	position: relative;
+	inset: auto;
+	grid-area: main;
+	z-index: 5;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--bg-base);
 }
-/* ══════════════════════════════════════
-   DESKTOP FULL PLAYER SHELL
-══════════════════════════════════════ */
+
 .desktop-full-player {
 	position: absolute;
 	inset: 0;
-	z-index: 100;
+	z-index: 1;
+	min-width: 0;
+	min-height: 0;
 	display: grid;
-	grid-template-columns: 1fr 360px;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 38%);
 	overflow: hidden;
-}
-.desktop-full-player.open {
-	opacity: 1;
-	pointer-events: all;
+	background: var(--bg-base);
+	animation: dfp-player-enter 0.38s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* ══════════════════════════════════════
-   AMBIENT BACKGROUND
-   Richer gradient so white text reads
-   clearly at every point on the canvas.
-══════════════════════════════════════ */
-/* .dfp-bg {
-	position: absolute;
-	inset: 0;
-	z-index: 0;
-	background: linear-gradient(
-		150deg,
-		hsl(228, 35%, 9%) 0%,
-		hsl(240, 28%, 7%) 45%,
-		hsl(228, 22%, 5%) 100%
-	);
-} */
-/* Soft accent glow — top-left */
-/* .dfp-bg::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: radial-gradient(
-		ellipse 70% 55% at 20% 40%,
-		hsla(213, 100%, 55%, 0.13),
-		transparent 65%
-	);
-} */
-/* Purple counter-glow — bottom-right */
-/* .dfp-bg::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: radial-gradient(
-		ellipse 60% 50% at 80% 70%,
-		hsla(265, 80%, 55%, 0.09),
-		transparent 60%
-	);
-} */
+@keyframes dfp-player-enter {
+	from { opacity: 0; transform: translateY(24px); }
+	to { opacity: 1; transform: translateY(0); }
+}
 
-/* ══════════════════════════════════════
-   MAIN PLAYER AREA (left column)
-══════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+	.desktop-full-player { animation: none; }
+}
+
 .dfp-main {
 	position: relative;
-	z-index: 1;
-	display: flex;
-	flex-direction: column;
-	padding: 30px 36px;
-	border-right: 1px solid rgba(255, 255, 255, 0.07);
-	overflow: hidden;
+	min-width: 0;
+	min-height: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	border-right: 1px solid var(--glass-border);
 }
 
-/* ── Top bar ── */
-.dfp-topbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-shrink: 0;
-	margin-bottom: 32px;
-}
 .dfp-back-btn {
-	min-height: 44px;
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	padding: 8px 16px;
-	border-radius: 50px;
-	background: rgba(255, 255, 255, 0.07);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	color: var(--text-2);
-	font-size: 0.65rem;
-	font-weight: 500;
-	font-family: var(--font-body);
-	cursor: pointer;
-	transition:
-		background 0.2s,
-		color 0.2s,
-		border-color 0.2s;
-}
-.dfp-back-btn:hover {
-	background: rgba(255, 255, 255, 0.12);
-	border-color: rgba(255, 255, 255, 0.18);
-	color: var(--text-1);
-}
-.dfp-label {
-	font-family: var(--font-head);
-	font-size: 0.58rem;
-	font-weight: 700;
-	letter-spacing: 2.5px;
-	text-transform: uppercase;
-	color: var(--text-3);
-}
-.dfp-topbar-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-.dfp-action-btn {
-	width: 44px;
-	height: 44px;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.07);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	display: grid;
-	place-items: center;
-	font-size: 0.78rem;
-	color: var(--text-2);
-	cursor: pointer;
-	transition:
-		background 0.2s,
-		color 0.2s;
-}
-.dfp-action-btn:hover {
-	background: rgba(255, 255, 255, 0.13);
-	color: var(--text-1);
-}
-
-/* ── Center — artwork + track details ── */
-.dfp-center {
-	display: flex;
-	align-items: center;
-	gap: 40px;
-	flex: 1;
-}
-
-/* ── Artwork ── */
-.dfp-artwork {
-	width: 240px;
-	height: 240px;
-	border-radius: 18px;
-	background: linear-gradient(135deg, hsl(213, 80%, 32%), hsl(265, 70%, 38%));
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
-	overflow: hidden;
-	position: relative;
-	/* layered shadow for depth */
-	box-shadow:
-		0 2px 4px rgba(0, 0, 0, 0.4),
-		0 8px 24px rgba(0, 0, 0, 0.55),
-		0 28px 64px rgba(0, 0, 0, 0.5),
-		0 0 60px hsla(213, 100%, 58%, 0.12);
-	animation: dfp-float 5s ease-in-out infinite alternate;
-}
-/* Sheen overlay */
-.dfp-artwork::after {
-	content: "";
 	position: absolute;
-	inset: 0;
-	background: linear-gradient(
-		135deg,
-		rgba(255, 255, 255, 0.1) 0%,
-		transparent 45%
-	);
-	pointer-events: none;
-	border-radius: inherit;
+	top: 16px;
+	left: 16px;
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	border: 1px solid var(--glass-border);
+	border-radius: 50%;
+	background: var(--glass);
+	color: var(--text-2);
+	cursor: pointer;
+}
+.dfp-back-btn:hover { color: var(--text-1); }
+
+.dfp-artwork {
+	width: min(100%, 60vh);
+	aspect-ratio: 1;
+	position: relative;
+	place-self: center;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--glass);
+	box-shadow: var(--glass-shadow-sm);
 }
 .dfp-artwork-img {
 	width: 100%;
@@ -185,743 +78,95 @@
 .dfp-artwork-fallback {
 	display: none;
 	place-items: center;
-	font-size: 4.5rem;
-	color: var(--text-3);
 	width: 100%;
 	height: 100%;
-}
-@keyframes dfp-float {
-	from {
-		transform: translateY(0) scale(1);
-	}
-	to {
-		transform: translateY(-6px) scale(1.012);
-	}
-}
-
-/* ── Track details column ── */
-.dfp-details {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	gap: 22px;
-	min-width: 0;
-}
-.dfp-track-header {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 14px;
-}
-.dfp-track-title {
-	font-family: var(--font-head);
-	font-size: 1.65rem;
-	font-weight: 800;
-	letter-spacing: -0.5px;
-	line-height: 1.15;
-	/* Pure white — maximum legibility on dark bg */
-	color: var(--text-1);
-	margin-bottom: 6px;
-	/* Clamp to two lines */
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-}
-.dfp-track-artist {
-	font-size: 0.78rem;
-	font-weight: 500;
-	/* Slightly off-white so it reads as secondary but still clear */
-	color: var(--text-2);
-	letter-spacing: 0.2px;
-}
-.dfp-track-genre {
-	display: inline-block;
-	margin-top: 8px;
-	padding: 4px 12px;
-	border-radius: 50px;
-	background: rgba(255, 255, 255, 0.08);
-	border: 1px solid rgba(255, 255, 255, 0.13);
-	font-size: 0.58rem;
-	color: var(--text-2);
-	font-weight: 600;
-	letter-spacing: 0.5px;
-	text-transform: uppercase;
-}
-.dfp-like-btn {
-	width: 48px;
-	height: 48px;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.07);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	display: grid;
-	place-items: center;
-	font-size: 1.05rem;
 	color: var(--text-3);
-	cursor: pointer;
-	flex-shrink: 0;
-	transition: all 0.2s;
-}
-.dfp-like-btn:hover {
-	background: rgba(255, 255, 255, 0.12);
-	color: var(--text-1);
-}
-.dfp-like-btn.liked {
-	background: rgba(255, 74, 74, 0.15);
-	border-color: rgba(255, 74, 74, 0.3);
-	color: #ff6b6b;
+	font-size: 4rem;
 }
 
-/* ── Progress bar ── */
-.dfp-progress-wrap {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-.dfp-progress-bar {
-	width: 100%;
-	/* Taller hit area — important for touch/pointer scrubbing */
-	height: 20px;
-	display: flex;
-	align-items: center;
-	cursor: pointer;
-	position: relative;
-}
-/* The visible track sits inside the hit area */
-.dfp-progress-bar::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	height: 4px;
-	border-radius: 2px;
-	background: rgba(255, 255, 255, 0.12);
-}
-.dfp-progress-fill {
-	height: 4px;
-	border-radius: 2px;
-	/* Bright white fill — clearly visible on the dark bg */
-	background: var(--text-1);
-	position: relative;
-	transition: width 0.1s linear;
-	/* Scrubber thumb */
-}
-.dfp-progress-fill::after {
-	content: "";
-	position: absolute;
-	right: -7px;
-	top: 50%;
-	transform: translateY(-50%) scale(0.5);
-	width: 14px;
-	height: 14px;
-	border-radius: 50%;
-	background: var(--text-1);
-	box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
-	opacity: 0;
-	transition:
-		opacity 0.15s,
-		transform 0.15s;
-}
-.dfp-progress-bar:hover .dfp-progress-fill::after {
-	opacity: 1;
-	transform: translateY(-50%) scale(1);
-}
-.dfp-progress-times {
-	display: flex;
-	justify-content: space-between;
-}
-.dfp-time {
-	font-size: 0.6rem;
-	font-weight: 500;
-	color: var(--text-3);
-	font-variant-numeric: tabular-nums;
-	letter-spacing: 0.3px;
-}
-
-/* ── Playback controls ── */
-.dfp-controls {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-}
-.dfp-ctrl-group {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
-.dfp-ctrl {
-	width: 50px;
-	height: 50px;
-	border-radius: 50%;
-	background: none;
-	border: none;
-	/* Boosted from 0.88 → clearly tappable icons */
-	color: var(--text-3);
-	font-size: 1rem;
-	cursor: pointer;
-	display: grid;
-	place-items: center;
-	transition:
-		color 0.2s,
-		background 0.2s;
-}
-.dfp-ctrl > i {
-	display: block;
-	font-size: 1.1rem;
-	line-height: 1;
-}
-.dfp-ctrl:hover {
-	color: var(--text-1);
-	background: rgba(255, 255, 255, 0.07);
-}
-.dfp-ctrl.active {
-	color: var(--text-1);
-}
-/* Central play/pause — biggest, most important button */
-.dfp-ctrl-play {
-	width: 72px;
-	height: 72px;
-	border-radius: 50%;
-	background: var(--accent);
-	/* color:; */
-	font-size: 1.6rem;
-	border: none;
-	cursor: pointer;
-	display: grid;
-	place-items: center;
-	box-shadow:
-		0 4px 16px rgba(255, 255, 255, 0.15),
-		0 0 32px rgba(255, 255, 255, 0.06);
-	transition:
-		transform 0.18s,
-		box-shadow 0.18s;
-	flex-shrink: 0;
-}
-.dfp-ctrl-play > i {
-	display: block;
-	font-size: inherit;
-	line-height: 1;
-}
-.dfp-ctrl-play:hover {
-	transform: scale(1.07);
-	box-shadow:
-		0 6px 24px rgba(255, 255, 255, 0.22),
-		0 0 40px rgba(255, 255, 255, 0.09);
-}
-.dfp-ctrl-play:active {
-	transform: scale(0.97);
-}
-
-/* ── Volume + extras ── */
-.dfp-extras {
-	display: flex;
-	align-items: center;
-	gap: 18px;
-}
-.dfp-vol {
-	display: flex;
-	align-items: center;
-	gap: 9px;
-	flex: 1;
-}
-.dfp-vol-icon {
-	font-size: 0.82rem;
-	/* Brighter than before so it's visible */
-	color: var(--text-3);
-	cursor: pointer;
-	transition: color 0.2s;
-}
-.dfp-vol-icon:hover {
-	color: var(--text-1);
-}
-
-.dfp-vol-bar {
-	flex: 1;
-	max-width: 140px;
-	/* Taller hit area */
-	height: 18px;
-	display: flex;
-	align-items: center;
-	position: relative;
-	cursor: pointer;
-}
-.dfp-vol-bar::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	height: 4px;
-	border-radius: 2px;
-	background: rgba(255, 255, 255, 0.12);
-}
-.dfp-vol-fill {
-	height: 4px;
-	border-radius: 2px;
-	/* Distinct colour from progress bar — warm white/light */
-	background: var(--text-2);
-	position: relative;
-	transition: width 0.1s;
-}
-.dfp-extra-btns {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-.dfp-extra-btn {
-	width: 44px;
-	height: 44px;
-	border-radius: 10px;
-	background: rgba(255, 255, 255, 0.07);
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	display: grid;
-	place-items: center;
-	font-size: 0.78rem;
-	color: var(--text-3);
-	cursor: pointer;
-	transition:
-		background 0.2s,
-		color 0.2s,
-		border-color 0.2s;
-}
-.dfp-extra-btn:hover {
-	background: rgba(255, 255, 255, 0.12);
-	border-color: rgba(255, 255, 255, 0.18);
-	color: var(--text-1);
-}
-.dfp-extra-btn.active {
-	background: rgba(255, 255, 255, 0.13);
-	border-color: rgba(255, 255, 255, 0.22);
-	color: var(--text-1);
-}
-
-/* ══════════════════════════════════════
-   QUEUE PANEL (right column)
-   Backdrop blur + slightly lighter bg
-   so it reads as a distinct surface.
-══════════════════════════════════════ */
 .dfp-queue {
-	position: relative;
-	z-index: 1;
-	display: flex;
-	flex-direction: column;
-	/* More contrast vs the main bg */
-	background: rgba(0, 0, 0, 0.35);
-	backdrop-filter: blur(16px);
-	-webkit-backdrop-filter: blur(16px);
-	border-left: 1px solid rgba(255, 255, 255, 0.07);
-	overflow: hidden;
-}
-
-.dfp-queue-header {
-	padding: 22px 20px 16px;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-shrink: 0;
-}
-.dfp-queue-title {
-	font-family: var(--font-head);
-	font-size: 0.88rem;
-	font-weight: 800;
-	/* Pure white heading */
-	color: var(--text-1);
-}
-.dfp-queue-count {
-	font-size: 0.6rem;
-	font-weight: 500;
-	color: var(--text-3);
-}
-
-/* ── Now playing strip ── */
-.dfp-queue-now {
-	padding: 14px 18px;
-	background: rgba(255, 255, 255, 0.05);
-	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-	flex-shrink: 0;
-}
-/* Section labels — bumped up for legibility */
-.dfp-queue-section-label {
-	font-size: 0.52rem;
-	font-weight: 700;
-	letter-spacing: 1.8px;
-	text-transform: uppercase;
-	color: var(--text-3);
-	margin-bottom: 9px;
-}
-.dfp-queue-track {
-	display: flex;
-	align-items: center;
-	gap: 11px;
-}
-.dfp-qt-cover {
-	width: 40px;
-	height: 40px;
-	border-radius: 10px;
-	background: linear-gradient(135deg, var(--accent), hsl(265, 70%, 40%));
-	display: grid;
-	place-items: center;
-	font-size: 0.95rem;
-	flex-shrink: 0;
-	overflow: hidden;
-}
-.dfp-qt-cover-img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-.dfp-qt-info {
-	flex: 1;
 	min-width: 0;
+	min-height: 0;
+	background: var(--glass);
 }
-.dfp-qt-title {
-	font-size: 0.72rem;
-	font-weight: 600;
-	/* Bright white for the currently playing track */
-	color: var(--text-1);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.dfp-qt-artist {
-	font-size: 0.6rem;
-	color: var(--text-3);
-	margin-top: 2px;
-}
-
-/* ── EQ animation bars ── */
-.dfp-eq {
-	display: flex;
-	gap: 2px;
-	align-items: flex-end;
-	height: 14px;
-	flex-shrink: 0;
-}
-.dfp-eq-bar {
-	width: 3px;
-	background: var(--text-2);
-	border-radius: 2px;
-	animation: dfp-eq 0.9s ease-in-out infinite alternate;
-}
-.dfp-eq-bar:nth-child(1) {
-	height: 5px;
-}
-.dfp-eq-bar:nth-child(2) {
-	height: 12px;
-	animation-delay: 0.25s;
-}
-.dfp-eq-bar:nth-child(3) {
-	height: 8px;
-	animation-delay: 0.5s;
-}
-@keyframes dfp-eq {
-	from {
-		transform: scaleY(0.35);
-	}
-	to {
-		transform: scaleY(1);
-	}
-}
-
-/* ── Up-next queue list ── */
 .dfp-queue-list {
-	flex: 1;
+	height: 100%;
+	min-height: 0;
 	overflow-y: auto;
 	scrollbar-width: thin;
-	scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+	scrollbar-color: var(--glass-border) transparent;
 }
-.dfp-queue-list::-webkit-scrollbar {
-	width: 4px;
-}
-.dfp-queue-list::-webkit-scrollbar-track {
-	background: transparent;
-}
-.dfp-queue-list::-webkit-scrollbar-thumb {
-	background: rgba(255, 255, 255, 0.1);
-	border-radius: 2px;
-}
-.dfp-queue-next-label {
-	padding: 14px 18px 6px;
-}
-
-/* Queue item */
 .dfp-queue-item {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 9px 18px;
-	cursor: pointer;
-	transition: background 0.15s;
-	border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-}
-.dfp-queue-item:last-child {
-	border-bottom: none;
-}
-.dfp-queue-item:hover {
-	background: rgba(255, 255, 255, 0.06);
-}
-
-.dfp-qi-drag {
-	font-size: 0.7rem;
-	color: var(--text-3);
-	flex-shrink: 0;
-	cursor: grab;
-}
-.dfp-qi-cover {
-	width: 36px;
-	height: 36px;
-	border-radius: 8px;
-	background: linear-gradient(135deg, var(--accent), hsl(265, 70%, 40%));
-	display: grid;
-	place-items: center;
-	font-size: 0.85rem;
-	flex-shrink: 0;
-	overflow: hidden;
-}
-.dfp-qi-cover img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-.dfp-qi-info {
-	flex: 1;
-	min-width: 0;
-}
-.dfp-qi-title {
-	font-size: 0.68rem;
-	font-weight: 500;
-	color: var(--text-1);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.dfp-qi-artist {
-	font-size: 0.58rem;
-	color: var(--text-3);
-	margin-top: 2px;
-}
-.dfp-qi-dur {
-	font-size: 0.56rem;
-	color: var(--text-3);
-	flex-shrink: 0;
-	font-variant-numeric: tabular-nums;
-}
-.dfp-qi-more {
-	background: none;
-	border: none;
-	color: var(--text-3);
-	font-size: 0.78rem;
-	cursor: pointer;
-	padding: 4px 6px;
-	border-radius: 6px;
-	flex-shrink: 0;
-	transition:
-		color 0.15s,
-		background 0.15s;
-}
-.dfp-qi-more:hover {
-	color: var(--text-2);
-	background: rgba(255, 255, 255, 0.07);
-}
-
-/* ── Empty queue state ── */
-.dfp-queue-empty {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 10px;
-	padding: 36px 24px;
-	color: var(--text-3);
-	font-size: 0.62rem;
-	text-align: center;
-	line-height: 1.6;
-}
-.dfp-queue-empty i {
-	font-size: 1.6rem;
-	opacity: 0.25;
-}
-
-/* ══════════════════════════════════════
-   STORE-SYNC ADDITIONS
-══════════════════════════════════════ */
-/* EQ bars only move while the store says audio is playing
-   (.player-is-playing is toggled on the page root by player.events.js) */
-.dfp-eq-bar {
-	animation-play-state: paused;
-}
-.player-is-playing .dfp-eq-bar {
-	animation-play-state: running;
-}
-.dfp-ctrl-play[data-state="loading"] {
-	cursor: progress;
-}
-
-/* Queue rows keep equal contrast; only the current track gets a highlight. */
-.dfp-queue-item.is-current {
-	background: rgba(255, 255, 255, 0.08);
-}
-.dfp-queue-item.is-current .dfp-qi-title {
-	font-weight: 700;
-}
-
-/* ══════════════════════════════════════
-   RESPONSIVE QUEUE + MARQUEE SUPPORT
-   .dfp-compact is toggled by player.events.js when the player area is
-   narrower than ~980px. The queue then floats over the player instead of
-   squeezing it.
-══════════════════════════════════════ */
-/* lets the title / artist column shrink so the marquee can measure overflow */
-.dfp-track-header > div:first-child {
-	flex: 1;
-	min-width: 0;
-}
-
-/* queue rows keep a fixed height: one line of artists, never a wrapped block */
-.dfp-qi-artist {
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.dfp-queue-header-actions {
+	min-height: 68px;
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	padding: 8px 14px;
+	border-bottom: 1px solid var(--glass-border);
+	color: var(--text-1);
+	cursor: pointer;
 }
-.dfp-queue-close {
-	display: none; /* only needed when the queue is an overlay */
-	width: 30px;
-	height: 30px;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, 0.07);
-	border: 1px solid rgba(255, 255, 255, 0.1);
+.dfp-queue-item:hover { background: var(--glass); }
+.dfp-queue-item.is-current { background: var(--glass); }
+.dfp-queue-item.is-played .dfp-qi-title,
+.dfp-queue-item.is-played .dfp-qi-artist { color: var(--text-3); }
+.dfp-qi-cover {
+	position: relative;
+	width: 52px;
+	height: 52px;
+	flex: 0 0 52px;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--glass);
+}
+.dfp-qi-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dfp-qi-info { flex: 1; min-width: 0; }
+.dfp-qi-title,
+.dfp-qi-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dfp-qi-title { color: var(--text-1); font-size: 0.78rem; font-weight: 600; }
+.dfp-qi-artist { margin-top: 3px; color: var(--text-2); font-size: 0.68rem; }
+.dfp-qi-dur { color: var(--text-3); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+.dfp-qi-more {
+	width: 36px;
+	height: 36px;
+	flex: 0 0 36px;
+	display: grid;
 	place-items: center;
-	font-size: 0.7rem;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
 	color: var(--text-2);
 	cursor: pointer;
-	transition:
-		background 0.2s,
-		color 0.2s;
 }
-.dfp-queue-close:hover {
-	background: rgba(255, 255, 255, 0.13);
-	color: var(--text-1);
-}
-
-.dfp-queue-backdrop {
-	display: none;
-}
-
-/* Wide: the toggle button can hide the docked queue */
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed {
-	grid-template-columns: 1fr;
-}
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-queue {
-	display: none;
-}
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-center {
-	justify-content: center;
-	gap: clamp(36px, 5vw, 88px);
-}
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-artwork {
-	width: clamp(280px, min(34vw, 48vh), 460px);
-	height: auto;
-	aspect-ratio: 1;
-}
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-details {
-	flex: 0 1 620px;
-	max-width: 620px;
-}
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-progress-wrap,
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-controls,
-.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-extras {
-	width: 100%;
-	max-width: 560px;
-	align-self: center;
-}
-
-/* Keep the docked-queue layout balanced inside the player column. */
-.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-center {
-	justify-content: center;
-	gap: clamp(24px, 3vw, 48px);
-}
-.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-artwork {
-	width: clamp(220px, min(24vw, 42vh), 320px);
-	height: auto;
-	aspect-ratio: 1;
-}
-.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-details {
-	flex: 0 1 520px;
-	max-width: 520px;
-}
-.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-progress-wrap,
-.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-controls,
-.desktop-full-player:not(.dfp-compact):not(.dfp-queue-collapsed) .dfp-extras {
-	width: 100%;
-	max-width: 500px;
-	align-self: center;
-}
-
-@media (max-width: 1200px) and (min-width: 981px) {
-	.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-center {
-		gap: 32px;
-	}
-	.desktop-full-player:not(.dfp-compact).dfp-queue-collapsed .dfp-details {
-		flex-basis: 540px;
-	}
-}
-
-/* Narrow: queue becomes a slide-in overlay */
-.desktop-full-player.dfp-compact {
-	grid-template-columns: 1fr;
-}
-.dfp-compact .dfp-main {
-	border-right: none;
-}
-.dfp-compact .dfp-queue {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	width: min(380px, 88%);
-	z-index: 5;
-	/* it sits over content now, so it needs to be mostly opaque */
-	background: rgba(10, 12, 18, 0.94);
-	box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
-	transform: translateX(100%);
-	visibility: hidden; /* closed queue can't be tabbed into */
-	transition:
-		transform 0.3s cubic-bezier(0.32, 0.72, 0, 1),
-		visibility 0s linear 0.3s;
-}
-.dfp-compact.dfp-queue-open .dfp-queue {
-	transform: translateX(0);
-	visibility: visible;
-	transition-delay: 0s;
-}
-.dfp-compact .dfp-queue-close {
-	display: grid;
-}
-.dfp-compact .dfp-queue-backdrop {
-	display: block;
+.dfp-qi-more:hover { background: var(--glass); color: var(--text-1); }
+.dfp-qi-cover .dfp-eq {
 	position: absolute;
 	inset: 0;
-	z-index: 4;
-	background: rgba(0, 0, 0, 0.5);
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 0.3s;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 3px;
+	background: var(--glass);
 }
-.dfp-compact.dfp-queue-open .dfp-queue-backdrop {
-	opacity: 1;
-	pointer-events: auto;
+.dfp-eq-bar {
+	width: 3px;
+	border-radius: 2px;
+	background: var(--accent);
+	animation: dfp-eq 0.8s ease-in-out infinite alternate;
 }
-.player-overlay {
-	position: fixed;
-	inset: 0;
-	z-index: 300;
-	background: var(--bg, #09090b);
+.dfp-eq-bar:nth-child(1) { height: 8px; }
+.dfp-eq-bar:nth-child(2) { height: 20px; animation-delay: 0.2s; }
+.dfp-eq-bar:nth-child(3) { height: 13px; animation-delay: 0.4s; }
+.player-is-playing .dfp-eq-bar { animation-play-state: running; }
+.dfp-eq-bar { animation-play-state: paused; }
+@keyframes dfp-eq { from { transform: scaleY(0.4); } to { transform: scaleY(1); } }
+.dfp-queue-empty {
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	color: var(--text-3);
+	font-size: 0.8rem;
 }

@@ -35,12 +35,23 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	/* queue view slides in from the right */
-	transform: translateX(100%);
+	transform: translateY(0);
 	transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
+#mfp-player-view {
+	z-index: 1;
+	transform: translateY(0);
+}
+#mfp-queue-view {
+	z-index: 2;
+	background: var(--bg-base);
+	transform: translateY(100%);
+}
+#mfp-queue-view.active-mfp-view {
+	transform: translateY(0);
+}
 .active-mfp-view {
-	transform: translateX(0);
+	transform: translateY(0);
 }
 
 /* ══════════════════════════════════════
@@ -58,20 +69,19 @@
 .mfp-icon-btn {
 	width: 44px;
 	height: 44px;
-	border-radius: 50%;
-	background: var(--glass);
-	border: 1px solid var(--glass-border);
+	min-width: 44px;
+	min-height: 44px;
+	border-radius: 0;
+	background: transparent;
+	border: 0;
 	display: grid;
 	place-items: center;
 	font-size: 0.75rem;
 	color: var(--text-2);
 	cursor: pointer;
-	transition:
-		background 0.2s,
-		color 0.2s;
+	transition: color 0.2s;
 }
 .mfp-icon-btn:hover {
-	background: var(--glass);
 	color: var(--text-1);
 }
 .mfp-label {
@@ -91,22 +101,19 @@
 	z-index: 1;
 	display: flex;
 	justify-content: center;
-	padding: 12px 28px 18px;
+	padding: 4px 8px 8px;
 	flex-shrink: 0;
 }
 .mfp-artwork {
-	width: 210px;
-	height: 210px;
+	width: min(86vw, 46vh);
+	height: auto;
+	aspect-ratio: 1;
 	border-radius: var(--radius-lg);
 	background: linear-gradient(135deg, var(--accent), var(--accent));
 	display: grid;
 	place-items: center;
 	overflow: hidden;
-	box-shadow:
-		var(--glass-shadow),
-		0 0 40px var(--accent),
-		0 0 80px var(--accent);
-	animation: mfp-float 4s ease-in-out infinite alternate;
+	box-shadow: var(--glass-shadow-sm);
 	position: relative;
 }
 .mfp-artwork::after {
@@ -133,14 +140,6 @@
 	color: var(--text-3);
 	width: 100%;
 	height: 100%;
-}
-@keyframes mfp-float {
-	from {
-		transform: translateY(0) scale(1);
-	}
-	to {
-		transform: translateY(-6px) scale(1.02);
-	}
 }
 
 /* ══════════════════════════════════════
@@ -176,9 +175,11 @@
 .mfp-like-btn {
 	width: 48px;
 	height: 48px;
-	border-radius: 50%;
-	background: var(--glass);
-	border: 1px solid var(--glass-border);
+	min-width: 44px;
+	min-height: 44px;
+	border-radius: 0;
+	background: transparent;
+	border: 0;
 	display: grid;
 	place-items: center;
 	font-size: 0.9rem;
@@ -189,8 +190,6 @@
 	transition: all 0.2s;
 }
 .mfp-like-btn.liked {
-	background: color-mix(in srgb, var(--accent) 15%, transparent);
-	border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 	color: var(--accent);
 }
 
@@ -247,6 +246,9 @@
 .mfp-controls {
 	position: relative;
 	z-index: 1;
+	width: 100%;
+	max-width: 320px;
+	margin-inline: auto;
 	padding: 0 16px 14px;
 	display: flex;
 	align-items: center;
@@ -261,7 +263,9 @@
 .mfp-ctrl {
 	width: 48px;
 	height: 48px;
-	border-radius: 50%;
+	min-width: 44px;
+	min-height: 44px;
+	border-radius: 0;
 	background: none;
 	border: none;
 	color: var(--text-3);
@@ -391,15 +395,15 @@
    QUEUE VIEW
 ══════════════════════════════════════ */
 .mfp-queue-current {
+	position: relative;
+	z-index: 1;
 	padding: 10px 12px;
 	border-bottom: 1px solid var(--glass-border);
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	flex-shrink: 0;
-	background: var(--glass);
-	backdrop-filter: blur(16px);
-	-webkit-backdrop-filter: blur(16px);
+	background: var(--bg-base);
 }
 .mfp-qt-cover-img {
 	width: 100%;
@@ -472,9 +476,7 @@
 	flex: 1;
 	overflow-y: auto;
 	scrollbar-width: none;
-	background: var(--glass);
-	backdrop-filter: blur(16px);
-	-webkit-backdrop-filter: blur(16px);
+	background: var(--bg-base);
 }
 .mfp-queue-list::-webkit-scrollbar {
 	display: none;
@@ -498,6 +500,7 @@
 	background: var(--glass);
 }
 .mfp-qi-cover {
+	position: relative;
 	width: 52px;
 	height: 52px;
 	border-radius: 8px;
@@ -513,6 +516,13 @@
 	height: 100%;
 	object-fit: cover;
 	display: block;
+}
+.mfp-qi-cover .mfp-eq {
+	position: absolute;
+	inset: 0;
+	align-items: center;
+	justify-content: center;
+	background: var(--glass);
 }
 .mfp-qi-info {
 	flex: 1;
@@ -540,14 +550,19 @@
 .mfp-queue-item.is-current { background: var(--glass); }
 .mfp-queue-item.is-current .mfp-qi-title { font-weight: 700; }
 .mfp-qi-more {
+	width: 32px;
+	height: 32px;
+	min-width: 32px;
 	background: none;
 	border: none;
+	border-radius: 50%;
 	color: var(--text-3);
 	font-size: 0.75rem;
 	cursor: pointer;
-	padding: 2px 5px;
+	padding: 0;
 	flex-shrink: 0;
 }
+.mfp-qi-trailing { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
 /* Empty queue state */
 .mfp-queue-empty {

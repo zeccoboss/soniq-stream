@@ -11,6 +11,7 @@ const {
 } = require("../../services/s3.service");
 const Playlist = require("../../models/playlist.model");
 const { removeTrack } = require("../../services/track/remove-track.service");
+const { markLiked } = require("../../helpers/mark-liked.helper");
 
 const TrackModel = require("../../models/track.model");
 const ImageModel = require("../../models/image.model");
@@ -181,9 +182,10 @@ const getTrack = async (req, res) => {
 				.json({ success: false, message: "Track not found" });
 		}
 
-		return res
-			.status(200)
-			.json({ success: true, data: sanitizeTrackData(track) });
+		const payload = sanitizeTrackData(track);
+		await markLiked(req.user?._id, payload);
+
+		return res.status(200).json({ success: true, data: payload });
 	} catch (err) {
 		console.error("[Track] getTrack:", err);
 		return res
