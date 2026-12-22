@@ -126,6 +126,15 @@ export const SettingsDesktop = async ({
 				<p class="settings-avatar-plan" id="settings-display-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 							</div>
 						</div>
+						<div class="settings-group" id="settings-profile-actions">
+							<div class="settings-item" id="settings-edit-profile-btn"><div class="settings-item-left"><div class="settings-item-icon si-blue"><i class="bi bi-person"></i></div><div class="settings-item-text"><div class="settings-item-title">Edit Profile</div><div class="settings-item-sub">Update name, bio, avatar and cover</div></div></div><span class="settings-chevron"><i class="bi bi-chevron-right"></i></span></div>
+							<div class="settings-item" id="settings-change-pwd-link">
+								<div class="settings-item-left"><div class="settings-item-icon si-purple"><i class="bi bi-lock"></i></div><div class="settings-item-text"><div class="settings-item-title">Change Password</div><div class="settings-item-sub">Update your account password</div></div></div><span class="settings-chevron"><i class="bi bi-chevron-right"></i></span>
+							</div>
+						</div>
+						<div id="settings-profile-editor" hidden>
+							<button type="button" id="settings-profile-editor-back">← Back</button>
+							<div class="settings-panel-title">Edit Profile</div>
 						<form class="settings-form" id="settings-profile-form">
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-username">Username</label>
@@ -145,17 +154,6 @@ export const SettingsDesktop = async ({
 							</div>
 							<button type="submit" class="settings-btn-accent" id="settings-profile-submit">Save Profile</button>
 						</form>
-						<div class="settings-group">
-							<div class="settings-item" id="settings-change-pwd-link">
-								<div class="settings-item-left">
-									<div class="settings-item-icon si-purple"><i class="bi bi-lock"></i></div>
-									<div class="settings-item-text">
-										<div class="settings-item-title">Change Password</div>
-										<div class="settings-item-sub">Update your account password</div>
-									</div>
-								</div>
-								<span class="settings-chevron"><i class="bi bi-chevron-right"></i></span>
-							</div>
 						</div>
 					</div>
 

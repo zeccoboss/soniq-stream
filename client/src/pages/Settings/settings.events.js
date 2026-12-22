@@ -22,6 +22,13 @@ export const settingsEvents = (
 	// Prevent duplicate event bindings on re-renders
 	if (root.hasAttribute("data-events-bound")) return;
 	root.setAttribute("data-events-bound", "true");
+	if (root.querySelector("#settings-profile-editor")) {
+		const params = new URLSearchParams(window.location.search);
+		if (params.get("panel") === "profile" && (params.get("edit") === "1" || !params.has("edit"))) {
+			root.querySelector("#settings-profile-editor").hidden = false;
+			root.querySelector("#settings-profile-actions")?.setAttribute("hidden", "");
+		}
+	}
 
 	// ── Form submission handlers ──
 	const handlePasswordChange = async (e, submitBtn) => {
@@ -130,6 +137,11 @@ export const settingsEvents = (
 			);
 			if (displayName) displayName.textContent = updatedUser.username ?? fields.username;
 			toast({ message: "Profile updated successfully.", type: "success" });
+			const editor = root.querySelector("#settings-profile-editor");
+			if (editor) {
+				editor.hidden = true;
+				root.querySelector("#settings-profile-actions")?.removeAttribute("hidden");
+			}
 		} catch (err) {
 			toast({ message: err?.message || "Failed to update profile.", type: "error" });
 		} finally {
@@ -408,6 +420,12 @@ export const settingsEvents = (
 
 		const editProfileLink = e.target.closest("#settings-edit-profile-btn");
 		if (editProfileLink) {
+			const editor = root.querySelector("#settings-profile-editor");
+			if (editor) {
+				root.querySelector("#settings-profile-actions")?.setAttribute("hidden", "");
+				editor.hidden = false;
+				return;
+			}
 			closeMobileSettingsSearch();
 			filterSettingsPanels("profile");
 			showMobPanel(
@@ -415,6 +433,11 @@ export const settingsEvents = (
 				root.__settingsData ?? settingsData,
 				root.__settingsUserData ?? userData,
 			);
+			return;
+		}
+		if (e.target.closest("#settings-profile-editor-back")) {
+			root.querySelector("#settings-profile-editor").hidden = true;
+			root.querySelector("#settings-profile-actions")?.removeAttribute("hidden");
 			return;
 		}
 
