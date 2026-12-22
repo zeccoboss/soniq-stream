@@ -126,17 +126,26 @@ export const SettingsDesktop = async ({
 				<p class="settings-avatar-plan" id="settings-display-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 							</div>
 						</div>
-						<div class="settings-group">
-							<div class="settings-item" id="settings-edit-profile-btn">
-								<div class="settings-item-left">
-									<div class="settings-item-icon si-blue"><i class="bi bi-person"></i></div>
-									<div class="settings-item-text">
-										<div class="settings-item-title">Edit Profile</div>
-										<div class="settings-item-sub">Update name, bio, avatar and cover</div>
-									</div>
-								</div>
-								<span class="settings-chevron"><i class="bi bi-chevron-right"></i></span>
+						<form class="settings-form" id="settings-profile-form">
+							<div class="settings-field">
+								<label class="settings-field-label" for="settings-profile-username">Username</label>
+								<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username || ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
 							</div>
+							<div class="settings-field">
+								<label class="settings-field-label" for="settings-profile-first-name">First name</label>
+								<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${userData?.firstName || ""}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
+							</div>
+							<div class="settings-field">
+								<label class="settings-field-label" for="settings-profile-last-name">Last name</label>
+								<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${userData?.lastName || ""}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
+							</div>
+							<div class="settings-field">
+								<label class="settings-field-label" for="settings-profile-bio">Bio</label>
+								<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${userData?.bio || ""}</textarea>
+							</div>
+							<button type="submit" class="settings-btn-accent" id="settings-profile-submit">Save Profile</button>
+						</form>
+						<div class="settings-group">
 							<div class="settings-item" id="settings-change-pwd-link">
 								<div class="settings-item-left">
 									<div class="settings-item-icon si-purple"><i class="bi bi-lock"></i></div>

@@ -1,6 +1,7 @@
 // @zecco/features/profile/profile.events.js
 import { networkHandler } from "@zecco/core/network-handler.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
+import { router } from "@zecco/routes/router.js";
 import { socialService } from "@zecco/services/api/social.service";
 import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal";
 import { playlistService } from "@zecco/services/api/playlist.service";
@@ -189,12 +190,7 @@ export const profileEvents = (
 			"#profile-edit-btn, #profile-mob-edit-btn",
 		);
 		if (editBtn) {
-			toast({
-				message: "Opening profile editor...",
-				type: "info",
-				duration: 1500,
-			});
-			// You can trigger router navigation here later: window.location.href = '/settings/profile'
+			router.navigate("/settings?panel=profile");
 			return;
 		}
 

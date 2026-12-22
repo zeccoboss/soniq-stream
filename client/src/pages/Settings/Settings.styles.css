@@ -165,6 +165,8 @@
 	transform: translateX(0) scale(1);
 	pointer-events: auto;
 	visibility: visible;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .settings-panel-title {
@@ -396,6 +398,10 @@
 	border-color: var(--glass-border-strong);
 	background: rgba(255, 255, 255, 0.055);
 }
+.settings-profile-bio-input {
+	min-height: 100px;
+	resize: vertical;
+}
 
 /* Password strength */
 .settings-pwd-strength {
@@ -496,6 +502,7 @@
 	transition: all 0.2s;
 }
 .settings-theme-btn.active,
+.settings-theme-btn.theme-selected,
 .settings-theme-btn:hover {
 	background: var(--glass-hover);
 	border-color: var(--glass-border-strong);
@@ -1021,6 +1028,11 @@
 	color: var(--text-3);
 	padding: 10px 4px 4px;
 }
+.settings-mob-group-label[hidden],
+.settings-mob-group[hidden],
+.settings-mob-row[hidden] {
+	display: none;
+}
 .settings-mob-group-label--danger {
 	color: rgba(255, 74, 74, 0.55);
 }
@@ -1095,10 +1107,54 @@
 	gap: 12px;
 	position: relative;
 	z-index: 2;
-	height: var(--settings-mob-header-height);
-	background: var(--bg, var(--glass));
-	backdrop-filter: blur(6px);
 	transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.settings-mob-header-main {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+}
+.settings-mob-header-main[hidden] {
+	display: none;
+}
+.settings-mob-searchbar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 44px;
+}
+.settings-mob-searchbar[hidden] {
+	display: none;
+}
+.settings-mob-searchbar input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: var(--glass);
+	border-radius: 12px;
+	padding: 10px 14px;
+	font-size: 16px;
+	color: var(--text-1);
+}
+.settings-mob-searchbar input::placeholder {
+	color: var(--text-2);
+}
+.settings-mob-search-close,
+.settings-mob-search-clear {
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	display: grid;
+	place-items: center;
+	color: var(--text-2);
+	flex-shrink: 0;
+}
+.settings-mob-search-clear[hidden] {
+	display: none;
 }
 
 /* When a detail panel is open, hide the header and remove the stage padding so
@@ -1118,33 +1174,23 @@
 }
 .settings-mob-title {
 	font-family: var(--font-head);
-	font-size: 1rem;
+	font-size: 1.15rem;
 	font-weight: 800;
-	letter-spacing: -0.2px;
 	color: var(--text-1);
 	flex: 1;
 }
 .settings-mob-search-btn {
-	width: 32px;
-	height: 32px;
-	border-radius: 50%;
-	background: var(--glass);
-	border: 1px solid var(--glass-border);
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
 	display: grid;
 	place-items: center;
-	font-size: 0.78rem;
+	font-size: 0.9rem;
 	color: var(--text-2);
 	cursor: pointer;
 	flex-shrink: 0;
-	transition: all 0.2s;
-}
-.settings-mob-search-btn:hover {
-	background: var(--glass-hover);
-	color: var(--text-1);
-	border-color: var(--glass-border-strong);
-}
-.settings-mob-search-btn:active {
-	transform: scale(0.95);
 }
 
 /* ── Mobile profile card (updated spacing) ── */
@@ -1198,6 +1244,23 @@
 }
 .settings-mob-detail-body::-webkit-scrollbar {
 	display: none;
+}
+
+/* Mobile detail controls */
+.settings-mob-detail-body .settings-group {
+	gap: 8px;
+}
+.settings-mob-detail-body .settings-item-left {
+	flex: 1;
+	min-width: 0;
+}
+.settings-theme-btns-mobile {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+.settings-mob-detail-body .settings-delete-actions {
+	width: 100%;
 }
 
 /* Mobile auth gate */

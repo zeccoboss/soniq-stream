@@ -40,13 +40,24 @@ export const SettingsMobile = async ({
 	const header = () =>
 		buildNode(`
 			<header class="settings-mob-header">
-				<a href="#" class="page-back-btn" data-back data-fallback="/">
-					<i class="bi bi-arrow-left"></i>
-				</a>
-				<h2 class="settings-mob-title">Settings</h2>
-				<button class="settings-mob-search-btn" id="settings-mob-search-btn" title="Search settings" disabled>
-					<i class="bi bi-search"></i>
-				</button>
+				<div class="settings-mob-header-main">
+					<a href="#" class="page-back-btn" data-back data-fallback="/">
+						<i class="bi bi-arrow-left"></i>
+					</a>
+					<h2 class="settings-mob-title">Settings</h2>
+					<button class="settings-mob-search-btn" id="settings-mob-search-btn" title="Search settings">
+						<i class="bi bi-search"></i>
+					</button>
+				</div>
+				<div class="settings-mob-searchbar" hidden>
+					<button class="settings-mob-search-close" id="settings-mob-search-close" aria-label="Close search">
+						<i class="bi bi-arrow-left"></i>
+					</button>
+					<input type="search" id="settings-mob-search-input" placeholder="Search settings" autocomplete="off">
+					<button class="settings-mob-search-clear" id="settings-mob-search-clear" aria-label="Clear search" hidden>
+						<i class="bi bi-x-lg"></i>
+					</button>
+				</div>
 			</header>
 		`);
 
@@ -95,17 +106,17 @@ export const SettingsMobile = async ({
 					<!-- ── Account group ── -->
 					<div class="settings-mob-group-label">Account</div>
 					<div class="settings-mob-group">
-						<button class="settings-mob-row" data-panel="profile" id="settings-mob-nav-profile">
+						<button class="settings-mob-row" data-panel="profile" data-keywords="edit profile username bio avatar cover photo name" id="settings-mob-nav-profile">
 							<span class="settings-mob-row-icon si-blue"><i class="bi bi-person-fill"></i></span>
 							<span class="settings-mob-row-label">Edit Profile</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
-						<button class="settings-mob-row" data-panel="password" id="settings-mob-nav-password">
+						<button class="settings-mob-row" data-panel="password" data-keywords="password change security" id="settings-mob-nav-password">
 							<span class="settings-mob-row-icon si-purple"><i class="bi bi-lock-fill"></i></span>
 							<span class="settings-mob-row-label">Password</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
-						<button class="settings-mob-row" data-panel="privacy" id="settings-mob-nav-privacy">
+						<button class="settings-mob-row" data-panel="privacy" data-keywords="privacy listening activity followers likes visibility" id="settings-mob-nav-privacy">
 							<span class="settings-mob-row-icon si-blue"><i class="bi bi-shield-fill"></i></span>
 							<span class="settings-mob-row-label">Privacy</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
@@ -115,22 +126,22 @@ export const SettingsMobile = async ({
 					<!-- ── Preferences group ── -->
 					<div class="settings-mob-group-label">Preferences</div>
 					<div class="settings-mob-group">
-						<button class="settings-mob-row" data-panel="appearance" id="settings-mob-nav-appearance">
+						<button class="settings-mob-row" data-panel="appearance" data-keywords="appearance theme dark light mode color" id="settings-mob-nav-appearance">
 							<span class="settings-mob-row-icon si-purple"><i class="bi bi-palette"></i></span>
 							<span class="settings-mob-row-label">Appearance</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
-						<button class="settings-mob-row" data-panel="notifications" id="settings-mob-nav-notifications">
+						<button class="settings-mob-row" data-panel="notifications" data-keywords="notifications alerts followers uploads likes email" id="settings-mob-nav-notifications">
 							<span class="settings-mob-row-icon si-yellow"><i class="bi bi-bell-fill"></i></span>
 							<span class="settings-mob-row-label">Notifications</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
-						<button class="settings-mob-row" data-panel="track" id="settings-mob-nav-track">
+						<button class="settings-mob-row" data-panel="track" data-keywords="audio sound quality playback autoplay" id="settings-mob-nav-track">
 							<span class="settings-mob-row-icon si-green"><i class="bi bi-volume-up-fill"></i></span>
 							<span class="settings-mob-row-label">Audio</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
-						<button class="settings-mob-row" data-panel="language" id="settings-mob-nav-language">
+						<button class="settings-mob-row" data-panel="language" data-keywords="language region country" id="settings-mob-nav-language">
 							<span class="settings-mob-row-icon si-orange"><i class="bi bi-globe"></i></span>
 							<span class="settings-mob-row-label">Language & Region</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
@@ -140,7 +151,7 @@ export const SettingsMobile = async ({
 					<!-- ── Session group ── -->
 					<div class="settings-mob-group-label">Session</div>
 					<div class="settings-mob-group">
-						<button class="settings-mob-row" data-panel="logout" id="settings-mob-nav-logout">
+						<button class="settings-mob-row" data-panel="logout" data-keywords="logout sign out" id="settings-mob-nav-logout">
 							<span class="settings-mob-row-icon si-yellow"><i class="bi bi-box-arrow-right"></i></span>
 							<span class="settings-mob-row-label">Logout</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
@@ -150,12 +161,13 @@ export const SettingsMobile = async ({
 					<!-- ── Danger group ── -->
 					<div class="settings-mob-group-label settings-mob-group-label--danger">Danger</div>
 					<div class="settings-mob-group">
-						<button class="settings-mob-row settings-mob-row--danger" data-panel="delete" id="settings-mob-nav-delete">
+						<button class="settings-mob-row settings-mob-row--danger" data-panel="delete" data-keywords="delete account" id="settings-mob-nav-delete">
 							<span class="settings-mob-row-icon si-red"><i class="bi bi-trash-fill"></i></span>
 							<span class="settings-mob-row-label">Delete Account</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
 					</div>
+					<div id="settings-mob-search-empty" hidden>No settings found</div>
 
 				</div>
 			</section>

@@ -79,6 +79,27 @@ export const hideMobPanel = () => {
 // ── Panel content factories for mobile ──
 export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 	const panels = {
+		profile: `
+			<form class="settings-form" id="settings-profile-form">
+				<div class="settings-field">
+					<label class="settings-field-label" for="settings-profile-username">Username</label>
+					<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username ?? ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
+				</div>
+				<div class="settings-field">
+					<label class="settings-field-label" for="settings-profile-first-name">First name</label>
+					<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${userData?.firstName ?? ""}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
+				</div>
+				<div class="settings-field">
+					<label class="settings-field-label" for="settings-profile-last-name">Last name</label>
+					<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${userData?.lastName ?? ""}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
+				</div>
+				<div class="settings-field">
+					<label class="settings-field-label" for="settings-profile-bio">Bio</label>
+					<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${userData?.bio ?? ""}</textarea>
+				</div>
+				<button type="submit" class="settings-btn-accent" id="settings-profile-submit">Save Profile</button>
+			</form>
+		`,
 		password: `
 			<div class="settings-form">
 				<div class="settings-field">

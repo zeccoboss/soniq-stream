@@ -83,6 +83,63 @@ export const settingsEvents = (
 		}
 	};
 
+	const handleProfileSave = async (form) => {
+		const formData = new FormData(form);
+		const fields = {
+			username: String(formData.get("username") ?? "").trim(),
+			bio: String(formData.get("bio") ?? "").trim(),
+		};
+		const firstName = String(formData.get("firstName") ?? "").trim();
+		const lastName = String(formData.get("lastName") ?? "").trim();
+		if (firstName) fields.firstName = firstName;
+		if (lastName) fields.lastName = lastName;
+
+		if (!/^[a-zA-Z0-9_]{3,30}$/.test(fields.username)) {
+			toast({
+				message: "Username must be 3–30 characters and use letters, numbers, or underscores.",
+				type: "warning",
+			});
+			return;
+		}
+		if (fields.bio.length > 300) {
+			toast({ message: "Bio must be 300 characters or fewer.", type: "warning" });
+			return;
+		}
+		if (networkHandler.getStatus() === "offline") {
+			toast({ message: "Internet connection required to update your profile.", type: "error" });
+			return;
+		}
+
+		const submitButton = form.querySelector("#settings-profile-submit");
+		const originalText = submitButton?.textContent ?? "Save Profile";
+		if (submitButton) {
+			submitButton.disabled = true;
+			submitButton.textContent = "Saving...";
+		}
+		try {
+			const response = await meService.updateProfile(fields);
+			if (!response?.success) throw new Error(response?.message || "Profile update failed.");
+			const updatedUser = response.data;
+			store.auth.updateUser(updatedUser);
+			root.__settingsUserData = {
+				...(root.__settingsUserData ?? {}),
+				...updatedUser,
+			};
+			const displayName = root.querySelector(
+				"#settings-mob-display-name, #settings-display-name",
+			);
+			if (displayName) displayName.textContent = updatedUser.username ?? fields.username;
+			toast({ message: "Profile updated successfully.", type: "success" });
+		} catch (err) {
+			toast({ message: err?.message || "Failed to update profile.", type: "error" });
+		} finally {
+			if (submitButton) {
+				submitButton.disabled = false;
+				submitButton.textContent = originalText;
+			}
+		}
+	};
+
 	const handleLogout = async () => {
 		showModal({
 			title: "Logout",
@@ -225,8 +282,72 @@ export const settingsEvents = (
 		}
 	};
 
+	let settingsSearchTimer;
+	const filterMobileSettings = (query = "") => {
+		const normalizedQuery = query.toLowerCase().trim();
+		let visibleCount = 0;
+		root.querySelectorAll(".settings-mob-group").forEach((group) => {
+			let groupVisibleCount = 0;
+			group.querySelectorAll(".settings-mob-row").forEach((row) => {
+				const label = row.querySelector(".settings-mob-row-label")?.textContent ?? "";
+				const matches =
+					!normalizedQuery ||
+					label.toLowerCase().includes(normalizedQuery) ||
+					(row.dataset.keywords ?? "").toLowerCase().includes(normalizedQuery);
+				row.hidden = !matches;
+				if (matches) groupVisibleCount++;
+			});
+			group.hidden = groupVisibleCount === 0;
+			const groupLabel = group.previousElementSibling;
+			if (groupLabel?.classList.contains("settings-mob-group-label"))
+				groupLabel.hidden = groupVisibleCount === 0;
+			visibleCount += groupVisibleCount;
+		});
+		const emptyState = root.querySelector("#settings-mob-search-empty");
+		if (emptyState) emptyState.hidden = visibleCount > 0;
+	};
+
+	const closeMobileSettingsSearch = () => {
+		clearTimeout(settingsSearchTimer);
+		const headerMain = root.querySelector(".settings-mob-header-main");
+		const searchBar = root.querySelector(".settings-mob-searchbar");
+		const input = root.querySelector("#settings-mob-search-input");
+		if (input) input.value = "";
+		const clearButton = root.querySelector("#settings-mob-search-clear");
+		if (clearButton) clearButton.hidden = true;
+		filterMobileSettings();
+		if (headerMain) headerMain.hidden = false;
+		if (searchBar) searchBar.hidden = true;
+	};
+
 	// ── Master Click Handler ──
 	root.addEventListener("click", async (e) => {
+		const searchButton = e.target.closest("#settings-mob-search-btn");
+		if (searchButton) {
+			const headerMain = root.querySelector(".settings-mob-header-main");
+			const searchBar = root.querySelector(".settings-mob-searchbar");
+			if (headerMain) headerMain.hidden = true;
+			if (searchBar) searchBar.hidden = false;
+			root.querySelector("#settings-mob-search-input")?.focus();
+			return;
+		}
+
+		if (e.target.closest("#settings-mob-search-clear")) {
+			const input = root.querySelector("#settings-mob-search-input");
+			if (input) {
+				input.value = "";
+				filterMobileSettings();
+				root.querySelector("#settings-mob-search-clear").hidden = true;
+				input.focus();
+			}
+			return;
+		}
+
+		if (e.target.closest("#settings-mob-search-close")) {
+			closeMobileSettingsSearch();
+			return;
+		}
+
 		// 1. Theme buttons
 		const themeBtn = e.target.closest(".settings-theme-btn");
 		if (themeBtn) {
@@ -251,8 +372,14 @@ export const settingsEvents = (
 		const mobileRow = e.target.closest(".settings-mob-row");
 		if (mobileRow) {
 			const panel = mobileRow.dataset.panel;
-			if (panel)
-				showMobPanel(panel, root.__settingsData ?? settingsData, userData);
+			if (panel) {
+				closeMobileSettingsSearch();
+				showMobPanel(
+					panel,
+					root.__settingsData ?? settingsData,
+					root.__settingsUserData ?? userData,
+				);
+			}
 			return;
 		}
 
@@ -265,11 +392,12 @@ export const settingsEvents = (
 		// 4. Cross-Component Navigations
 		const changePwdLink = e.target.closest("#settings-change-pwd-link");
 		if (changePwdLink) {
+			closeMobileSettingsSearch();
 			filterSettingsPanels("password");
 			showMobPanel(
 				"password",
 				root.__settingsData ?? settingsData,
-				userData,
+				root.__settingsUserData ?? userData,
 			);
 			setTimeout(
 				() => root.querySelector("#settings-pwd-current")?.focus(),
@@ -280,9 +408,13 @@ export const settingsEvents = (
 
 		const editProfileLink = e.target.closest("#settings-edit-profile-btn");
 		if (editProfileLink) {
+			closeMobileSettingsSearch();
 			filterSettingsPanels("profile");
-			showMobPanel("profile", root.__settingsData ?? settingsData, userData);
-			toast({ message: "Opening Profile Editor...", type: "info" });
+			showMobPanel(
+				"profile",
+				root.__settingsData ?? settingsData,
+				root.__settingsUserData ?? userData,
+			);
 			return;
 		}
 
@@ -341,6 +473,31 @@ export const settingsEvents = (
 		}
 	});
 
+	root.addEventListener("submit", async (e) => {
+		if (!e.target.matches("#settings-profile-form")) return;
+		e.preventDefault();
+		await handleProfileSave(e.target);
+	});
+
+	root.addEventListener("input", (e) => {
+		if (!e.target.matches("#settings-mob-search-input")) return;
+		const input = e.target;
+		const clearButton = root.querySelector("#settings-mob-search-clear");
+		if (clearButton) clearButton.hidden = !input.value;
+		clearTimeout(settingsSearchTimer);
+		settingsSearchTimer = setTimeout(
+			() => filterMobileSettings(input.value),
+			120,
+		);
+	});
+
+	root.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !root.querySelector(".settings-mob-searchbar")?.hidden) {
+			e.preventDefault();
+			closeMobileSettingsSearch();
+		}
+	});
+
 	root.addEventListener("keydown", (e) => {
 		if (
 			(e.key === "Enter" || e.key === " ") &&
@@ -371,6 +528,7 @@ export const settingsEvents = (
 		const saved = await saveSettingValue(field.path, val, field.label);
 		if (!saved && previous !== undefined) e.target.value = previous;
 	});
+
 };
 
 const updateVisualSelection = (root, activeTheme) => {

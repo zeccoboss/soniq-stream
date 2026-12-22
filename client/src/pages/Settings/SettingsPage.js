@@ -5,6 +5,7 @@ import { SettingsMobile } from "./SettingsMobile.js";
 import { settingsEvents } from "@zecco/pages/Settings/settings.events.js";
 import { store } from "@zecco/store/index.js";
 import meService from "@zecco/services/api/me.service.js";
+import { filterSettingsPanels, showMobPanel } from "./settings.helpers.js";
 
 /**
  * SettingsPage — Main settings orchestrator
@@ -27,6 +28,7 @@ export const SettingsPage = async (ctx) => {
 	let controller = null;
 	let userData = null;
 	let settingsData = null;
+	let requestedPanelHandled = false;
 
 	const isMobile = mobileScreen.matches;
 	const UI = isMobile ? SettingsMobile : SettingsDesktop;
@@ -35,6 +37,7 @@ export const SettingsPage = async (ctx) => {
 	const render = async () => {
 		if (!isMounted) return;
 		root.__settingsData = settingsData;
+		root.__settingsUserData = userData;
 		const view = await UI({ state, ctx, userData, settingsData });
 		root.replaceChildren(view);
 		// Bind events to fresh DOM every render
@@ -96,6 +99,13 @@ export const SettingsPage = async (ctx) => {
 
 			state = "content";
 			await render();
+			if (!requestedPanelHandled) {
+				requestedPanelHandled = true;
+				if (new URLSearchParams(window.location.search).get("panel") === "profile") {
+					if (isMobile) showMobPanel("profile", settingsData, userData);
+					else filterSettingsPanels("profile");
+				}
+			}
 		} catch (err) {
 			if (err?.name !== "AbortError" && isMounted) {
 				console.error("[SettingsPage] Load error:", err);
