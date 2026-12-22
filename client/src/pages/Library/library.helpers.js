@@ -18,6 +18,7 @@ const isFullUrl = (s) =>
 	/res\.cloudinary\.com|\/upload\//.test(s?.baseUrl ?? "");
 
 export const toCoverUrl = (img) => {
+	if (typeof img === "string" && img) return img; // feeds already send a ready-made URL
 	if (img?.url) return img.url;
 	const s = img?.storage;
 	if (isFullUrl(s)) return s.baseUrl; // already the complete URL

@@ -5,6 +5,11 @@ import { toast } from "@zecco/components/Toast/Toast.js";
 import defaultCover from "@zecco/assets/images/track-cover.png";
 import { createMarquee } from "./marquee.js";
 import { trackService } from "@zecco/services/api/track.service.js";
+import { playlistService } from "@zecco/services/api/playlist.service.js";
+import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
+import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
+import { viewNavigate } from "@zecco/utils/view-navigate.js";
+import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 
 /**
  * playerEvents — wires the footer mini player and the full player pages
@@ -82,6 +87,81 @@ const formatTime = (seconds = 0) => {
 const trackCover = (track) => track?.coverUrl ?? track?.cover ?? defaultCover;
 
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
+
+const shareTrack = async (track) => {
+	const url = `${location.origin}/?track=${track.uuid}`;
+	try {
+		if (navigator.share) {
+			await navigator.share({ title: track.title, text: `${track.title} — ${track.artist}`, url });
+		} else {
+			await navigator.clipboard.writeText(url);
+			toast({ message: "Link copied", type: "success" });
+		}
+		trackService.shareTrack(track.uuid, {}).catch(() => {});
+	} catch (error) {
+		if (error?.name !== "AbortError") toast({ message: "Couldn't share this track", type: "error" });
+	}
+};
+
+const safeFileName = (value = "") => value.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
+const downloadTrack = async (track) => {
+	try {
+		const response = await trackService.getDownloadUrl(track.uuid);
+		const url = response?.data?.downloadUrl;
+		if (!url) throw new Error("No download url");
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `${safeFileName(track.artist)} - ${safeFileName(track.title)}`;
+		anchor.rel = "noopener";
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		toast({ message: "Download started", type: "success" });
+	} catch {
+		toast({ message: "Couldn't download this track", type: "error" });
+	}
+};
+
+const addTrackToPlaylist = async (track) => {
+	try {
+		const response = await playlistService.getPicker(track.uuid);
+		const playlists = response?.data ?? [];
+		const createAndAdd = () => showPlaylistModal({
+			onCreate: async ({ name, description, visibility }) => {
+				const created = await playlistService.create({ name, description, visibility });
+				const playlistUuid = created?.data?.uuid;
+				if (!playlistUuid) return;
+				await playlistService.toggleTrack({ playlistUuid, trackUuid: track.uuid, action: "add" });
+				toast({ message: `Added to "${name}"`, type: "success" });
+			},
+		});
+
+		showActionSheet({
+			title: "Add to playlist",
+			actions: [
+				...playlists.map((playlist) => ({
+					label: escapeHtml(playlist.name),
+					icon: playlist.hasTrack ? "bi-check-circle-fill" : "bi-plus-circle",
+					onClick: async () => {
+						try {
+							await playlistService.toggleTrack({
+								playlistUuid: playlist.uuid,
+								trackUuid: track.uuid,
+								action: playlist.hasTrack ? "remove" : "add",
+							});
+							toast({ message: playlist.hasTrack ? `Removed from "${playlist.name}"` : `Added to "${playlist.name}"`, type: "success" });
+						} catch {
+							toast({ message: "Couldn't update that playlist", type: "error" });
+						}
+					},
+				})),
+				{ label: "New playlist", icon: "bi-plus-lg", onClick: createAndAdd },
+			],
+		});
+	} catch {
+		toast({ message: "Couldn't load your playlists", type: "error" });
+	}
+};
 
 // The mini player and the full player both subscribe to the store. Without
 // this, one blocked-play event would show two identical toasts.
@@ -302,7 +382,7 @@ export const playerEvents = (
 		const state = isLoading ? "loading" : isPlaying ? "playing" : "paused";
 
 		root
-			.querySelectorAll("#dfp-play-btn, #mfp-play-btn, .ctrl.main")
+			.querySelectorAll("#dfp-play-btn, #mfp-play-btn, #mfp-queue-play-btn, .ctrl.main")
 			.forEach((btn) => {
 				if (btn.dataset.state === state) return;
 				btn.dataset.state = state;
@@ -359,11 +439,11 @@ export const playerEvents = (
 		const miniFill = root.querySelector(".vol-fill");
 		if (miniFill) miniFill.style.width = `${vol * 100}%`;
 
-		const fill = $("dfp-vol-fill") ?? $("mfp-vol-fill");
+		const fill = $("dfp-vol-fill");
 		if (fill) fill.style.width = `${vol * 100}%`;
 
 		// left speaker icon shows the muted state
-		const lowIcon = root.querySelector(".dfp-vol-icon, .mfp-vol-icon");
+		const lowIcon = root.querySelector(".dfp-vol-icon");
 		if (lowIcon) {
 			lowIcon.classList.toggle("bi-volume-mute", vol === 0);
 			lowIcon.classList.toggle("bi-volume-down", vol > 0);
@@ -394,16 +474,16 @@ export const playerEvents = (
 			$("dfp-queue-count"),
 			`${queue.length} track${queue.length === 1 ? "" : "s"}`,
 		);
-		setText(
-			$("mfp-queue-sub"),
-			upcomingCount
-				? `${upcomingCount} track${upcomingCount === 1 ? "" : "s"} up next`
-				: "Nothing queued",
-		);
+		setText($("mfp-queue-count"), `${queue.length} track${queue.length === 1 ? "" : "s"}`);
+		const current = player().currentTrack;
+		const currentCover = $("mfp-queue-now-img");
+		if (currentCover && current) currentCover.src = trackCover(current);
+		setText($("mfp-queue-now-title"), current?.title ?? "—");
+		setText($("mfp-queue-now-artist"), current?.artist ?? "—");
 
 		const previousScroll = queueListEl.scrollTop;
 
-		const label = `<p class="${prefix}-queue-section-label ${prefix}-queue-next-label">Queue</p>`;
+		const label = prefix === "dfp" ? `<p class="${prefix}-queue-section-label ${prefix}-queue-next-label">Queue</p>` : "";
 
 		// The WHOLE queue, always in the same order. Next / Prev only move
 		// the highlight, so rows never appear, vanish or jump around.
@@ -416,11 +496,15 @@ export const playerEvents = (
 								: i < index
 									? "is-played"
 									: "";
+						const duration = Number(track.duration ?? track.durationSeconds ?? 0);
+						const trailing = prefix === "mfp" && state === "is-current"
+							? `<div class="mfp-eq" aria-hidden="true"><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div></div>`
+							: `<span class="${prefix}-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>`;
 						return `
-				<div class="${prefix}-queue-item ${state}" data-uuid="${escapeHtml(track.uuid)}"${
+				<div class="${prefix}-queue-item ${state}" data-index="${i}" data-uuid="${escapeHtml(track.uuid)}"${
 					state === "is-current" ? ' aria-current="true"' : ""
 				}>
-					<div class="${prefix}-qi-drag"><i class="bi bi-grip-vertical"></i></div>
+					${prefix === "dfp" ? `<div class="${prefix}-qi-drag"><i class="bi bi-grip-vertical"></i></div>` : ""}
 					<div class="${prefix}-qi-cover">
 						<img src="${escapeHtml(trackCover(track))}" alt="" onerror="this.style.display='none'" />
 					</div>
@@ -428,14 +512,13 @@ export const playerEvents = (
 						<div class="${prefix}-qi-title">${escapeHtml(track.title ?? "—")}</div>
 						<div class="${prefix}-qi-artist">${escapeHtml(track.artist ?? "—")}</div>
 					</div>
-					<span class="${prefix}-qi-dur">--:--</span>
-					<button class="${prefix}-qi-more" aria-label="More options"><i class="bi bi-three-dots"></i></button>
+					${trailing}
 				</div>`;
 					})
 					.join("")
-			: `<div class="${prefix}-queue-empty">
+				: `<div class="${prefix}-queue-empty">
 					<i class="bi bi-music-note-list"></i>
-					<span>Queue is empty</span>
+					<span>${prefix === "mfp" ? "Nothing up next" : "Queue is empty"}</span>
 				</div>`;
 
 		queueListEl.innerHTML = label + body;
@@ -471,8 +554,10 @@ export const playerEvents = (
 		// MOBILE-CRITICAL: synchronous, before any async work
 		player().ensureAudioContext();
 
-		player()
-			.playByUuid(item.dataset.uuid)
+		const play = queueListEl.id.startsWith("mfp")
+			? player().playAt(Number(item.dataset.index))
+			: player().playByUuid(item.dataset.uuid);
+		play
 			.catch(() => {
 				notifyOnce("change-error", {
 					message: "Error changing tracks",
@@ -588,7 +673,7 @@ export const playerEvents = (
 
 	// ── Play / Pause ───────────────────────────────────────────
 	root
-		.querySelectorAll("#dfp-play-btn, #mfp-play-btn, .ctrl.main")
+		.querySelectorAll("#dfp-play-btn, #mfp-play-btn, #mfp-queue-play-btn, .ctrl.main")
 		.forEach((btn) => {
 			btn.addEventListener("click", togglePlayOrFallback);
 		});
@@ -678,8 +763,9 @@ export const playerEvents = (
 	}
 
 	// ── Volume bar ─────────────────────────────────────────────
-	const volumeTrack =
-		$("dfp-vol-bar") ?? $("mfp-vol-bar") ?? root.querySelector(".vol-track");
+	const volumeTrack = isMobile
+		? null
+		: ($("dfp-vol-bar") ?? root.querySelector(".vol-track"));
 
 	if (volumeTrack) {
 		let isVolScrubbing = false;
@@ -716,7 +802,7 @@ export const playerEvents = (
 
 	// ── Mute toggle ────────────────────────────────────────────
 	root
-		.querySelectorAll(".vol-icon, .dfp-vol-icon, .mfp-vol-icon")
+		.querySelectorAll(".vol-icon, .dfp-vol-icon")
 		.forEach((icon) => {
 			icon.addEventListener("click", () => player().toggleMute());
 		});
@@ -758,6 +844,25 @@ export const playerEvents = (
 	$("dfp-back-btn")?.addEventListener("click", goBack);
 	// same destination as the desktop back button and swipe-down
 	$("mfp-collapse-btn")?.addEventListener("click", goBack);
+	$("mfp-more-btn")?.addEventListener("click", () => {
+		const track = player().currentTrack;
+		if (!track?.uuid) return;
+		const artistUuid = track.user?.uuid ?? track.artistUuid;
+		const sleepRemaining = player().sleepTimeRemaining;
+		const sleepLabel = sleepRemaining > 0
+			? `Sleep timer · ${Math.ceil(sleepRemaining / 60000)} min left`
+			: "Sleep timer";
+		showActionSheet({
+			title: escapeHtml(track.title || "Track options"),
+			actions: [
+				{ label: "Add to playlist", icon: "bi-music-note-list", onClick: () => addTrackToPlaylist(track) },
+				{ label: "Share", icon: "bi-share", onClick: () => shareTrack(track) },
+				{ label: "Go to artist", icon: "bi-person-circle", onClick: () => artistUuid && viewNavigate("/profile", { identifier: artistUuid }) },
+				{ label: "Download", icon: "bi-download", onClick: () => downloadTrack(track) },
+				{ label: sleepLabel, icon: "bi-moon-stars", onClick: openSleepTimerSheet },
+			],
+		});
+	});
 
 	// ── Desktop queue: docked when wide, floating overlay when narrow ─
 	// Decided by the width of the PLAYER area (not the window), so it also
@@ -817,8 +922,16 @@ export const playerEvents = (
 	const queueView = $("mfp-queue-view");
 	const isQueueOpen = () => !!queueView?.classList.contains("active-mfp-view");
 
-	$("mfp-queue-pill-btn")?.addEventListener("click", () => {
+	$("mfp-tab-queue")?.addEventListener("click", () => {
 		queueView?.classList.add("active-mfp-view");
+		updateQueuePanel({ scrollToCurrent: true });
+	});
+	$("mfp-queue-play-btn")?.addEventListener("click", () => {
+		togglePlayOrFallback();
+	});
+	$("mfp-queue-next-btn")?.addEventListener("click", () => {
+		player().ensureAudioContext();
+		player().nextTrack();
 	});
 
 	$("mfp-queue-close-btn")?.addEventListener("click", () => {
@@ -838,7 +951,7 @@ export const playerEvents = (
 				startY = e.touches[0].clientY;
 				// sliders and the queue view own their own gestures
 				ignoreSwipe = !!e.target.closest(
-					".mfp-progress-bar, .mfp-vol-bar, #mfp-queue-view",
+					".mfp-progress-bar, #mfp-queue-view",
 				);
 			},
 			{ passive: true },

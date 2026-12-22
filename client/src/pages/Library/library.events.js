@@ -9,8 +9,7 @@ import { trackService } from "@zecco/services/api/track.service";
 import { store } from "@zecco/store/";
 import { viewNavigate } from "@zecco/utils/view-navigate";
 import { toPlayerTrack, escapeHtml } from "./library.helpers.js";
-
-const SLEEP_MINUTES = [15, 30, 60];
+import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 
 const QUEUE_TOASTS = {
 	started: ["Playing now", "success"],
@@ -236,30 +235,6 @@ const buildTrackActions = (track, { section, onTrackRemoved, anchorEl }) => {
 	return actions;
 };
 
-const buildSleepActions = () => {
-	const player = store.player;
-	const actions = SLEEP_MINUTES.map((min) => ({
-		label: `Sleep in ${min} min`,
-		icon: "bi-moon-stars",
-		onClick: () => {
-			player.setSleep(min * 60 * 1000);
-			toast({ message: `Music will stop in ${min} min`, type: "success" });
-		},
-	}));
-	if (player.sleepTimeRemaining > 0) {
-		actions.push({
-			label: "Cancel sleep timer",
-			icon: "bi-x-circle",
-			danger: true,
-			onClick: () => {
-				player.clearSleep();
-				toast({ message: "Sleep timer cancelled", type: "info" });
-			},
-		});
-	}
-	return actions;
-};
-
 const buildPlaylistActions = (playlist, onPlaylistRemoved) => [
 	{
 		label: "Play playlist",
@@ -366,10 +341,7 @@ const libraryEvents = (
 		// ── Header "…" → sleep timer ─────────────────────
 		const moreBtn = e.target.closest("#lib-more-btn");
 		if (moreBtn) {
-			showOptionsMenu(moreBtn, {
-				title: "Sleep timer",
-				actions: buildSleepActions(),
-			});
+			openSleepTimerSheet();
 			return;
 		}
 
