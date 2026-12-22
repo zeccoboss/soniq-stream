@@ -291,21 +291,8 @@ export const homeEvents = (
 			// TODO: replace console.logs with showModal() calls
 			if (action === "pick-genres")
 				console.log("[Home] Open genre picker modal");
-			if (action === "pick-artists")
-				console.log("[Home] Open artist picker modal");
-			if (action === "pick-moods")
-				console.log("[Home] Open mood picker modal");
 		});
 	}
-
-	// ── 10. For You skip button ───────────────────────────────
-	root.querySelector("#home-foryou-skip")?.addEventListener("click", () => {
-		// Dismiss the taste setup section without navigating
-		const setupSection = root.querySelector("#home-foryou-setup");
-		if (setupSection) {
-			setupSection.style.display = "none";
-		}
-	});
 
 	// ── 11. Empty banner CTA → discover ──────────────────────
 	root.querySelectorAll('[href="/?tab=discover"]').forEach((el) => {

@@ -76,6 +76,13 @@ const getForYou = async (req, res) => {
 		const userId = req.user?._id || null;
 
 		const data = await getForYouFeed(userId);
+		await markLiked(
+			userId,
+			data.recentPlays,
+			data.liked,
+			data.genreRecs,
+			data.popularRightNow,
+		);
 
 		return res.status(200).json({
 			success: true,

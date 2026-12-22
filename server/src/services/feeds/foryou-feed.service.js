@@ -4,93 +4,122 @@ const RecentPlayModel = require("../../models/recent-plays-model");
 
 const { toTrackPayload } = require("../../helpers/feed-transformers.helper");
 
-const getForYouFeed = async (userId) => {
-	// Shared projection to exclude _id
-	const noId = "-_id";
+const LIST_SIZE = 10;
+const COVER = { path: "cover", select: "storage" };
 
+// null-safe: deleted or filtered-out tracks are skipped instead of crashing the feed
+const toPayloads = (docs) =>
+	Promise.all(docs.filter(Boolean).map(toTrackPayload));
+
+const getPopular = () =>
+	TrackModel.find({ visibility: "public" })
+		.sort({ playCount: -1, _id: -1 })
+		.limit(LIST_SIZE)
+		.populate(COVER);
+
+// A track is visible to a user if it's public, or they uploaded it themselves
+const visibleTo = (userId) => ({
+	$or: [{ visibility: "public" }, { user: userId }],
+});
+
+const getForYouFeed = async (userId) => {
 	// ── Guest users ─────────────────────────────
 	if (!userId) {
-		const popularRightNow = await TrackModel.find({ visibility: "public" })
-			.sort({ playCount: -1 })
-			.limit(10)
-			.select(noId)
-			.populate({ path: "cover", select: noId });
-
 		return {
 			isLoggedIn: false,
 			hasEnoughData: false,
+			needsGenres: false,
 			recentPlays: [],
 			liked: [],
 			genreRecs: [],
-			popularRightNow: popularRightNow.map(toTrackPayload),
+			popularRightNow: await toPayloads(await getPopular()),
 			topGenre: null,
 		};
 	}
 
-	// ── Recent Plays ─────────────────────────────
+	// ── Recent plays (visible only, capped) ──────
 	const recentDocs = await RecentPlayModel.find({ userId })
 		.sort({ updatedAt: -1 })
-		.limit(10)
-		.select(noId)
+		.limit(LIST_SIZE * 2)
 		.populate({
 			path: "TrackId",
-			select: noId,
-			populate: { path: "cover", select: noId },
+			match: visibleTo(userId),
+			populate: COVER,
 		});
 
-	const recentPlays = recentDocs.map((doc) => doc.TrackId).filter(Boolean);
+	const recentTracks = recentDocs
+		.map((doc) => doc.TrackId)
+		.filter(Boolean)
+		.slice(0, LIST_SIZE);
 
-	// ── User Likes ───────────────────────────────
+	// ── Liked (newest first, capped, visible only) ─
 	const user = await UserModel.findById(userId)
-		.select(noId)
-		.populate({
-			path: "likedTracksIds",
-			select: noId,
-			populate: { path: "cover", select: noId },
-		});
+		.select("likedTracksIds genres")
+		.lean();
 
-	const likedTracksIds = user?.likedTracksIds || [];
+	const allLikedIds = user?.likedTracksIds ?? [];
+	// the newest like is pushed last, so take the tail and flip it
+	const recentLikedIds = allLikedIds.slice(-LIST_SIZE * 2).reverse();
 
-	// ── Determine Top Genre (Logic unchanged) ──────────────────────
-	const genreMap = {};
-	for (const track of [...recentPlays, ...likedTracksIds]) {
+	const likedDocs = recentLikedIds.length
+		? await TrackModel.find({
+				_id: { $in: recentLikedIds },
+				...visibleTo(userId),
+			}).populate(COVER)
+		: [];
+
+	const likedById = new Map(likedDocs.map((t) => [String(t._id), t]));
+	const likedTracks = recentLikedIds
+		.map((id) => likedById.get(String(id)))
+		.filter(Boolean)
+		.slice(0, LIST_SIZE);
+
+	// ── Top genre from listening, else sign-up genres ─
+	const genreCount = {};
+	for (const track of [...recentTracks, ...likedTracks]) {
 		for (const genre of track.genre || []) {
-			genreMap[genre] = (genreMap[genre] || 0) + 1;
+			genreCount[genre] = (genreCount[genre] || 0) + 1;
 		}
 	}
+	const listeningTop =
+		Object.entries(genreCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-	let topGenre = null;
-	if (Object.keys(genreMap).length) {
-		topGenre = Object.entries(genreMap).sort((a, b) => b[1] - a[1])[0][0];
-	}
+	// Email sign-ups picked genres; OAuth users have an empty list
+	const profileGenres = user?.genres ?? [];
+	const seedGenres = listeningTop ? [listeningTop] : profileGenres;
+	const topGenre = listeningTop ?? profileGenres[0] ?? null;
 
-	// ── Genre Recommendations ────────────────────
-	let genreRecs = [];
-	if (topGenre) {
-		genreRecs = await TrackModel.find({
+	// ── Genre recommendations (fresh stuff only) ──
+	let genreRecDocs = [];
+	if (seedGenres.length) {
+		const seenIds = [...allLikedIds, ...recentTracks.map((t) => t._id)];
+		genreRecDocs = await TrackModel.find({
 			visibility: "public",
-			genre: topGenre,
+			genre: { $in: seedGenres },
+			_id: { $nin: seenIds },
+			user: { $ne: userId },
 		})
-			.sort({ playCount: -1 })
-			.limit(10)
-			.select(noId)
-			.populate({ path: "cover", select: noId });
+			.sort({ playCount: -1, _id: -1 })
+			.limit(LIST_SIZE)
+			.populate(COVER);
 	}
 
-	// ── Popular Fallback ─────────────────────────
-	const popularRightNow = await TrackModel.find({ visibility: "public" })
-		.sort({ playCount: -1 })
-		.limit(10)
-		.select(noId)
-		.populate({ path: "cover", select: noId });
+	const [recentPlays, liked, genreRecs, popularRightNow] = await Promise.all([
+		toPayloads(recentTracks),
+		toPayloads(likedTracks),
+		toPayloads(genreRecDocs),
+		getPopular().then(toPayloads),
+	]);
 
 	return {
 		isLoggedIn: true,
-		hasEnoughData: recentPlays.length > 0 || likedTracksIds.length > 0,
-		recentPlays: await Promise.all(recentPlays.map(toTrackPayload)),
-		liked: await Promise.all(likedTracksIds.map(toTrackPayload)),
-		genreRecs: await Promise.all(genreRecs.map(toTrackPayload)),
-		popularRightNow: await Promise.all(popularRightNow.map(toTrackPayload)),
+		hasEnoughData:
+			recentPlays.length > 0 || liked.length > 0 || genreRecs.length > 0,
+		needsGenres: !topGenre, // no listening history and no profile genres
+		recentPlays,
+		liked,
+		genreRecs,
+		popularRightNow,
 		topGenre,
 	};
 };

@@ -29,20 +29,36 @@ apiClient.interceptors.request.use(
 );
 
 // ========================================================
-// Response Interceptor Global State
+// Token refresh (one at a time, across all tabs)
 // ========================================================
-let isRefreshing = false;
-let failedQueue = [];
+let refreshPromise = null;
 
-const processQueue = (error, token = null) => {
-	failedQueue.forEach((prom) => {
-		if (error) {
-			prom.reject(error);
-		} else {
-			prom.resolve(token);
-		}
+// The Web Lock makes other tabs wait. Once they get the lock they notice the
+// token already changed and just reuse it instead of refreshing again.
+const refreshAccessToken = (staleToken) => {
+	if (refreshPromise) return refreshPromise;
+
+	const run = async () => {
+		const current = readFromLocalStorage("token");
+		if (current && current !== staleToken) return current; // another tab already refreshed
+
+		const res = await axios.get(`${appConfig.API_BASE_URL}/auth/refresh`, {
+			withCredentials: true,
+		});
+		const token = res?.data?.accessToken;
+		if (!token) throw new Error("Missing access token from refresh response");
+		store.auth.token = token;
+		return token;
+	};
+
+	const locked = navigator.locks
+		? navigator.locks.request("soniq-refresh", run)
+		: run();
+
+	refreshPromise = locked.finally(() => {
+		refreshPromise = null;
 	});
-	failedQueue = [];
+	return refreshPromise;
 };
 
 let sessionEnding = false;
@@ -81,7 +97,6 @@ apiClient.interceptors.response.use(
 		const originalRequest = error.config;
 		if (!originalRequest) return Promise.reject(error);
 
-		// Check if it's explicitly an expired token
 		const isUnauthorized = error.response?.status === 401;
 		const isTokenExpired = error.response?.data?.code === "TOKEN_EXPIRED";
 		const isAuthMissingOrInvalid =
@@ -104,52 +119,32 @@ apiClient.interceptors.response.use(
 			!isRefreshRequest &&
 			!isLoginRequest
 		) {
-			if (isRefreshing) {
-				return new Promise((resolve, reject) => {
-					failedQueue.push({ resolve, reject });
-				})
-					.then((token) => {
-						originalRequest.headers.Authorization = `Bearer ${token}`;
-						return apiClient(originalRequest);
-					})
-					.catch((err) => Promise.reject(err));
-			}
-
 			originalRequest._retry = true;
-			isRefreshing = true;
+			const staleToken = String(
+				originalRequest.headers?.Authorization ?? "",
+			).replace(/^Bearer\s+/i, "");
 
-			return new Promise((resolve, reject) => {
-				// Use base axios to avoid triggering the request interceptor
-				axios
-					.get(`${appConfig.API_BASE_URL}/auth/refresh`, {
-						withCredentials: true,
-					})
-					.then((response) => {
-						const newAccessToken = response?.data?.accessToken;
-						if (!newAccessToken) {
-							throw new Error(
-								"Missing access token from refresh response",
-							);
-						}
-						store.auth.token = newAccessToken;
+			try {
+				const newToken = await refreshAccessToken(staleToken);
+				originalRequest.headers.Authorization = `Bearer ${newToken}`;
+				return apiClient(originalRequest);
+			} catch (refreshError) {
+				const status = refreshError?.response?.status;
 
-						apiClient.defaults.headers.common["Authorization"] =
-							`Bearer ${newAccessToken}`;
-						originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-						processQueue(null, newAccessToken);
-						resolve(apiClient(originalRequest));
-					})
-					.catch((err) => {
-						processQueue(err, null);
-						store.auth.clear();
-						router.replace("/auth/login");
-						reject(err);
-					})
-					.finally(() => {
-						isRefreshing = false;
-					});
-			});
+				// Only a definite "your session is dead" answer logs the user out.
+				// Network errors, timeouts and 5xx must NOT, or a slow server kills the session.
+				if (status === 401 || status === 403) {
+					const current = readFromLocalStorage("token");
+					if (current && current !== staleToken) {
+						// another tab refreshed while we were failing, so use its token
+						originalRequest.headers.Authorization = `Bearer ${current}`;
+						return apiClient(originalRequest);
+					}
+					store.auth.clear();
+					router.replace("/auth/login");
+				}
+				return Promise.reject(refreshError);
+			}
 		}
 
 		return Promise.reject(error);

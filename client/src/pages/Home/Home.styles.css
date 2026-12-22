@@ -910,10 +910,6 @@
 /* ══════════════════════════════════════
    TRACK LIST (vertical rows)
 ══════════════════════════════════════ */
-.home-track-list {
-	display: flex;
-	flex-direction: column;
-}
 .home-pager {
 	min-width: 0;
 }

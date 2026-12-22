@@ -1,4 +1,5 @@
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { coverImg, initials, sectionHead } from "./home-parts.js";
 
 /**
  * ExploreView — Explore tab content
@@ -10,20 +11,6 @@ import { buildNode } from "@zecco/utils/dom/build-node.js";
  *   trendingTracks  [{ id, title, artist, cover, plays }]
  *   activeFilter    "all" | "genres" | "artists" | "trending" | "new"
  */
-
-const initials = (str = "?") => str?.trim().charAt(0).toUpperCase();
-
-const coverImg = (src, alt) =>
-	`<img src="${src || "/src/assets/images/track-cover.png"}" alt="${alt}"
-		class="home-cover-img" loading="lazy"
-		onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-	<div class="home-cover-fallback">${initials(alt)}</div>`;
-
-const sectionHead = (title, actionId = "", actionLabel = "See all") =>
-	`<div class="home-sec-head">
-		<h2 class="home-sec-title">${title}</h2>
-		${actionId ? `<button class="home-sec-action" id="${actionId}">${actionLabel} <i class="bi bi-arrow-right"></i></button>` : ""}
-	</div>`;
 
 // ── Filter chips ─────────────────────────────────────────────
 const filterChips = (activeFilter = "all") => {

@@ -1,5 +1,5 @@
 import { buildNode } from "@zecco/utils/dom/build-node.js";
-import { formatTrackDuration } from "@zecco/utils/format-track-duration.js";
+import { sectionHead, trackCard, trackPager } from "./home-parts.js";
 
 /**
  * ForYouView — For You tab content
@@ -12,57 +12,12 @@ import { formatTrackDuration } from "@zecco/utils/format-track-duration.js";
  * Data shape:
  *   isLoggedIn      boolean
  *   hasEnoughData   boolean
- *   recentPlays     [{ id, title, artist, cover, genre }]
- *   liked           [{ id, title, artist, cover, genre }]
- *   genreRecs       [{ id, title, artist, cover, genre }]
- *   popularRightNow [{ id, title, artist, cover, genre, duration }]
+ *   recentPlays     [{ uuid, title, artist, cover, genre }]
+ *   liked           [{ uuid, title, artist, cover, genre }]
+ *   genreRecs       [{ uuid, title, artist, cover, genre }]
+ *   popularRightNow [{ uuid, title, artist, cover, genre, duration }]
  *   topGenre        string | null
  */
-
-const initials = (str = "?") => str?.trim().charAt(0).toUpperCase();
-
-const coverImg = (src, alt) =>
-	`<img src="${src || "/src/assets/images/track-cover.png"}" alt="${alt}"
-		class="home-cover-img" loading="lazy"
-		onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-	<div class="home-cover-fallback">${initials(alt)}</div>`;
-
-const sectionHead = (title, actionId = "", actionLabel = "See all") =>
-	`<div class="home-sec-head">
-		<h2 class="home-sec-title">${title}</h2>
-		${actionId ? `<button class="home-sec-action" id="${actionId}">${actionLabel} <i class="bi bi-arrow-right"></i></button>` : ""}
-	</div>`;
-
-// Track card — horizontal scroll
-const trackCard = (track) =>
-	`<div class="home-track-card" data-uuid="${track.uuid ?? ""}">
-		<div class="home-track-card-cover">
-			${coverImg(track.cover, track.title)}
-			<button class="home-card-play" aria-label="Play ${track.title}">
-				<i class="bi bi-play-fill"></i>
-			</button>
-		</div>
-		<span class="home-card-title">${track.title}</span>
-		<span class="home-card-artist">${track.artist}</span>
-	</div>`;
-
-// Track row — vertical list
-const trackRow = (track, index) =>
-	`<div class="home-track-row" data-uuid="${track.uuid ?? ""}" data-index="${index}">
-		<span class="home-track-num">${index + 1}</span>
-		<div class="home-track-cover">${coverImg(track.cover, track.title)}</div>
-		<div class="home-track-meta">
-			<span class="home-track-title">${track.title}</span>
-			<span class="home-track-artist">${track.artist}</span>
-			${track.genre ? `<div class="home-track-tags"><span class="home-track-tag">${track.genre.toUpperCase()}</span></div>` : ""}
-		</div>
-		<div class="home-track-actions">
-			<span class="home-track-dur">${formatTrackDuration(track.duration)}</span>
-			<button class="home-track-more" aria-label="More options">
-				<i class="bi bi-three-dots-vertical"></i>
-			</button>
-		</div>
-	</div>`;
 
 // ── Auth gate ─────────────────────────────────────────────────
 const authGate = () =>
@@ -84,7 +39,7 @@ const authGate = () =>
 
 // ── Empty banner ──────────────────────────────────────────────
 // Shown when logged in but no history yet
-const emptyBanner = () =>
+const emptyBanner = (showBrowse = true) =>
 	`<div class="home-foryou-empty-banner" id="home-foryou-empty-banner">
 		<div class="home-foryou-empty-icon">
 			<i class="bi bi-headphones"></i>
@@ -94,25 +49,19 @@ const emptyBanner = () =>
 			<p class="home-foryou-empty-sub">
 				Start listening and your recent plays will show up here automatically.
 			</p>
-			<a href="/?tab=discover" class="home-cta-btn" data-replace>
+			${showBrowse ? `<a href="/?tab=discover" class="home-cta-btn" data-replace>
 				<i class="bi bi-compass"></i> Browse Discover
-			</a>
+			</a>` : ""}
 		</div>
 	</div>`;
 
 // ── Taste setup section ───────────────────────────────────────
 const tasteSetupSection = () =>
 	`<section class="home-sec" id="home-foryou-setup">
-		${sectionHead("Set Up Your Taste", "home-foryou-skip", "Skip")}
+		${sectionHead("Set Up Your Taste")}
 		<div class="home-taste-chips" id="home-taste-chips">
 			<button class="home-taste-chip" data-action="pick-genres">
-				<i class="bi bi-music-note-list"></i> Pick Genres
-			</button>
-			<button class="home-taste-chip" data-action="pick-artists">
-				<i class="bi bi-person-heart"></i> Pick Artists
-			</button>
-			<button class="home-taste-chip" data-action="pick-moods">
-				<i class="bi bi-emoji-smile"></i> Pick Moods
+				<i class="bi bi-music-note-list"></i> Pick your genres
 			</button>
 		</div>
 	</section>`;
@@ -123,7 +72,7 @@ const recentPlaysSection = (tracks = []) => {
 	return `
 		<section class="home-sec" id="home-recent-plays">
 			${sectionHead("Recently Played", "home-see-all-recent")}
-			<div class="home-hscroll">${tracks.map(trackCard).join("")}</div>
+			<div class="home-hscroll home-top-rail">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>
 		</section>`;
 };
 
@@ -133,7 +82,7 @@ const likedSection = (tracks = []) => {
 	return `
 		<section class="home-sec" id="home-liked-section">
 			${sectionHead("Liked Tracks", "home-see-all-liked")}
-			<div class="home-hscroll">${tracks.map(trackCard).join("")}</div>
+			<div class="home-hscroll home-top-rail">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>
 		</section>`;
 };
 
@@ -143,7 +92,7 @@ const genreRecsSection = (tracks = [], topGenre = null) => {
 	return `
 		<section class="home-sec" id="home-genre-recs">
 			${sectionHead(`More ${topGenre}`, "home-see-all-genre-recs")}
-			<div class="home-hscroll">${tracks.map(trackCard).join("")}</div>
+			<div class="home-hscroll home-top-rail">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>
 		</section>`;
 };
 
@@ -152,8 +101,8 @@ const popularRightNowSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec" id="home-popular-now">
-			${sectionHead("Popular Right Now", "home-see-all-popular")}
-			<div class="home-track-list">${tracks.map((t, i) => trackRow(t, i)).join("")}</div>
+			${sectionHead("Popular Right Now", "home-see-all-popular", "See all", "Trending on SoniqStream")}
+			${trackPager(tracks, { id: "home-popular-pager" })}
 		</section>`;
 };
 
@@ -167,12 +116,22 @@ export const ForYouView = (data = {}, isMobile = false) => {
 		genreRecs = [],
 		popularRightNow = [],
 		topGenre = null,
+		needsGenres = false,
 	} = data;
 
 	if (!isLoggedIn) {
 		return buildNode(`
 			<div class="home-tab-view home-foryou-view" data-tab="foryou">
 				${authGate()}
+				${popularRightNowSection(popularRightNow)}
+			</div>`);
+	}
+
+	if (needsGenres) {
+		return buildNode(`
+			<div class="home-tab-view home-foryou-view" data-tab="foryou">
+				${emptyBanner(false)}
+				${tasteSetupSection()}
 				${popularRightNowSection(popularRightNow)}
 			</div>`);
 	}

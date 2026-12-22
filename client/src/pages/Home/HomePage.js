@@ -214,6 +214,7 @@ export const HomePage = async (ctx) => {
 				data.recentPlays = forYouRes.recentPlays ?? [];
 				data.liked = forYouRes.liked ?? [];
 				data.genreRecs = forYouRes.genreRecs ?? [];
+				data.needsGenres = forYouRes.needsGenres ?? false;
 				data.popularRightNow =
 					forYouRes.popularRightNow ?? data.popularRightNow;
 				data.topGenre = forYouRes.topGenre ?? null;
