@@ -116,7 +116,7 @@ const updateMeSchema = z
 const validateUpdateMe = (req, res, next) => {
 	const result = updateMeSchema.safeParse(req.body ?? {});
 	if (!result.success) {
-		const errors = result.error.errors.map((e) => ({
+		const errors = result.error.issues.map((e) => ({
 			field: e.path[0] ?? "form",
 			message: e.message,
 		}));
