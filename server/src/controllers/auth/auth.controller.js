@@ -10,6 +10,11 @@ const {
 	clearCookieOptions,
 } = require("../../helpers/cookie-options.helper");
 const { maskEmail } = require("../../helpers/mask-email.helper");
+const {
+	startSession,
+	revokeSession,
+} = require("../../helpers/refresh-session.helper");
+const appConfig = require("../../config/app.config");
 
 const handleRegister = async (req, res) => {
 	try {
@@ -150,22 +155,12 @@ const handleLogin = async (req, res) => {
 				},
 			},
 			process.env.ACCESS_TOKEN_SECRET,
-			{ expiresIn: "15m" },
+			{ expiresIn: appConfig.accessTokenTtl },
 		);
 
-		const refreshToken = jwt.sign(
-			{ _id: foundUser._id, uuid: foundUser.uuid },
-			process.env.REFRESH_TOKEN_SECRET,
-			{ expiresIn: "7d" },
-		);
+		await startSession(foundUser, req, res);
 
-		foundUser.refreshToken = refreshToken;
-		await foundUser.save();
-
-		return res
-			.status(200)
-			.cookie("jwt", refreshToken, cookieOptions)
-			.json({ success: true, accessToken });
+		return res.status(200).json({ success: true, accessToken });
 	} catch (err) {
 		console.error("[Login]:", err);
 		res.status(500).json({ success: false, message: "Login failed" });
@@ -176,20 +171,11 @@ const handleLogout = async (req, res) => {
 	const refreshToken = req.cookies?.jwt;
 	if (!refreshToken) return res.sendStatus(204);
 
-	const user = await UserModel.findOne({ refreshToken });
-
-	if (!user) {
-		res.clearCookie("jwt", clearCookieOptions);
-		return res.sendStatus(204);
-	}
-
-	user.refreshToken = null;
-	await user.save();
+	await revokeSession(refreshToken);
 
 	res.clearCookie("jwt", clearCookieOptions);
 	return res
 		.status(200)
 		.json({ success: true, message: "Logged out successfully" });
 };
-
 module.exports = { handleLogin, handleRegister, handleLogout };

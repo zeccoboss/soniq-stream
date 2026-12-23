@@ -123,9 +123,22 @@ const userSchema = new Schema(
 			index: true,
 		},
 
-		refreshToken: {
-			type: String,
-			default: null,
+		refreshTokens: {
+			type: [
+				new Schema(
+					{
+						hash: { type: String, required: true },
+						device: String,
+						createdAt: Date,
+						issuedAt: Date,
+						prevHash: String,
+						prevUntil: Date,
+					},
+					{ _id: false },
+				),
+			],
+			default: [],
+			select: false,
 		},
 
 		isActive: {

@@ -1,10 +1,8 @@
 const jwt = require("jsonwebtoken");
 const { promisify } = require("util");
-const UserModel = require("../../models/user.model");
-const {
-	cookieOptions,
-	clearCookieOptions,
-} = require("../../helpers/cookie-options.helper");
+const { clearCookieOptions } = require("../../helpers/cookie-options.helper");
+const { rotateSession } = require("../../helpers/refresh-session.helper");
+const appConfig = require("../../config/app.config");
 
 const verifyToken = promisify(jwt.verify);
 
@@ -19,12 +17,28 @@ const handleRefreshToken = async (req, res) => {
 	}
 
 	try {
-		// Find user by refresh token stored in DB
-		const user = await UserModel.findOne({ refreshToken }).select(
-			"-password -verificationToken -passwordVerificationToken",
-		);
+		// 1. Is the cookie a real, unexpired refresh token?
+		let decoded;
+		try {
+			decoded = await verifyToken(
+				refreshToken,
+				process.env.REFRESH_TOKEN_SECRET,
+			);
+		} catch (verifyErr) {
+			res.clearCookie("jwt", clearCookieOptions);
+			return res.status(403).json({
+				success: false,
+				code:
+					verifyErr.name === "TokenExpiredError"
+						? "TOKEN_EXPIRED"
+						: "UNAUTHENTICATED",
+				message: "Forbidden",
+			});
+		}
+
+		// 2. Does it belong to one of this user's sessions? Rotate it.
+		const user = await rotateSession(refreshToken, decoded, req, res);
 		if (!user) {
-			// Token not in DB — could be reuse attack, clear cookie
 			res.clearCookie("jwt", clearCookieOptions);
 			return res.status(403).json({
 				success: false,
@@ -33,32 +47,8 @@ const handleRefreshToken = async (req, res) => {
 			});
 		}
 
-		// Verify the token cryptographically
-		let decoded;
-		try {
-			decoded = await verifyToken(
-				refreshToken,
-				process.env.REFRESH_TOKEN_SECRET,
-			);
-		} catch (verifyErr) {
-			const expired = verifyErr.name === "TokenExpiredError";
-			return res.status(403).json({
-				success: false,
-				code: expired ? "TOKEN_EXPIRED" : "UNAUTHENTICATED",
-				message: "Forbidden",
-			});
-		}
-
-		if (user._id.toString() !== decoded._id) {
-			return res.status(403).json({
-				success: false,
-				code: "UNAUTHENTICATED",
-				message: "Forbidden",
-			});
-		}
-
-		// Issue new access token
-		const newAccessToken = jwt.sign(
+		// 3. New access token
+		const accessToken = jwt.sign(
 			{
 				UserInfo: {
 					_id: user._id,
@@ -67,24 +57,10 @@ const handleRefreshToken = async (req, res) => {
 				},
 			},
 			process.env.ACCESS_TOKEN_SECRET,
-			{ expiresIn: "15m" },
+			{ expiresIn: appConfig.accessTokenTtl },
 		);
 
-		// Rotate refresh token (issue a new one, invalidate old)
-		const newRefreshToken = jwt.sign(
-			{ _id: user._id, uuid: user.uuid },
-			process.env.REFRESH_TOKEN_SECRET,
-			{ expiresIn: "7d" },
-		);
-
-		user.refreshToken = newRefreshToken;
-		await user.save();
-
-		res.cookie("jwt", newRefreshToken, cookieOptions);
-		return res.status(200).json({
-			success: true,
-			accessToken: newAccessToken,
-		});
+		return res.status(200).json({ success: true, accessToken });
 	} catch (err) {
 		console.error("[Refresh] handleRefreshToken:", err);
 		return res

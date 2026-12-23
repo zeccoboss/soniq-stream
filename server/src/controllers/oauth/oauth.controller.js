@@ -3,7 +3,7 @@ const { v4: uuidV4 } = require("uuid");
 const bcrypt = require("bcrypt");
 const UserModel = require("../../models/user.model");
 const { rolesList } = require("../../config/roles-list.config");
-const { cookieOptions } = require("../../helpers/cookie-options.helper");
+const { startSession } = require("../../helpers/refresh-session.helper");
 const {
 	getGoogleAuthUrl,
 	exchangeGoogleCode,
@@ -25,8 +25,7 @@ const {
 const SettingsModel = require("../../models/settings.model");
 
 // ── Shared: issue tokens and redirect ─────────────────────────────────────────
-const issueTokensAndRedirect = async (user, res) => {
-	// Generate JWTs with consistent _id naming
+const issueTokensAndRedirect = async (user, req, res) => {
 	const accessToken = jwt.sign(
 		{
 			UserInfo: {
@@ -36,19 +35,12 @@ const issueTokensAndRedirect = async (user, res) => {
 			},
 		},
 		process.env.ACCESS_TOKEN_SECRET,
-		{ expiresIn: "15m" },
+		{ expiresIn: appConfig.accessTokenTtl },
 	);
 
-	const refreshToken = jwt.sign(
-		{ _id: user._id },
-		process.env.REFRESH_TOKEN_SECRET,
-		{ expiresIn: "7d" },
-	);
+	// creates this device's refresh session and sets the cookie
+	await startSession(user, req, res);
 
-	user.refreshToken = refreshToken;
-	await user.save();
-
-	res.cookie("jwt", refreshToken, cookieOptions);
 	res.redirect(
 		`${process.env.OAUTH_SUCCESS_REDIRECT}&accessToken=${accessToken}`,
 	);
@@ -164,7 +156,7 @@ const googleCallback = async (req, res) => {
 			provider: "google",
 		});
 
-		await issueTokensAndRedirect(user, res);
+		await issueTokensAndRedirect(user, req, res);
 	} catch (err) {
 		console.error("[OAuth] Google callback error:", err);
 		res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
@@ -193,7 +185,7 @@ const gitHubCallback = async (req, res) => {
 			provider: "github",
 		});
 
-		await issueTokensAndRedirect(user, res);
+		await issueTokensAndRedirect(user, req, res);
 	} catch (err) {
 		console.error("[OAuth] GitHub callback error:", err);
 		res.redirect(process.env.OAUTH_FAILURE_REDIRECT);

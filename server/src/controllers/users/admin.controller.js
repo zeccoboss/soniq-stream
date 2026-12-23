@@ -210,7 +210,10 @@ const toggleUserStatus = async (req, res) => {
 			{ _id: user._id },
 			nextActive
 				? { $set: { isActive: true } }
-				: { $set: { isActive: false }, $unset: { refreshToken: "" } },
+				: {
+						$set: { isActive: false },
+						$unset: { refreshToken: "", refreshTokens: "" },
+					},
 		);
 
 		console.log(`[Admin] ${req.user._id} set ${uuid} active=${nextActive}`);

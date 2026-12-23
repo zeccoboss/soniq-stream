@@ -6,6 +6,12 @@ class AppConfig {
 	#port =
 		process.env.NODE_ENV === "production" ? (process.env.PORT ?? 3500) : 3500;
 
+	// How long an access token lives. Set ACCESS_TOKEN_TTL=15s in your LOCAL .env to test refresh.
+	// Production has no such variable, so it stays on 15 minutes.
+	get accessTokenTtl() {
+		return process.env.ACCESS_TOKEN_TTL || "15m";
+	}
+
 	get base() {
 		return process.env.NODE_ENV === "production"
 			? process.env.BASE_URL
