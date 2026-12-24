@@ -226,7 +226,13 @@ class AppRouter {
 			}
 
 			const href = anchor.getAttribute("href");
-			if (!href || href.startsWith("http") || href === "#") return;
+			if (
+				!href ||
+				href.startsWith("http") ||
+				href.startsWith("/api/") ||
+				href === "#"
+			)
+				return;
 
 			e.preventDefault();
 			anchor.hasAttribute("data-replace")
@@ -238,7 +244,12 @@ class AppRouter {
 			const anchor = e.target.closest("a");
 			if (!anchor) return;
 			const href = anchor.getAttribute("href");
-			if (href && !href.startsWith("http") && href !== "#") {
+			if (
+				href &&
+				!href.startsWith("http") &&
+				!href.startsWith("/api/") &&
+				href !== "#"
+			) {
 				this.prefetch(href);
 			}
 		});
@@ -250,7 +261,8 @@ class AppRouter {
 			for (const entry of entries) {
 				if (!entry.isIntersecting) continue;
 				const href = entry.target.getAttribute("href");
-				if (href && !href.startsWith("http")) this.prefetch(href);
+				if (href && !href.startsWith("http") && !href.startsWith("/api/"))
+					this.prefetch(href);
 			}
 		});
 		document.querySelectorAll("a[href]").forEach((a) => io.observe(a));
