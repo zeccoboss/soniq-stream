@@ -95,21 +95,23 @@ export const settingsEvents = (
 		const fields = {
 			username: String(formData.get("username") ?? "").trim(),
 			bio: String(formData.get("bio") ?? "").trim(),
+			firstName: String(formData.get("firstName") ?? "").trim(),
+			lastName: String(formData.get("lastName") ?? "").trim(),
 		};
-		const firstName = String(formData.get("firstName") ?? "").trim();
-		const lastName = String(formData.get("lastName") ?? "").trim();
-		if (firstName) fields.firstName = firstName;
-		if (lastName) fields.lastName = lastName;
-
-		if (!/^[a-zA-Z0-9_]{3,30}$/.test(fields.username)) {
-			toast({
-				message: "Username must be 3–30 characters and use letters, numbers, or underscores.",
-				type: "warning",
-			});
-			return;
-		}
-		if (fields.bio.length > 300) {
-			toast({ message: "Bio must be 300 characters or fewer.", type: "warning" });
+		const errors = {};
+		if (!/^[a-zA-Z0-9_]{3,30}$/.test(fields.username)) errors.username = "Use 3–30 letters, numbers, or underscores.";
+		if (fields.firstName.length > 50) errors.firstName = "First name must be 50 characters or fewer.";
+		if (fields.lastName.length > 50) errors.lastName = "Last name must be 50 characters or fewer.";
+		if (fields.bio.length > 300) errors.bio = "Bio must be 300 characters or fewer.";
+		const showFieldError = (name, message) => {
+			const input = form.elements.namedItem(name);
+			const error = form.querySelector(`[data-error-for="${name}"]`);
+			input?.classList.toggle("settings-input--error", Boolean(message));
+			if (error) { error.textContent = message || ""; error.hidden = !message; }
+		};
+		form.querySelectorAll("[data-error-for]").forEach((el) => showFieldError(el.dataset.errorFor, errors[el.dataset.errorFor]));
+		if (Object.keys(errors).length) {
+			form.elements.namedItem(Object.keys(errors)[0])?.focus();
 			return;
 		}
 		if (networkHandler.getStatus() === "offline") {
@@ -132,6 +134,7 @@ export const settingsEvents = (
 				...(root.__settingsUserData ?? {}),
 				...updatedUser,
 			};
+			updateProfileDirtyState(form);
 			const displayName = root.querySelector(
 				"#settings-mob-display-name, #settings-display-name",
 			);
@@ -143,13 +146,34 @@ export const settingsEvents = (
 				root.querySelector("#settings-profile-actions")?.removeAttribute("hidden");
 			}
 		} catch (err) {
-			toast({ message: err?.message || "Failed to update profile.", type: "error" });
+			const responseData = err?.response?.data ?? err?.data ?? err?.original?.response?.data;
+			const serverErrors = responseData?.errors;
+			if (Array.isArray(serverErrors) && serverErrors.length) {
+				let firstInvalidField = null;
+				let hasUnmapped = false;
+				for (const item of serverErrors) {
+					if (["username", "firstName", "lastName", "bio"].includes(item.field)) {
+						showFieldError(item.field, item.message);
+						firstInvalidField ??= item.field;
+					}
+					else hasUnmapped = true;
+				}
+				if (firstInvalidField) form.elements.namedItem(firstInvalidField)?.focus();
+				if (hasUnmapped) toast({ message: responseData?.message || err?.message || "Failed to update profile.", type: "error" });
+			} else toast({ message: err?.message || "Failed to update profile.", type: "error" });
 		} finally {
 			if (submitButton) {
-				submitButton.disabled = false;
+				updateProfileDirtyState(form);
 				submitButton.textContent = originalText;
 			}
 		}
+	};
+
+	const updateProfileDirtyState = (form) => {
+		const user = root.__settingsUserData ?? userData ?? {};
+		const dirty = ["username", "firstName", "lastName", "bio"].some((name) => String(form.elements.namedItem(name)?.value ?? "").trim() !== String(user[name] ?? ""));
+		const button = form.querySelector("#settings-profile-submit");
+		if (button) button.disabled = !dirty;
 	};
 
 	const handleLogout = async () => {
@@ -503,6 +527,17 @@ export const settingsEvents = (
 	});
 
 	root.addEventListener("input", (e) => {
+		if (e.target.closest("#settings-profile-form") && ["username", "firstName", "lastName", "bio"].includes(e.target.name)) {
+			const form = e.target.form;
+			const error = form.querySelector(`[data-error-for="${e.target.name}"]`);
+			e.target.classList.remove("settings-input--error");
+			if (error) { error.hidden = true; error.textContent = ""; }
+			if (e.target.name === "bio") {
+				const counter = form.querySelector(".settings-bio-counter");
+				if (counter) counter.textContent = `${e.target.value.length}/300`;
+			}
+			updateProfileDirtyState(form);
+		}
 		if (!e.target.matches("#settings-mob-search-input")) return;
 		const input = e.target;
 		const clearButton = root.querySelector("#settings-mob-search-clear");

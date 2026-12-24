@@ -127,32 +127,38 @@ export const SettingsDesktop = async ({
 							</div>
 						</div>
 						<div class="settings-group" id="settings-profile-actions">
-							<div class="settings-item" id="settings-edit-profile-btn"><div class="settings-item-left"><div class="settings-item-icon si-blue"><i class="bi bi-person"></i></div><div class="settings-item-text"><div class="settings-item-title">Edit Profile</div><div class="settings-item-sub">Update name, bio, avatar and cover</div></div></div><span class="settings-chevron"><i class="bi bi-chevron-right"></i></span></div>
+							<button type="button" class="settings-item settings-item-button" id="settings-edit-profile-btn"><span class="settings-item-left"><span class="settings-item-icon si-blue"><i class="bi bi-person"></i></span><span class="settings-item-text"><span class="settings-item-title">Edit Profile</span><span class="settings-item-sub">Update name, bio, avatar and cover</span></span></span><span class="settings-chevron"><i class="bi bi-chevron-right"></i></span></button>
 							<div class="settings-item" id="settings-change-pwd-link">
 								<div class="settings-item-left"><div class="settings-item-icon si-purple"><i class="bi bi-lock"></i></div><div class="settings-item-text"><div class="settings-item-title">Change Password</div><div class="settings-item-sub">Update your account password</div></div></div><span class="settings-chevron"><i class="bi bi-chevron-right"></i></span>
 							</div>
 						</div>
 						<div id="settings-profile-editor" hidden>
-							<button type="button" id="settings-profile-editor-back">← Back</button>
-							<div class="settings-panel-title">Edit Profile</div>
+							<div class="settings-profile-editor-header">
+								<button type="button" class="settings-btn-ghost settings-profile-editor-back" id="settings-profile-editor-back">← Back</button>
+								<div class="settings-panel-title">Edit Profile</div>
+							</div>
 						<form class="settings-form" id="settings-profile-form">
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-username">Username</label>
 								<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username || ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
+								<p class="settings-field-error" data-error-for="username" hidden></p>
 							</div>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-first-name">First name</label>
 								<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${userData?.firstName || ""}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
+								<p class="settings-field-error" data-error-for="firstName" hidden></p>
 							</div>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-last-name">Last name</label>
 								<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${userData?.lastName || ""}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
+								<p class="settings-field-error" data-error-for="lastName" hidden></p>
 							</div>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-bio">Bio</label>
 								<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${userData?.bio || ""}</textarea>
+								<p class="settings-field-error" data-error-for="bio" hidden></p><p class="settings-bio-counter">${(userData?.bio || "").length}/300</p>
 							</div>
-							<button type="submit" class="settings-btn-accent" id="settings-profile-submit">Save Profile</button>
+							<button type="submit" class="settings-btn-accent" id="settings-profile-submit" disabled>Save Profile</button>
 						</form>
 						</div>
 					</div>

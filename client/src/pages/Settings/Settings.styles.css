@@ -246,6 +246,29 @@
 	cursor: pointer;
 	transition: background 0.15s;
 }
+.settings-item-button {
+	width: 100%;
+	font: inherit;
+	text-align: left;
+}
+#settings-profile-editor[hidden], #settings-profile-actions[hidden] { display: none !important; }
+.settings-profile-editor-back { align-self: flex-start; }
+#settings-profile-editor { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.settings-profile-editor-header {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--glass-border);
+}
+.settings-profile-editor-header .settings-panel-title {
+	flex: 1;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.settings-profile-editor-back { white-space: nowrap; }
+#settings-profile-form { gap: 18px; }
 .settings-item:hover {
 	background: var(--glass-hover);
 }
@@ -402,6 +425,9 @@
 	min-height: 100px;
 	resize: vertical;
 }
+.settings-field-error { font-size: 0.75rem; color: var(--danger, #e5484d); margin-top: 4px; }
+.settings-input.settings-input--error { border-color: var(--danger, #e5484d); }
+.settings-bio-counter { font-size: 0.75rem; color: var(--text-3); text-align: right; margin-top: 4px; }
 
 /* Password strength */
 .settings-pwd-strength {
