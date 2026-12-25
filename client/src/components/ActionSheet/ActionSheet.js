@@ -20,7 +20,7 @@ let isOpen = false;
 let closeTimer = null;
 let cleanupDismissHandlers = null;
 
-export const hideActionSheet = (onHidden = null) => {
+export const hideActionSheet = (onHidden = null, { immediate = false } = {}) => {
 	const overlay = getOverlay();
 	if (!overlay) return;
 
@@ -28,10 +28,12 @@ export const hideActionSheet = (onHidden = null) => {
 	if (!sheet) return;
 	cleanupDismissHandlers?.();
 	cleanupDismissHandlers = null;
-	sheet.style.removeProperty("animation");
-	sheet.style.removeProperty("transform");
-	sheet.style.removeProperty("transition");
-	sheet.classList.add("action-sheet--out");
+	if (!immediate) {
+		sheet.style.removeProperty("animation");
+		sheet.style.removeProperty("transform");
+		sheet.style.removeProperty("transition");
+		sheet.classList.add("action-sheet--out");
+	}
 	isOpen = false;
 	clearTimeout(closeTimer);
 
@@ -39,7 +41,7 @@ export const hideActionSheet = (onHidden = null) => {
 		overlay.classList.remove("overlay--visible", "overlay--bottom");
 		overlay.innerHTML = "";
 		onHidden?.();
-	}, 200);
+	}, immediate ? 160 : 200);
 };
 
 export const showActionSheet = ({
@@ -133,8 +135,10 @@ export const showActionSheet = ({
 			target.removeEventListener("pointerup", end);
 			target.removeEventListener("pointercancel", cancel);
 			if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
-			if (distance > 80 || (distance > 0 && velocity > 0.6)) {
-				hideActionSheet();
+			if (distance > 80 || (distance > 20 && velocity > 0.65)) {
+				sheet.style.transition = "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
+				sheet.style.transform = "translateY(100%)";
+				hideActionSheet(null, { immediate: true });
 				return;
 			}
 			sheet.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
