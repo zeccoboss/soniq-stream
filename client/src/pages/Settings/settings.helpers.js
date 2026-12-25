@@ -4,7 +4,6 @@ export const filterSettingsPanels = (panel) => {
 	const navItems = document.querySelectorAll(".settings-nav-item");
 	const panels = document.querySelectorAll(".settings-panel");
 
-
 	if (!navItems.length || !panels.length) {
 		return;
 	}
@@ -16,7 +15,6 @@ export const filterSettingsPanels = (panel) => {
 	// Set active
 	const activeNav = document.querySelector(`[data-panel="${panel}"]`);
 	const activePanel = document.getElementById(`settings-panel-${panel}`);
-
 
 	if (activeNav) {
 		activeNav.classList.add("active-settings-nav");
@@ -32,7 +30,6 @@ export const showMobPanel = (panelId, settingsData, userData) => {
 	const detailView = document.getElementById("settings-mob-detail");
 	const detailTitle = document.getElementById("settings-mob-detail-title");
 	const detailBody = document.getElementById("settings-mob-detail-body");
-
 
 	if (!mainContent || !detailView || !detailBody) {
 		return;
@@ -80,7 +77,7 @@ export const hideMobPanel = () => {
 export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 	const panels = {
 		profile: `
-			<form class="settings-form" id="settings-profile-form">
+			<form class="settings-form" id="settings-profile-form" novalidate>
 				<div class="settings-field">
 					<label class="settings-field-label" for="settings-profile-username">Username</label>
 					<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username ?? ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />

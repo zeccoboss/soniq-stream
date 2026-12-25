@@ -137,7 +137,7 @@ export const SettingsDesktop = async ({
 								<button type="button" class="settings-btn-ghost settings-profile-editor-back" id="settings-profile-editor-back">← Back</button>
 								<div class="settings-panel-title">Edit Profile</div>
 							</div>
-						<form class="settings-form" id="settings-profile-form">
+						<form class="settings-form" id="settings-profile-form" novalidate>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-username">Username</label>
 								<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username || ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
