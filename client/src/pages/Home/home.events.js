@@ -249,7 +249,7 @@ export const homeEvents = (
 		"home-see-all-recent": "/library?tab=recent",
 		"home-see-all-liked": "/library?tab=liked",
 		"home-see-all-popular": "/search?filter=popular",
-		"home-see-all-genre-recs": `/search?genre=${encodeURIComponent(data.topGenre ?? "")}`,
+		"home-see-all-genre-recs": `/search?q=${encodeURIComponent(data.topGenre ?? "")}&filter=genres`,
 		// Explore tab
 		"home-explore-see-all-genres": "/search?filter=genres",
 		"home-explore-see-all-artists": "/search?filter=artists",
@@ -268,7 +268,7 @@ export const homeEvents = (
 		card.addEventListener("click", () => {
 			const genre = card.dataset.genre;
 			if (genre)
-				router.navigate(`/search?genre=${encodeURIComponent(genre)}`);
+				router.navigate(`/search?q=${encodeURIComponent(genre)}&filter=genres`);
 		});
 	});
 

@@ -84,53 +84,59 @@ export const HomeDesktop = async ({ state, ctx, data = {} }) => {
 		buildNode(`
 			<div class="home-scroll" data-content="skeleton">
 				<div class="home-scroll-inner">
-					<!-- Search bar skeleton -->
-					<div class="home-sk home-sk--search"></div>
 					<!-- Chip row skeleton -->
 					<div class="home-sk-row">
 						${[1, 2, 3, 4, 5, 6].map(() => `<div class="home-sk home-sk--chip"></div>`).join("")}
 					</div>
-					<!-- Section skeletons -->
-					${[1, 2]
-						.map(
-							() => `
-						<div class="home-sk-sec">
-							<div class="home-sk home-sk--sec-title"></div>
-							<div class="home-hscroll">
-								${[1, 2, 3, 4, 5]
-									.map(
-										() => `
-									<div class="home-sk-card">
-										<div class="home-sk home-sk--card-cover"></div>
-										<div class="home-sk home-sk--card-title"></div>
-										<div class="home-sk home-sk--card-artist"></div>
-									</div>
-								`,
-									)
-									.join("")}
-							</div>
-						</div>
-					`,
-						)
-						.join("")}
-					<!-- Track list skeleton -->
+					<!-- Browse Genres skeleton -->
 					<div class="home-sk-sec">
 						<div class="home-sk home-sk--sec-title"></div>
-						${[1, 2, 3, 4, 5]
-							.map(
-								() => `
+						<div class="home-sk-row home-sk-genre-row">
+							${[1, 2, 3, 4, 5, 6].map(() => `<div class="home-sk home-sk--genre"></div>`).join("")}
+						</div>
+					</div>
+					<!-- Trending Now skeleton -->
+					<div class="home-sk-sec">
+						<div class="home-sk home-sk--sec-title"></div>
+						<div class="home-hscroll">
+							${[1, 2, 3, 4, 5].map(() => `
+								<div class="home-sk-card home-sk-card--compact">
+									<div class="home-sk home-sk--card-cover"></div>
+									<div class="home-sk home-sk--card-title"></div>
+									<div class="home-sk home-sk--card-artist"></div>
+								</div>`).join("")}
+						</div>
+					</div>
+					<!-- New upload skeleton -->
+					<div class="home-sk-sec">
+						<div class="home-sk home-sk--sec-title"></div>
+						<div class="home-sk-track-grid">
+							${[1, 2].map(() => `
+							<div class="home-sk-track-column">
+								${[1, 2, 3, 4, 5].map(() => `
 							<div class="home-sk-track-row">
-								<div class="home-sk home-sk--track-num"></div>
 								<div class="home-sk home-sk--track-cover"></div>
 								<div class="home-sk-track-meta">
 									<div class="home-sk home-sk--text-md"></div>
 									<div class="home-sk home-sk--text-sm"></div>
 								</div>
-								<div class="home-sk home-sk--text-sm" style="width:36px;margin-left:auto"></div>
+								<div class="home-sk home-sk--heart"></div>
 							</div>
-						`,
-							)
-							.join("")}
+								`).join("")}
+							</div>`).join("")}
+						</div>
+					</div>
+					<!-- Top Tracks skeleton -->
+					<div class="home-sk-sec">
+						<div class="home-sk home-sk--sec-title"></div>
+						<div class="home-hscroll">
+							${[1, 2, 3, 4, 5].map(() => `
+								<div class="home-sk-card home-sk-card--compact home-sk-card--top">
+									<div class="home-sk home-sk--card-cover"></div>
+									<div class="home-sk home-sk--card-title"></div>
+									<div class="home-sk home-sk--card-artist"></div>
+								</div>`).join("")}
+						</div>
 					</div>
 				</div>
 			</div>

@@ -90,52 +90,58 @@ export const HomeMobile = async ({ state, ctx, data = {} }) => {
 	const skeletonState = () =>
 		buildNode(`
 			<div class="home-mob-scroll" data-content="skeleton">
-				<!-- Search skeleton -->
-				<div class="home-sk home-sk--search-mob"></div>
 				<!-- Chip row skeleton -->
 				<div class="home-sk-row">
 					${[1, 2, 3, 4, 5].map(() => `<div class="home-sk home-sk--chip-mob"></div>`).join("")}
 				</div>
-				<!-- Section skeleton × 2 -->
-				${[1, 2]
-					.map(
-						() => `
-					<div class="home-mob-sec">
-						<div class="home-sk home-sk--sec-title-mob"></div>
-						<div class="home-hscroll">
-							${[1, 2, 3]
-								.map(
-									() => `
-								<div class="home-sk-card-mob">
-									<div class="home-sk home-sk--card-cover-mob"></div>
-									<div class="home-sk home-sk--card-title-mob"></div>
-									<div class="home-sk home-sk--card-artist-mob"></div>
-								</div>
-							`,
-								)
-								.join("")}
-						</div>
+				<!-- Browse Genres skeleton -->
+				<div class="home-mob-sec">
+					<div class="home-sk home-sk--sec-title-mob"></div>
+					<div class="home-sk-row home-sk-genre-row">
+						${[1, 2, 3, 4, 5, 6].map(() => `<div class="home-sk home-sk--genre-mob"></div>`).join("")}
 					</div>
-				`,
-					)
-					.join("")}
-				<!-- Track list skeleton -->
+				</div>
+				<!-- Trending Now skeleton -->
+				<div class="home-mob-sec">
+					<div class="home-sk home-sk--sec-title-mob"></div>
+					<div class="home-hscroll">
+						${[1, 2, 3].map(() => `
+							<div class="home-sk-card-mob">
+								<div class="home-sk home-sk--card-cover-mob"></div>
+								<div class="home-sk home-sk--card-title-mob"></div>
+								<div class="home-sk home-sk--card-artist-mob"></div>
+							</div>`).join("")}
+					</div>
+				</div>
+				<!-- New upload skeleton -->
 				<div class="home-mob-sec">
 					<div class="home-sk home-sk--sec-title-mob"></div>
 					${[1, 2, 3, 4, 5]
 						.map(
 							() => `
 						<div class="home-sk-track-row">
-							<div class="home-sk home-sk--track-num-mob"></div>
 							<div class="home-sk home-sk--track-cover-mob"></div>
 							<div class="home-sk-track-meta">
 								<div class="home-sk home-sk--text-md-mob"></div>
 								<div class="home-sk home-sk--text-sm-mob"></div>
 							</div>
+							<div class="home-sk home-sk--heart-mob"></div>
 						</div>
 					`,
 						)
 						.join("")}
+				</div>
+				<!-- Top Tracks skeleton -->
+				<div class="home-mob-sec">
+					<div class="home-sk home-sk--sec-title-mob"></div>
+					<div class="home-hscroll">
+						${[1, 2, 3].map(() => `
+							<div class="home-sk-card-mob">
+								<div class="home-sk home-sk--card-cover-mob"></div>
+								<div class="home-sk home-sk--card-title-mob"></div>
+								<div class="home-sk home-sk--card-artist-mob"></div>
+							</div>`).join("")}
+					</div>
 				</div>
 			</div>
 		`);
