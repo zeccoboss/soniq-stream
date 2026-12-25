@@ -20,6 +20,7 @@ export const initErrorHandler = () => {
 	});
 
 	window.addEventListener("unhandledrejection", (e) => {
+		console.error("[ErrorHandler] Unhandled promise rejection:", e.reason, e.reason?.stack);
 		reportError({ message: "A background task failed", error: e.reason });
 	});
 };

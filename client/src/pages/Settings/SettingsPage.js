@@ -116,10 +116,18 @@ export const SettingsPage = async (ctx) => {
 	};
 
 	// ── Initialize theme ────────────────────────────────────
-	themeManager.init();
+	try {
+		themeManager.init();
+	} catch (err) {
+		console.error("[SettingsPage] Theme initialization error:", err);
+	}
 
 	// ── Boot ─────────────────────────────────────────────────
-	await loadData();
+	try {
+		await loadData();
+	} catch (err) {
+		console.error("[SettingsPage] Boot error:", err);
+	}
 
 	// ── Lifecycle ────────────────────────────────────────────
 	root.__onUnmount = () => {
