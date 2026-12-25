@@ -26,11 +26,11 @@
 	gap: 10px;
 	padding: 12px 14px;
 	border-radius: var(--radius-md);
-	background: var(--glass);
-	backdrop-filter: var(--blur);
-	-webkit-backdrop-filter: var(--blur);
-	border: 1px solid var(--glass-border);
-	box-shadow: var(--glass-shadow-sm);
+	background: var(--surface-float);
+	backdrop-filter: blur(24px) saturate(1.4);
+	-webkit-backdrop-filter: blur(24px) saturate(1.4);
+	border: 1px solid var(--surface-float-border);
+	box-shadow: var(--shadow-float);
 	pointer-events: all;
 	animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 	will-change: transform, opacity;

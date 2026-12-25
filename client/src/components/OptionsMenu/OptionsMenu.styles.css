@@ -9,12 +9,12 @@
 .options-menu {
 	position: absolute;
 	min-width: 180px;
-	background: var(--glass);
-	backdrop-filter: var(--blur);
-	-webkit-backdrop-filter: var(--blur);
-	border: 1px solid var(--glass-border-strong);
+	background: var(--surface-float);
+	backdrop-filter: blur(24px) saturate(1.4);
+	-webkit-backdrop-filter: blur(24px) saturate(1.4);
+	border: 1px solid var(--surface-float-border);
 	border-radius: var(--radius-md);
-	box-shadow: var(--glass-shadow);
+	box-shadow: var(--shadow-float);
 	padding: 6px;
 	display: flex;
 	flex-direction: column;

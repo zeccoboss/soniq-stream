@@ -11,11 +11,11 @@
 	max-width: 480px;
 	max-height: 60vh;
 	overflow: hidden;
-	background: var(--glass);
-	backdrop-filter: var(--blur);
-	-webkit-backdrop-filter: var(--blur);
-	border: 1px solid var(--glass-border-strong);
-	border-bottom: none;
+	background: var(--surface-float);
+	backdrop-filter: blur(24px) saturate(1.4);
+	-webkit-backdrop-filter: blur(24px) saturate(1.4);
+	border: 1px solid var(--surface-float-border);
+	box-shadow: var(--shadow-float);
 	border-radius: 20px 20px 0 0;
 	padding: 4px 0 calc(12px + env(safe-area-inset-bottom, 0px));
 	display: flex;

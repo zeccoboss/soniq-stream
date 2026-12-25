@@ -185,12 +185,13 @@
 	margin: 10px 0 -34px 14px; /* pulls it visually over the cover, like a modal's close affordance */
 	position: relative;
 	z-index: 2;
-	color: var(--text-1);
+	color: var(--media-chip-fg);
 	font-size: 0.68rem;
 	font-weight: 600;
 	text-decoration: none;
-	background: rgba(0, 0, 0, 0.4);
+	background: var(--media-chip-bg);
 	backdrop-filter: blur(8px);
+	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 50px;
 	padding: 7px 14px;
 	transition: background 0.2s;
@@ -255,9 +256,9 @@
 	gap: 5px;
 	padding: 5px 11px;
 	border-radius: 50px;
-	background: rgba(0, 0, 0, 0.5);
-	border: 1px solid var(--glass-border-strong);
-	color: var(--text-1);
+	background: var(--media-chip-bg);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	color: var(--media-chip-fg);
 	font-size: 0.58rem;
 	font-family: var(--font-body);
 	cursor: pointer;
@@ -341,9 +342,10 @@
 	width: 22px;
 	height: 22px;
 	border-radius: 50%;
-	background: var(--accent);
-	border: 2px solid var(--bg-base);
-	color: white;
+	background: var(--media-chip-bg);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	backdrop-filter: blur(8px);
+	color: var(--media-chip-fg);
 	display: grid;
 	place-items: center;
 	font-size: 0.58rem;

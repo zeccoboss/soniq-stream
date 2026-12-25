@@ -429,10 +429,11 @@
 	height: 36px;
 	display: grid;
 	place-items: center;
-	border: 1px solid var(--glass-border);
+	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 50%;
-	background: rgba(10, 12, 18, 0.78);
-	color: var(--text-1);
+	background: var(--media-chip-bg);
+	backdrop-filter: blur(8px);
+	color: var(--media-chip-fg);
 	cursor: pointer;
 	opacity: 0;
 	transition: opacity 0.15s, background 0.15s;
@@ -512,6 +513,7 @@
 	height: 40px;
 	opacity: 1;
 	background: transparent;
+	color: var(--text-1);
 }
 .lib-playlist-item-mobile:hover {
 	background: var(--glass-hover);

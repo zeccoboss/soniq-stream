@@ -666,14 +666,14 @@
 	bottom: 6px;
 	width: 30px;
 	height: 30px;
-	border: 0;
+	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 50%;
-	background: rgba(0, 0, 0, 0.35);
-	backdrop-filter: blur(10px);
-	color: #fff;
+	background: var(--media-chip-bg);
+	backdrop-filter: blur(8px);
+	color: var(--media-chip-fg);
 	cursor: pointer;
 }
-.home-card-like.is-liked { color: hsl(350, 85%, 60%); }
+.home-card-like.is-liked { color: var(--error); }
 .home-top-rail .home-track-card--compact {
 	flex: 0 0 104px;
 	width: 104px;
@@ -737,9 +737,10 @@
 	width: 34px;
 	height: 34px;
 	border-radius: 50%;
-	background: white;
-	color: hsl(228, 22%, 10%);
-	border: none;
+	background: var(--media-chip-bg);
+	color: var(--media-chip-fg);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	backdrop-filter: blur(8px);
 	display: grid;
 	place-items: center;
 	font-size: 0.8rem;
@@ -1019,7 +1020,7 @@
 	cursor: pointer;
 }
 .home-track-like:hover { color: var(--text-1); }
-.home-track-like.is-liked { color: hsl(350, 85%, 60%); }
+.home-track-like.is-liked { color: var(--error); }
 .home-row-more {
 	width: 44px;
 	height: 44px;

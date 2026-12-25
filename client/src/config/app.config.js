@@ -35,6 +35,12 @@ class AppConfig {
 					"linear-gradient(135deg, hsl(220, 15%, 10%) 0%, hsl(220, 10%, 8%) 50%, hsl(240, 8%, 6%) 100%)",
 				"--overlay-bg": "rgba(0, 0, 0, 0.65)",
 				"--bg-surface-solid": "hsl(220, 12%, 8%)",
+				"--surface-float": "rgba(26, 29, 36, 0.92)",
+				"--surface-float-border": "rgba(255, 255, 255, 0.12)",
+				"--shadow-float": "0 16px 48px rgba(0, 0, 0, 0.5)",
+				"--media-chip-bg": "rgba(0, 0, 0, 0.45)",
+				"--media-chip-fg": "#fff",
+				"--media-scrim": "linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))",
 
 				// Accent & Brand glows - vibrant
 				"--accent": "hsl(213, 95%, 65%)",
@@ -83,6 +89,12 @@ class AppConfig {
 					"linear-gradient(135deg, hsl(220, 25%, 98%) 0%, hsl(220, 20%, 95%) 50%, hsl(240, 15%, 93%) 100%)",
 				"--overlay-bg": "rgba(0, 0, 0, 0.35)",
 				"--bg-surface-solid": "hsl(220, 20%, 94%)",
+				"--surface-float": "rgba(255, 255, 255, 0.92)",
+				"--surface-float-border": "rgba(0, 0, 0, 0.10)",
+				"--shadow-float": "0 16px 48px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08)",
+				"--media-chip-bg": "rgba(0, 0, 0, 0.45)",
+				"--media-chip-fg": "#fff",
+				"--media-scrim": "linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0))",
 
 				// Accent & Brand glows — same hue, adjusted for light bg
 				"--accent": "hsl(213, 90%, 50%)",
