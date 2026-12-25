@@ -1016,6 +1016,19 @@
 }
 .home-track-like:hover { color: var(--text-1); }
 .home-track-like.is-liked { color: hsl(350, 85%, 60%); }
+.home-row-more {
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
+	flex-shrink: 0;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	color: var(--text-3);
+	cursor: pointer;
+}
+.home-row-more:hover { color: var(--text-1); }
 }
 
 /* ══════════════════════════════════════

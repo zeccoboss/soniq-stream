@@ -127,6 +127,45 @@ const toast = ({
 		});
 	}
 
+	let swipeStart = null;
+	el.addEventListener("pointerdown", (event) => {
+		if (event.button !== 0 || event.target.closest("button")) return;
+		swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+		el.setPointerCapture(event.pointerId);
+	});
+	el.addEventListener("pointermove", (event) => {
+		if (!swipeStart || swipeStart.id !== event.pointerId) return;
+		const dx = event.clientX - swipeStart.x;
+		const dy = event.clientY - swipeStart.y;
+		const x = dx > 0 && Math.abs(dx) >= Math.abs(dy) ? dx : 0;
+		const y = dy < 0 && Math.abs(dy) > Math.abs(dx) ? dy : 0;
+		if (!x && !y) return;
+		el.style.animation = "none";
+		el.style.transform = `translate(${x}px, ${y}px)`;
+		el.style.opacity = String(Math.max(0.35, 1 - Math.max(x, -y) / 180));
+	});
+	const finishSwipe = (event, cancelled = false) => {
+		if (!swipeStart || swipeStart.id !== event.pointerId) return;
+		const dx = event.clientX - swipeStart.x;
+		const dy = event.clientY - swipeStart.y;
+		const swipeRight = dx >= 60 && dx > Math.abs(dy);
+		const swipeUp = dy <= -60 && -dy > Math.abs(dx);
+		swipeStart = null;
+		if (!cancelled && (swipeRight || swipeUp)) {
+			el.style.animation = "";
+			el.style.transform = "";
+			el.style.opacity = "";
+			dismiss(id);
+			return;
+		}
+		el.style.transition = "transform 160ms ease, opacity 160ms ease";
+		el.style.transform = "";
+		el.style.opacity = "";
+		setTimeout(() => { el.style.transition = ""; }, 180);
+	};
+	el.addEventListener("pointerup", (event) => finishSwipe(event));
+	el.addEventListener("pointercancel", (event) => finishSwipe(event, true));
+
 	// Wire close button
 	el.querySelector(".toast-close-btn")?.addEventListener("click", () => {
 		dismiss(id);

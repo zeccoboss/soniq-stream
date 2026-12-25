@@ -34,8 +34,6 @@ router.get("/:uuid/metadata", getTrackMetadata);
 router.post("/:uuid/comment", addComment);
 router.post("/:uuid/share", incrementShareCount); // Share usually just tracks metrics
 
-// router.get("/:uuid/download", verifyJWT, downloadTrack); // TODO: to be added later
-
 // Upload
 router.post("/upload", uploader.single("track"), uploadTrack);
 

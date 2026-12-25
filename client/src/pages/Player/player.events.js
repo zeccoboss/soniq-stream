@@ -11,6 +11,7 @@ import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
+import { requireAuth } from "@zecco/utils/require-auth.js";
 
 /**
  * playerEvents — wires the footer mini player and the full player pages
@@ -106,6 +107,7 @@ const shareTrack = async (track) => {
 
 const safeFileName = (value = "") => value.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
 const downloadTrack = async (track) => {
+	if (!requireAuth("download songs")) return;
 	try {
 		const response = await trackService.getDownloadUrl(track.uuid);
 		const url = response?.data?.downloadUrl;
@@ -351,10 +353,7 @@ export const playerEvents = (
 	const toggleCurrentTrackLike = async (button) => {
 		const track = player().currentTrack;
 		if (!track?.uuid) return;
-		if (!store.auth?.isLoggedIn) {
-			toast({ message: "Log in to like tracks.", type: "info" });
-			return;
-		}
+		if (!requireAuth("like tracks")) return;
 		if (button?.disabled) return;
 		if (button) button.disabled = true;
 		try {

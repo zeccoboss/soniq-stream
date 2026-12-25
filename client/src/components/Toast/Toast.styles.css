@@ -35,6 +35,7 @@
 	animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 	will-change: transform, opacity;
 	min-width: 0;
+	touch-action: none;
 }
 
 /* ── Slide in from top-right ── */

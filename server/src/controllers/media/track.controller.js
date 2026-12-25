@@ -394,8 +394,13 @@ const toggleLike = async (req, res) => {
 				{ $inc: { likeCount: isLiked ? -1 : 1 } },
 			);
 		}
+
+		return res.status(200).json({
+			success: true,
+			liked: result.modifiedCount ? !isLiked : isLiked,
+		});
 	} catch (error) {
-		res.status(500).json({ success: false, message: error.message });
+		return res.status(500).json({ success: false, message: error.message });
 	}
 };
 

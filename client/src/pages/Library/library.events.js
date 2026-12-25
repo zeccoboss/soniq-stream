@@ -10,6 +10,7 @@ import { store } from "@zecco/store/";
 import { viewNavigate } from "@zecco/utils/view-navigate";
 import { toPlayerTrack, escapeHtml } from "./library.helpers.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
+import { requireAuth } from "@zecco/utils/require-auth.js";
 
 const QUEUE_TOASTS = {
 	started: ["Playing now", "success"],
@@ -45,6 +46,7 @@ const shareTrack = async (track) => {
 };
 
 const removeFromLiked = async (track, onTrackRemoved) => {
+	if (!requireAuth("like tracks")) return;
 	try {
 		const res = await trackService.likeTrack(track.uuid); // server toggles
 		if (res?.liked === false) {
@@ -65,6 +67,7 @@ const safeFileName = (s = "") =>
 	s.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
 
 const downloadTrack = async (track) => {
+	if (!requireAuth("download songs")) return;
 	try {
 		const res = await trackService.getDownloadUrl(track.uuid);
 		const url = res?.data?.downloadUrl;

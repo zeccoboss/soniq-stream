@@ -4,8 +4,42 @@ import { toast } from "@zecco/components/Toast/Toast.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { showModal } from "@zecco/components/Modal/Modal.js";
 import { trackService } from "@zecco/services/api/track.service.js";
+import { playlistService } from "@zecco/services/api/playlist.service.js";
+import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
+import { requireAuth } from "@zecco/utils/require-auth.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
+import { viewNavigate } from "@zecco/utils/view-navigate.js";
+import { openSleepTimerMenu } from "@zecco/utils/sleep-timer.helper.js";
 
 const pendingLikes = new Set();
+const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({
+	"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[char]);
+
+const getHomeTracks = (data) => [
+	...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),
+	...(data.popularRightNow ?? []), ...(data.recentPlays ?? []), ...(data.liked ?? []),
+	...(data.genreRecs ?? []), ...(data.trendingTracks ?? []), ...(data.newThisWeek ?? []),
+];
+
+const downloadHomeTrack = async (track) => {
+	if (!requireAuth("download songs")) return;
+	try {
+		const response = await trackService.getDownloadUrl(track.uuid);
+		const url = response?.data?.downloadUrl;
+		if (!url) throw new Error("No download url");
+		const anchor = document.createElement("a");
+		anchor.href = url;
+		anchor.download = `${track.artist} - ${track.title}`.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
+		anchor.rel = "noopener";
+		document.body.appendChild(anchor);
+		anchor.click();
+		anchor.remove();
+		toast({ message: "Download started", type: "success" });
+	} catch {
+		toast({ message: "Couldn't download this track", type: "error" });
+	}
+};
 
 /**
  * homeEvents — Home page interaction layer
@@ -176,16 +210,68 @@ export const homeEvents = (
 		.querySelectorAll(".home-track-list, .home-pager, .home-hscroll, .home-mob-scroll")
 		.forEach((container) => {
 			container.addEventListener("click", (e) => {
+				const moreButton = e.target.closest("[data-track-more]");
+				if (moreButton) {
+					e.stopPropagation();
+					const track = getHomeTracks(data).find((item) => item.uuid === moreButton.dataset.uuid);
+					if (!track) return;
+					showOptionsMenu(moreButton, {
+						title: track.title,
+						actions: [
+							{ label: "Add to playlist", icon: "bi-music-note-list", onClick: async () => {
+								try {
+									const response = await playlistService.getPicker(track.uuid);
+									const playlists = response?.data ?? [];
+									const createAndAdd = () => showPlaylistModal({ onCreate: async ({ name, description, visibility }) => {
+										const created = await playlistService.create({ name, description, visibility });
+										const playlistUuid = created?.data?.uuid;
+										if (!playlistUuid) return;
+										await playlistService.toggleTrack({ playlistUuid, trackUuid: track.uuid, action: "add" });
+										toast({ message: `Added to "${name}"`, type: "success" });
+									} });
+									if (!playlists.length) return createAndAdd();
+									showOptionsMenu(moreButton, {
+										title: "Add to playlist",
+										actions: [
+											...playlists.map((playlist) => ({
+												label: escapeHtml(playlist.name ?? ""),
+												icon: playlist.hasTrack ? "bi-check-circle-fill" : "bi-plus-circle",
+												onClick: async () => {
+													try {
+														await playlistService.toggleTrack({ playlistUuid: playlist.uuid, trackUuid: track.uuid, action: playlist.hasTrack ? "remove" : "add" });
+														toast({ message: playlist.hasTrack ? `Removed from "${playlist.name}"` : `Added to "${playlist.name}"`, type: "success" });
+													} catch { toast({ message: "Couldn't update that playlist", type: "error" }); }
+												},
+											})),
+											{ label: "New playlist", icon: "bi-plus-lg", onClick: createAndAdd },
+										],
+									});
+								} catch { toast({ message: "Couldn't load your playlists", type: "error" }); }
+							} },
+							{ label: "Share", icon: "bi-share", onClick: async () => {
+								const url = `${location.origin}/?track=${track.uuid}`;
+								try {
+									if (navigator.share) await navigator.share({ title: track.title, text: `${track.title} — ${track.artist}`, url });
+									else { await navigator.clipboard.writeText(url); toast({ message: "Link copied", type: "success" }); }
+									trackService.shareTrack(track.uuid, {}).catch(() => {});
+								} catch (error) {
+									if (error?.name !== "AbortError") toast({ message: "Couldn't share this track", type: "error" });
+								}
+							} },
+							{ label: "Go to Artist", icon: "bi-person-circle", onClick: () => track.user?.uuid && viewNavigate("/profile", { identifier: track.user.uuid }) },
+							{ label: "Download", icon: "bi-download", onClick: () => downloadHomeTrack(track) },
+							{ label: "Sleep timer", icon: "bi-moon-stars", onClick: () => openSleepTimerMenu(moreButton) },
+						],
+					});
+					return;
+				}
 				const likeButton = e.target.closest("[data-track-like]");
 				if (likeButton) {
 					e.stopPropagation();
 					const trackElement = likeButton.closest("[data-uuid]");
 					const uuid = trackElement?.dataset.uuid;
 					if (!uuid) return;
-					if (!store.auth.isLoggedIn) {
-						toast({ message: "Log in to like tracks", type: "info" });
-						return;
-					}
+					if (!requireAuth("like tracks")) return;
 					if (pendingLikes.has(uuid)) return;
 					const pool = [
 						...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),

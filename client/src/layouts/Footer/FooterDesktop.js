@@ -8,7 +8,8 @@ import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
 import { playlistService } from "@zecco/services/api/playlist.service.js";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
-import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
+import { openSleepTimerMenu } from "@zecco/utils/sleep-timer.helper.js";
+import { requireAuth } from "@zecco/utils/require-auth.js";
 
 const formatTime = (seconds) => {
 	if (!seconds || Number.isNaN(seconds) || seconds < 0) return "0:00";
@@ -148,10 +149,7 @@ const FooterDesktop = () => {
 	const toggleLike = async () => {
 		const track = store.player.currentTrack;
 		if (!track?.uuid) return;
-		if (!store.auth?.isLoggedIn) {
-			toast({ message: "Log in to like tracks.", type: "info" });
-			return;
-		}
+		if (!requireAuth("like tracks")) return;
 		if (likeControl?.getAttribute("aria-busy") === "true") return;
 		likeControl?.setAttribute("aria-busy", "true");
 		try {
@@ -230,6 +228,7 @@ const FooterDesktop = () => {
 				} },
 				{ label: "Go to artist", icon: "bi-person-circle", onClick: () => artistUuid && viewNavigate("/profile", { identifier: artistUuid }) },
 				{ label: "Download", icon: "bi-download", onClick: async () => {
+					if (!requireAuth("download songs")) return;
 					try {
 						const response = await trackService.getDownloadUrl(track.uuid);
 						const url = response?.data?.downloadUrl;
@@ -242,7 +241,7 @@ const FooterDesktop = () => {
 						toast({ message: "Download started", type: "success" });
 					} catch { toast({ message: "Couldn't download this track", type: "error" }); }
 				} },
-				{ label: "Sleep timer", icon: "bi-moon-stars", onClick: openSleepTimerSheet },
+				{ label: "Sleep timer", icon: "bi-moon-stars", onClick: () => openSleepTimerMenu(moreActionsButton) },
 			],
 		});
 	});
