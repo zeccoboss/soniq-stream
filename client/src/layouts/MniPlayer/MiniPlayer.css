@@ -95,6 +95,16 @@
 		color: var(--text-1);
 		font-size: 1.4rem;
 		box-shadow: none;
+		transition: color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+	}
+	#app .mini-player-ctrl:hover {
+		background: var(--glass-hover);
+		color: var(--accent);
+	}
+	#app .mini-player-ctrl:active { transform: scale(0.92); }
+	#app .mini-player-ctrl:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	#app .mini-player-progress {
 		width: calc(100% - 24px);

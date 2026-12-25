@@ -49,6 +49,7 @@ class ThemeManager {
 		if (!themeData) return;
 
 		const root = document.documentElement;
+		root.style.colorScheme = themeName.toLowerCase();
 
 		// Update HTML data attribute for scoped styling if needed
 		root.setAttribute("data-theme", themeName.toLowerCase());

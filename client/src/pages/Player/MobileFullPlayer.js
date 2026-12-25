@@ -17,6 +17,10 @@ const MobileFullPlayer = () => {
 				<!-- Ambient background — tinted by track colour via JS -->
 				<div class="mfp-bg" id="mfp-bg"></div>
 
+				<div class="mfp-gesture-handle-area" aria-hidden="true" style="height:24px;flex:0 0 24px;display:grid;place-items:center;touch-action:none">
+					<span style="width:36px;height:4px;border-radius:999px;background:var(--text-3)"></span>
+				</div>
+
 				<!-- Top bar -->
 				<div class="mfp-topbar">
 					<button class="mfp-icon-btn" id="mfp-collapse-btn" aria-label="Collapse player">

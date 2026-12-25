@@ -68,6 +68,11 @@ class AppConfig {
 				"--track-bg": "rgba(255, 255, 255, 0.08)",
 				"--vol-track-bg": "rgba(255, 255, 255, 0.10)",
 				"--vol-fill-bg": "rgba(255, 255, 255, 0.35)",
+				"--skeleton-base": "rgba(255,255,255,0.08)",
+				"--skeleton-shine": "rgba(255,255,255,0.18)",
+				"--error": "rgb(255,74,74)",
+				"--warning": "rgb(255,218,95)",
+				"--success": "rgb(74,222,128)",
 			},
 			Light: {
 				// Base structural colors — bright & clean
@@ -111,6 +116,11 @@ class AppConfig {
 				"--track-bg": "rgba(0, 0, 0, 0.10)",
 				"--vol-track-bg": "rgba(0, 0, 0, 0.10)",
 				"--vol-fill-bg": "rgba(0, 0, 0, 0.25)",
+				"--skeleton-base": "rgba(0,0,0,0.06)",
+				"--skeleton-shine": "rgba(0,0,0,0.12)",
+				"--error": "hsl(0,78%,48%)",
+				"--warning": "hsl(32,95%,38%)",
+				"--success": "hsl(142,70%,30%)",
 			},
 		};
 	}

@@ -763,9 +763,9 @@
 .profile-sk {
 	background: linear-gradient(
 		90deg,
-		var(--glass) 25%,
-		rgba(255, 255, 255, 0.07) 50%,
-		var(--glass) 75%
+		var(--skeleton-base) 25%,
+		var(--skeleton-shine) 50%,
+		var(--skeleton-base) 75%
 	);
 	background-size: 1000px 100%;
 	animation: profile-shimmer 1.4s infinite;

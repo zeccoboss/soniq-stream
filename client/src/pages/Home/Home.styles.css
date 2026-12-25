@@ -500,14 +500,15 @@
 
 /* Grid layout for explore tab */
 .home-genre-grid {
-	display: grid;
-	grid-template-columns: repeat(2, 1fr);
+	display: flex;
+	flex-wrap: nowrap;
 	gap: 8px;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
 }
-@media (min-width: 600px) {
-	.home-genre-grid {
-		grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-	}
+.home-genre-grid::-webkit-scrollbar {
+	display: none;
 }
 
 .home-genre-card {
@@ -547,7 +548,8 @@
 
 /* Genre grid card — taller */
 .home-genre-grid .home-genre-card {
-	width: 100%;
+	flex: 0 0 110px;
+	width: 110px;
 	height: 90px;
 }
 
@@ -1006,8 +1008,10 @@
 	text-overflow: ellipsis;
 }
 .home-track-like {
-	width: 40px;
-	height: 40px;
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
 	flex-shrink: 0;
 	background: transparent;
 	border: 0;

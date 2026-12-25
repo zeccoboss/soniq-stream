@@ -705,23 +705,30 @@ export const playerEvents = (
 		});
 
 	// ── Next / Prev ────────────────────────────────────────────
+	const changeTrack = (direction) => {
+		player().ensureAudioContext();
+		if (direction === "next") player().nextTrack();
+		else player().prevTrack();
+	};
 	root
-		.querySelectorAll("#dfp-next-btn, #mfp-next-btn, .ctrl-next")
+		.querySelectorAll("#dfp-next-btn, .ctrl-next")
 		.forEach((btn) => {
 			btn.addEventListener("click", () => {
 				player().ensureAudioContext();
 				player().nextTrack();
 			});
 		});
+	$("mfp-next-btn")?.addEventListener("click", () => changeTrack("next"));
 
 	root
-		.querySelectorAll("#dfp-prev-btn, #mfp-prev-btn, .ctrl-prev")
+		.querySelectorAll("#dfp-prev-btn, .ctrl-prev")
 		.forEach((btn) => {
 			btn.addEventListener("click", () => {
 				player().ensureAudioContext();
 				player().prevTrack();
 			});
 		});
+	$("mfp-prev-btn")?.addEventListener("click", () => changeTrack("prev"));
 
 	// ── Shuffle / Repeat ───────────────────────────────────────
 	// No manual class toggling here: the store emits an event and the
@@ -903,8 +910,7 @@ export const playerEvents = (
 		togglePlayOrFallback();
 	});
 	$("mfp-queue-next-btn")?.addEventListener("click", () => {
-		player().ensureAudioContext();
-		player().nextTrack();
+		changeTrack("next");
 	});
 
 	$("mfp-queue-current")?.addEventListener("click", (event) => {
@@ -912,36 +918,346 @@ export const playerEvents = (
 		queueView?.classList.remove("active-mfp-view");
 	});
 
-	// ── Mobile swipe-down to collapse ─────────────────────────
+	// ── Mobile player gestures ─────────────────────────────────
 	if (isMobile && !isMini) {
-		let startX = 0;
-		let startY = 0;
-		let ignoreSwipe = false;
-
-		root.addEventListener(
-			"touchstart",
-			(e) => {
-				startX = e.touches[0].clientX;
-				startY = e.touches[0].clientY;
-				// sliders and the queue view own their own gestures
-				ignoreSwipe = !!e.target.closest(
-					".mfp-progress-bar, #mfp-queue-view",
-				);
-			},
-			{ passive: true },
+		const mobilePlayer = root.querySelector(".mobile-full-player");
+		const playerView = root.querySelector("#mfp-player-view");
+		const artwork = root.querySelector(".mfp-artwork");
+		const queueHeaders = root.querySelectorAll(
+			"#mfp-queue-current, .mfp-queue-heading",
 		);
+		const downBindings = [];
+		const activePointerCleanups = new Set();
+		const gestureTimers = new Set();
+		const ignoreControlStart = (target) =>
+			!!target.closest(
+				"button, input, select, textarea, [role='slider'], .mfp-progress-bar, .mfp-volume-bar, .mfp-vol-bar",
+			);
+		const bindPointerDown = (target, handler) => {
+			if (!target) return;
+			target.addEventListener("pointerdown", handler);
+			downBindings.push(() => target.removeEventListener("pointerdown", handler));
+		};
+		const bindPointerFlow = (target, pointerId, onMove, onEnd) => {
+			const move = (event) => {
+				if (event.pointerId === pointerId) onMove(event);
+			};
+			const end = (event) => {
+				if (event.pointerId !== pointerId) return;
+				cleanup();
+				onEnd(event);
+			};
+			const cleanup = () => {
+				target.removeEventListener("pointermove", move);
+				target.removeEventListener("pointerup", end);
+				target.removeEventListener("pointercancel", cancel);
+				activePointerCleanups.delete(cleanup);
+			};
+			const cancel = (event) => end(event);
+			target.addEventListener("pointermove", move);
+			target.addEventListener("pointerup", end);
+			target.addEventListener("pointercancel", cancel);
+			activePointerCleanups.add(cleanup);
+		};
+		const scheduleGestureTimer = (callback, delay) => {
+			const timer = setTimeout(() => {
+				gestureTimers.delete(timer);
+				callback();
+			}, delay);
+			gestureTimers.add(timer);
+		};
 
-		root.addEventListener(
-			"touchend",
-			(e) => {
-				if (ignoreSwipe) return;
-				const dy = e.changedTouches[0].clientY - startY;
-				const dx = e.changedTouches[0].clientX - startX;
-				// clearly downward, not a sideways drag
-				if (dy > 80 && Math.abs(dx) < dy * 0.6) goBack();
-			},
-			{ passive: true },
-		);
+		const beginPlayerDismiss = (event) => {
+			if (
+				event.button !== 0 ||
+				ignoreControlStart(event.target) ||
+				event.target.closest(".mfp-artwork-wrap")
+			) return;
+			const pointerId = event.pointerId;
+			const startY = event.clientY;
+			let lastY = startY;
+			let lastTime = performance.now();
+			let distance = 0;
+			let velocity = 0;
+			event.preventDefault();
+			event.currentTarget.setPointerCapture(pointerId);
+			mobilePlayer.style.transition = "none";
+			bindPointerFlow(event.currentTarget, pointerId, (moveEvent) => {
+				const now = performance.now();
+				distance = Math.max(0, moveEvent.clientY - startY);
+				velocity = (moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
+				lastY = moveEvent.clientY;
+				lastTime = now;
+				mobilePlayer.style.transform = `translateY(${distance}px)`;
+			}, (upEvent) => {
+				const elapsed = Math.max(1, performance.now() - lastTime);
+				const finalDelta = upEvent.clientY - lastY;
+				distance = Math.max(distance, upEvent.clientY - startY);
+				if (finalDelta) velocity = finalDelta / elapsed;
+				if (distance > 120 || (distance > 0 && velocity > 0.65)) {
+					mobilePlayer.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+					mobilePlayer.style.transform = "translateY(100%)";
+					scheduleGestureTimer(goBack, 190);
+					return;
+				}
+				mobilePlayer.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+				mobilePlayer.style.transform = "translateY(0)";
+				scheduleGestureTimer(() => {
+					mobilePlayer.style.removeProperty("transform");
+					mobilePlayer.style.removeProperty("transition");
+				}, 200);
+			});
+		};
+		if (playerView) {
+			playerView.style.touchAction = "none";
+			bindPointerDown(playerView, beginPlayerDismiss);
+		}
+
+		if (artwork) {
+			artwork.style.touchAction = "pan-y";
+			bindPointerDown(artwork, (event) => {
+				if (event.button !== 0 || ignoreControlStart(event.target)) return;
+				const pointerId = event.pointerId;
+				const startX = event.clientX;
+				const startY = event.clientY;
+				let axis = null;
+				let distance = 0;
+				event.currentTarget.setPointerCapture(pointerId);
+				bindPointerFlow(event.currentTarget, pointerId, (moveEvent) => {
+					const dx = moveEvent.clientX - startX;
+					const dy = moveEvent.clientY - startY;
+					if (!axis && Math.hypot(dx, dy) >= 8) {
+						axis = Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
+					}
+					if (axis !== "horizontal") return;
+					distance = dx;
+					artwork.style.transition = "none";
+					artwork.style.transform = `translateX(${dx * 0.35}px)`;
+					artwork.style.opacity = String(1 - Math.min(Math.abs(dx) / 500, 0.2));
+				}, (upEvent) => {
+					if (axis !== "horizontal") return;
+					distance = upEvent.clientX - startX;
+					const shouldChange = Math.abs(distance) >= 60;
+					if (shouldChange) {
+						const direction = distance < 0 ? "next" : "prev";
+						artwork.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+						artwork.style.transform = `translateX(${direction === "next" ? "-" : ""}45vw)`;
+						artwork.style.opacity = "0.65";
+						scheduleGestureTimer(() => {
+							artwork.style.removeProperty("transform");
+							artwork.style.removeProperty("opacity");
+							artwork.style.removeProperty("transition");
+							changeTrack(direction);
+						}, 180);
+						return;
+					}
+					artwork.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+					artwork.style.transform = "translateX(0)";
+					artwork.style.opacity = "1";
+					scheduleGestureTimer(() => {
+						artwork.style.removeProperty("transform");
+						artwork.style.removeProperty("opacity");
+						artwork.style.removeProperty("transition");
+					}, 200);
+				});
+			});
+		}
+
+		const beginQueueDismiss = (event) => {
+			if (event.button !== 0 || ignoreControlStart(event.target)) return;
+			const target = event.currentTarget;
+			const pointerId = event.pointerId;
+			const startY = event.clientY;
+			let lastY = startY;
+			let lastTime = performance.now();
+			let distance = 0;
+			let velocity = 0;
+			event.preventDefault();
+			target.style.touchAction = "none";
+			target.setPointerCapture(pointerId);
+			queueView.style.transition = "none";
+			bindPointerFlow(target, pointerId, (moveEvent) => {
+				const now = performance.now();
+				distance = Math.max(0, moveEvent.clientY - startY);
+				velocity = (moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
+				lastY = moveEvent.clientY;
+				lastTime = now;
+				queueView.style.transform = `translateY(${distance}px)`;
+			}, (upEvent) => {
+				const finalDelta = upEvent.clientY - lastY;
+				distance = Math.max(distance, upEvent.clientY - startY);
+				if (finalDelta) velocity = finalDelta / Math.max(1, performance.now() - lastTime);
+				if (distance > 120 || (distance > 0 && velocity > 0.65)) {
+					queueView.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+					queueView.style.transform = "translateY(100%)";
+					scheduleGestureTimer(() => {
+						queueView.classList.remove("active-mfp-view");
+						queueView.style.removeProperty("transform");
+						queueView.style.removeProperty("transition");
+					}, 190);
+					return;
+				}
+				queueView.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+				queueView.style.transform = "translateY(0)";
+				scheduleGestureTimer(() => {
+					queueView.style.removeProperty("transform");
+					queueView.style.removeProperty("transition");
+				}, 200);
+			});
+		};
+		queueHeaders.forEach((header) => bindPointerDown(header, beginQueueDismiss));
+
+		unsubs.push(() => {
+			downBindings.forEach((remove) => remove());
+			activePointerCleanups.forEach((cleanup) => cleanup());
+			gestureTimers.forEach(clearTimeout);
+			mobilePlayer?.style.removeProperty("transform");
+			mobilePlayer?.style.removeProperty("transition");
+			artwork?.style.removeProperty("transform");
+			artwork?.style.removeProperty("opacity");
+			artwork?.style.removeProperty("transition");
+			queueView?.style.removeProperty("transform");
+			queueView?.style.removeProperty("transition");
+		});
+	}
+
+	// ── Desktop player gestures ────────────────────────────────
+	if (!isMobile && !isMini) {
+		const desktopPlayer = root.querySelector(".desktop-full-player");
+		const main = root.querySelector(".dfp-main");
+		const artwork = root.querySelector(".dfp-artwork");
+		const downBindings = [];
+		const activePointerCleanups = new Set();
+		const gestureTimers = new Set();
+		const ignoreControlStart = (target) =>
+			!!target.closest("button, input, select, textarea, [role='slider']");
+		const bindPointerDown = (target, handler) => {
+			if (!target) return;
+			target.addEventListener("pointerdown", handler);
+			downBindings.push(() => target.removeEventListener("pointerdown", handler));
+		};
+		const bindPointerFlow = (target, pointerId, onMove, onEnd) => {
+			const move = (event) => {
+				if (event.pointerId === pointerId) onMove(event);
+			};
+			const cleanup = () => {
+				target.removeEventListener("pointermove", move);
+				target.removeEventListener("pointerup", end);
+				target.removeEventListener("pointercancel", end);
+				activePointerCleanups.delete(cleanup);
+			};
+			const end = (event) => {
+				if (event.pointerId !== pointerId) return;
+				cleanup();
+				onEnd(event);
+			};
+			target.addEventListener("pointermove", move);
+			target.addEventListener("pointerup", end);
+			target.addEventListener("pointercancel", end);
+			activePointerCleanups.add(cleanup);
+		};
+		const scheduleGestureTimer = (callback, delay) => {
+			const timer = setTimeout(() => {
+				gestureTimers.delete(timer);
+				callback();
+			}, delay);
+			gestureTimers.add(timer);
+		};
+
+		const beginDesktopDismiss = (event) => {
+			if (event.button !== 0 || ignoreControlStart(event.target) || event.target.closest(".dfp-artwork")) return;
+			const target = event.currentTarget;
+			const pointerId = event.pointerId;
+			const startY = event.clientY;
+			let lastY = startY;
+			let lastTime = performance.now();
+			let distance = 0;
+			let velocity = 0;
+			event.preventDefault();
+			target.setPointerCapture(pointerId);
+			desktopPlayer.style.transition = "none";
+			desktopPlayer.style.animation = "none";
+			bindPointerFlow(target, pointerId, (moveEvent) => {
+				const now = performance.now();
+				distance = Math.max(0, moveEvent.clientY - startY);
+				velocity = (moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
+				lastY = moveEvent.clientY;
+				lastTime = now;
+				desktopPlayer.style.transform = `translateY(${distance}px)`;
+			}, (upEvent) => {
+				const finalDelta = upEvent.clientY - lastY;
+				distance = Math.max(distance, upEvent.clientY - startY);
+				if (finalDelta) velocity = finalDelta / Math.max(1, performance.now() - lastTime);
+				desktopPlayer.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+				if (distance > 120 || (distance > 20 && velocity > 0.65)) {
+					desktopPlayer.style.transform = "translateY(100%)";
+					scheduleGestureTimer(goBack, 190);
+				} else {
+					desktopPlayer.style.transform = "translateY(0)";
+					scheduleGestureTimer(() => {
+						desktopPlayer.style.removeProperty("transform");
+						desktopPlayer.style.removeProperty("transition");
+						desktopPlayer.style.removeProperty("animation");
+					}, 200);
+				}
+			});
+		};
+		if (main) {
+			main.style.touchAction = "none";
+			bindPointerDown(main, beginDesktopDismiss);
+		}
+
+		if (artwork) {
+			artwork.style.touchAction = "pan-y";
+			bindPointerDown(artwork, (event) => {
+				if (event.button !== 0 || ignoreControlStart(event.target)) return;
+				const target = event.currentTarget;
+				const pointerId = event.pointerId;
+				const startX = event.clientX;
+				const startY = event.clientY;
+				let axis = null;
+				let distance = 0;
+				target.setPointerCapture(pointerId);
+				bindPointerFlow(target, pointerId, (moveEvent) => {
+					const dx = moveEvent.clientX - startX;
+					const dy = moveEvent.clientY - startY;
+					if (!axis && Math.hypot(dx, dy) >= 8) axis = Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
+					if (axis !== "horizontal") return;
+					distance = dx;
+					artwork.style.transition = "none";
+					artwork.style.transform = `translateX(${dx * 0.35}px)`;
+					artwork.style.opacity = String(1 - Math.min(Math.abs(dx) / 500, 0.2));
+				}, (upEvent) => {
+					if (axis !== "horizontal") return;
+					distance = upEvent.clientX - startX;
+					const direction = distance < 0 ? "next" : "prev";
+					const changed = Math.abs(distance) >= 60;
+					artwork.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+					artwork.style.transform = changed
+						? `translateX(${direction === "next" ? "-" : ""}45vw)`
+						: "translateX(0)";
+					artwork.style.opacity = changed ? "0.65" : "1";
+					scheduleGestureTimer(() => {
+						artwork.style.removeProperty("transform");
+						artwork.style.removeProperty("opacity");
+						artwork.style.removeProperty("transition");
+						if (changed) changeTrack(direction);
+					}, 180);
+				});
+			});
+		}
+
+		unsubs.push(() => {
+			downBindings.forEach((remove) => remove());
+			activePointerCleanups.forEach((cleanup) => cleanup());
+			gestureTimers.forEach(clearTimeout);
+			desktopPlayer?.style.removeProperty("transform");
+			desktopPlayer?.style.removeProperty("transition");
+			desktopPlayer?.style.removeProperty("animation");
+			artwork?.style.removeProperty("transform");
+			artwork?.style.removeProperty("opacity");
+			artwork?.style.removeProperty("transition");
+		});
 	}
 
 	// ── Keyboard shortcuts (full player only) ─────────────────

@@ -675,16 +675,16 @@ a {
 .shimmer-loading {
 	position: relative;
 	overflow: hidden;
-	background-color: rgba(255, 255, 255, 0.1) !important;
+	background-color: var(--skeleton-base) !important;
 }
 
 .shimmer-loading .track-fill,
 .shimmer-loading .progress-fill {
 	background: linear-gradient(
 		90deg,
-		rgba(255, 255, 255, 0.1) 25%,
-		rgba(255, 255, 255, 0.3) 37%,
-		rgba(255, 255, 255, 0.1) 63%
+		var(--skeleton-base) 25%,
+		var(--skeleton-shine) 37%,
+		var(--skeleton-base) 63%
 	) !important;
 	background-size: 400% 100% !important;
 	animation: globalPlayerShimmer 1.4s ease infinite !important;
@@ -932,6 +932,31 @@ a {
 	font-size: 1.15rem;
 	line-height: 1;
 }
+.ctrl,
+.player-like {
+	transition:
+		color 0.16s ease,
+		background 0.16s ease,
+	transform 0.16s ease;
+}
+.ctrl:not(.main):hover,
+.player-like:hover {
+	color: var(--text-1);
+	background: var(--glass-hover);
+}
+.ctrl.main:hover {
+	box-shadow: 0 4px 16px var(--accent-glow);
+}
+.ctrl:active,
+.player-like:active {
+	transform: scale(0.94);
+}
+.ctrl:focus-visible,
+.player-like:focus-visible,
+.mini-player-ctrl:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
 .progress {
 	display: flex;
 	align-items: center;
@@ -987,15 +1012,27 @@ a {
 }
 .vol-track {
 	width: 60px;
+	height: 24px;
+	position: relative;
+	display: flex;
+	align-items: center;
+	background: transparent;
+	border-radius: 2px;
+}
+.vol-track::before {
+	content: "";
+	position: absolute;
+	inset: calc(50% - 1.5px) 0 auto;
 	height: 3px;
 	background: var(--vol-track-bg);
 	border-radius: 2px;
 }
 .vol-fill {
 	width: 65%;
-	height: 100%;
+	height: 3px;
 	background: var(--vol-fill-bg);
 	border-radius: 2px;
+	position: relative;
 }
 /* ══════════════════════════════════════
    SHARED COMPONENTS
@@ -1313,42 +1350,4 @@ a {
 		opacity: 0;
 		transform: translateY(-40px) rotate(-5deg);
 	}
-}
-
-/* ══════════════════════════════════════
-   LIGHT THEME OVERRIDES
-══════════════════════════════════════ */
-[data-theme="light"] {
-	--bg-base: hsl(220, 20%, 96%);
-	--bg-light: rgba(255, 255, 255, 0.55);
-	--bg-dark: rgba(0, 0, 0, 0.05);
-	--bg-gradient: linear-gradient(
-		135deg,
-		hsl(220, 25%, 99%) 0%,
-		hsl(220, 20%, 95%) 50%,
-		hsl(220, 18%, 91%) 100%
-	);
-	--overlay-bg: rgba(255, 255, 255, 0.62);
-	--bg-surface-solid: hsl(220, 30%, 98%);
-
-	--accent: hsl(213, 95%, 52%);
-	--accent-soft: hsla(213, 95%, 52%, 0.12);
-	--accent-glow: hsla(213, 95%, 52%, 0.22);
-
-	--glass: rgba(255, 255, 255, 0.55);
-	--glass-hover: rgba(255, 255, 255, 0.75);
-	--glass-active: rgba(255, 255, 255, 0.85);
-	--glass-border: rgba(255, 255, 255, 0.55);
-	--glass-border-strong: rgba(0, 0, 0, 0.1);
-	--blur: blur(40px) saturate(210%);
-	--glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-	--glass-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.06);
-
-	--text-1: hsl(220, 25%, 10%);
-	--text-2: hsl(220, 15%, 35%);
-	--text-3: hsl(220, 10%, 55%);
-
-	--cover-gradient-start: hsla(220, 28%, 98%, 0.96);
-	--cover-gradient-mid: hsla(220, 22%, 96%, 0.94);
-	--cover-gradient-end: hsla(220, 18%, 93%, 0.9);
 }

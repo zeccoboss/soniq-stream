@@ -1,25 +1,38 @@
+/** biome-ignore-all assist/source/organizeImports: <> */
 import { router } from "@zecco/routes/router.js";
 import { store } from "@zecco/store/index.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { showModal } from "@zecco/components/Modal/Modal.js";
 import { trackService } from "@zecco/services/api/track.service.js";
-import { playlistService } from "@zecco/services/api/playlist.service.js";
-import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
-import { requireAuth } from "@zecco/utils/require-auth.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
-import { viewNavigate } from "@zecco/utils/view-navigate.js";
-import { openSleepTimerMenu } from "@zecco/utils/sleep-timer.helper.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
+import { requireAuth } from "@zecco/utils/require-auth.js";
 
 const pendingLikes = new Set();
-const escapeHtml = (value = "") => String(value).replace(/[&<>"']/g, (char) => ({
-	"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-})[char]);
+const escapeHtml = (value = "") =>
+	String(value).replace(
+		/[&<>"']/g,
+		(char) =>
+			({
+				"&": "&amp;",
+				"<": "&lt;",
+				">": "&gt;",
+				'"': "&quot;",
+				"'": "&#39;",
+			})[char],
+	);
 
 const getHomeTracks = (data) => [
-	...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),
-	...(data.popularRightNow ?? []), ...(data.recentPlays ?? []), ...(data.liked ?? []),
-	...(data.genreRecs ?? []), ...(data.trendingTracks ?? []), ...(data.newThisWeek ?? []),
+	...(data.newUploads ?? []),
+	...(data.trending ?? []),
+	...(data.topTracks ?? []),
+	...(data.popularRightNow ?? []),
+	...(data.recentPlays ?? []),
+	...(data.liked ?? []),
+	...(data.genreRecs ?? []),
+	...(data.trendingTracks ?? []),
+	...(data.newThisWeek ?? []),
 ];
 
 const downloadHomeTrack = async (track) => {
@@ -30,7 +43,10 @@ const downloadHomeTrack = async (track) => {
 		if (!url) throw new Error("No download url");
 		const anchor = document.createElement("a");
 		anchor.href = url;
-		anchor.download = `${track.artist} - ${track.title}`.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
+		anchor.download =
+			`${track.artist} - ${track.title}`
+				.replace(/[\\/:*?"<>|]/g, "")
+				.trim() || "track";
 		anchor.rel = "noopener";
 		document.body.appendChild(anchor);
 		anchor.click();
@@ -40,6 +56,7 @@ const downloadHomeTrack = async (track) => {
 		toast({ message: "Couldn't download this track", type: "error" });
 	}
 };
+
 
 /**
  * homeEvents — Home page interaction layer
@@ -69,31 +86,49 @@ export const homeEvents = (
 			return;
 		}
 		const actions = [
-			{ label: "Profile", icon: "bi-person", onClick: () => router.navigate("/profile") },
-			{ label: "Settings", icon: "bi-gear", onClick: () => router.navigate("/settings") },
+			{
+				label: "Profile",
+				icon: "bi-person",
+				onClick: () => router.navigate("/profile"),
+			},
+			{
+				label: "Settings",
+				icon: "bi-gear",
+				onClick: () => router.navigate("/settings"),
+			},
 		];
 		if (Array.isArray(user.roles) && user.roles.includes("Admin")) {
 			actions.push(
-				{ label: "Admin", icon: "bi-shield-lock", onClick: () => router.navigate("/admin") },
-				{ label: "Dashboard", icon: "bi-speedometer2", onClick: () => router.navigate("/dashboard") },
+				{
+					label: "Admin",
+					icon: "bi-shield-lock",
+					onClick: () => router.navigate("/admin"),
+				},
+				{
+					label: "Dashboard",
+					icon: "bi-speedometer2",
+					onClick: () => router.navigate("/dashboard"),
+				},
 			);
 		}
 		showActionSheet({ title: "Your account", actions });
 	});
-	root.querySelector("#home-mob-notifications")?.addEventListener("click", () => {
-		if (!store.auth.user) {
-			showModal({
-				title: "Sign in to continue",
-				message: "Sign in to view your notifications.",
-				type: "info",
-				icon: "bi-box-arrow-in-right",
-				confirmLabel: "Go to Login",
-				onConfirm: () => router.navigate("/auth/login"),
-			});
-			return;
-		}
-		router.navigate("/notification");
-	});
+	root
+		.querySelector("#home-mob-notifications")
+		?.addEventListener("click", () => {
+			if (!store.auth.user) {
+				showModal({
+					title: "Sign in to continue",
+					message: "Sign in to view your notifications.",
+					type: "info",
+					icon: "bi-box-arrow-in-right",
+					confirmLabel: "Go to Login",
+					onConfirm: () => router.navigate("/auth/login"),
+				});
+				return;
+			}
+			router.navigate("/notification");
+		});
 
 	if (state !== "content") {
 		// Only wire retry on non-content states
@@ -207,61 +242,24 @@ export const homeEvents = (
 	// Delegated on the scroll containers so new content from
 	// genre filtering is also covered without re-attaching
 	root
-		.querySelectorAll(".home-track-list, .home-pager, .home-hscroll, .home-mob-scroll")
+		.querySelectorAll(
+			".home-track-list, .home-pager, .home-hscroll, .home-mob-scroll",
+		)
 		.forEach((container) => {
 			container.addEventListener("click", (e) => {
 				const moreButton = e.target.closest("[data-track-more]");
 				if (moreButton) {
 					e.stopPropagation();
-					const track = getHomeTracks(data).find((item) => item.uuid === moreButton.dataset.uuid);
+					const track = getHomeTracks(data).find(
+						(item) => item.uuid === moreButton.dataset.uuid,
+					);
 					if (!track) return;
 					showOptionsMenu(moreButton, {
 						title: track.title,
-						actions: [
-							{ label: "Add to playlist", icon: "bi-music-note-list", onClick: async () => {
-								try {
-									const response = await playlistService.getPicker(track.uuid);
-									const playlists = response?.data ?? [];
-									const createAndAdd = () => showPlaylistModal({ onCreate: async ({ name, description, visibility }) => {
-										const created = await playlistService.create({ name, description, visibility });
-										const playlistUuid = created?.data?.uuid;
-										if (!playlistUuid) return;
-										await playlistService.toggleTrack({ playlistUuid, trackUuid: track.uuid, action: "add" });
-										toast({ message: `Added to "${name}"`, type: "success" });
-									} });
-									if (!playlists.length) return createAndAdd();
-									showOptionsMenu(moreButton, {
-										title: "Add to playlist",
-										actions: [
-											...playlists.map((playlist) => ({
-												label: escapeHtml(playlist.name ?? ""),
-												icon: playlist.hasTrack ? "bi-check-circle-fill" : "bi-plus-circle",
-												onClick: async () => {
-													try {
-														await playlistService.toggleTrack({ playlistUuid: playlist.uuid, trackUuid: track.uuid, action: playlist.hasTrack ? "remove" : "add" });
-														toast({ message: playlist.hasTrack ? `Removed from "${playlist.name}"` : `Added to "${playlist.name}"`, type: "success" });
-													} catch { toast({ message: "Couldn't update that playlist", type: "error" }); }
-												},
-											})),
-											{ label: "New playlist", icon: "bi-plus-lg", onClick: createAndAdd },
-										],
-									});
-								} catch { toast({ message: "Couldn't load your playlists", type: "error" }); }
-							} },
-							{ label: "Share", icon: "bi-share", onClick: async () => {
-								const url = `${location.origin}/?track=${track.uuid}`;
-								try {
-									if (navigator.share) await navigator.share({ title: track.title, text: `${track.title} — ${track.artist}`, url });
-									else { await navigator.clipboard.writeText(url); toast({ message: "Link copied", type: "success" }); }
-									trackService.shareTrack(track.uuid, {}).catch(() => {});
-								} catch (error) {
-									if (error?.name !== "AbortError") toast({ message: "Couldn't share this track", type: "error" });
-								}
-							} },
-							{ label: "Go to Artist", icon: "bi-person-circle", onClick: () => track.user?.uuid && viewNavigate("/profile", { identifier: track.user.uuid }) },
-							{ label: "Download", icon: "bi-download", onClick: () => downloadHomeTrack(track) },
-							{ label: "Sleep timer", icon: "bi-moon-stars", onClick: () => openSleepTimerMenu(moreButton) },
-						],
+						actions: buildTrackActions(track, {
+							section: "home",
+							anchorEl: moreButton,
+						}),
 					});
 					return;
 				}
@@ -273,36 +271,56 @@ export const homeEvents = (
 					if (!uuid) return;
 					if (!requireAuth("like tracks")) return;
 					if (pendingLikes.has(uuid)) return;
-					const pool = [
-						...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),
-						...(data.popularRightNow ?? []), ...(data.recentPlays ?? []), ...(data.liked ?? []),
-						...(data.genreRecs ?? []), ...(data.trendingTracks ?? []), ...(data.newThisWeek ?? []),
-					];
-					const track = pool.find((item) => item.uuid === uuid);
+					const track = getHomeTracks(data).find(
+						(item) => item.uuid === uuid,
+					);
 					if (!track) return;
 					const setLiked = (liked) => {
 						track.isLiked = liked;
-						root.querySelectorAll(`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => {
-							button.classList.toggle("is-liked", liked);
-							button.setAttribute("aria-pressed", String(liked));
-							const icon = button.querySelector("i");
-							icon?.classList.toggle("bi-heart", !liked);
-							icon?.classList.toggle("bi-heart-fill", liked);
-						});
+						root
+							.querySelectorAll(
+								`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`,
+							)
+							.forEach((button) => {
+								button.classList.toggle("is-liked", liked);
+								button.setAttribute("aria-pressed", String(liked));
+								const icon = button.querySelector("i");
+								icon?.classList.toggle("bi-heart", !liked);
+								icon?.classList.toggle("bi-heart-fill", liked);
+							});
 					};
 					const previous = !!track.isLiked;
 					setLiked(!previous);
 					pendingLikes.add(uuid);
-					root.querySelectorAll(`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = true; });
-					trackService.toggleLike(uuid).then((res) => {
-						if (typeof res?.liked === "boolean") setLiked(res.liked);
-					}).catch(() => {
-						setLiked(previous);
-						toast({ message: "Couldn't update your likes.", type: "error" });
-					}).finally(() => {
-						pendingLikes.delete(uuid);
-						root.querySelectorAll(`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`).forEach((button) => { button.disabled = false; });
-					});
+					root
+						.querySelectorAll(
+							`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`,
+						)
+						.forEach((button) => {
+							button.disabled = true;
+						});
+					trackService
+						.toggleLike(uuid)
+						.then((res) => {
+							if (typeof res?.liked === "boolean") setLiked(res.liked);
+						})
+						.catch(() => {
+							setLiked(previous);
+							toast({
+								message: "Couldn't update your likes.",
+								type: "error",
+							});
+						})
+						.finally(() => {
+							pendingLikes.delete(uuid);
+							root
+								.querySelectorAll(
+									`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`,
+								)
+								.forEach((button) => {
+									button.disabled = false;
+								});
+						});
 					return;
 				}
 				// Track row
@@ -354,7 +372,9 @@ export const homeEvents = (
 		card.addEventListener("click", () => {
 			const genre = card.dataset.genre;
 			if (genre)
-				router.navigate(`/search?q=${encodeURIComponent(genre)}&filter=genres`);
+				router.navigate(
+					`/search?q=${encodeURIComponent(genre)}&filter=genres`,
+				);
 		});
 	});
 
@@ -409,17 +429,7 @@ const handleTrackPlay = (trackUuid, indexHint, data) => {
 	store.player.ensureAudioContext();
 
 	// 1. Build a flat pool from all homepage sections to find the track metadata object
-	const pool = [
-		...(data.newUploads ?? []),
-		...(data.trending ?? []),
-		...(data.topTracks ?? []),
-		...(data.popularRightNow ?? []),
-		...(data.recentPlays ?? []),
-		...(data.liked ?? []),
-		...(data.genreRecs ?? []),
-		...(data.trendingTracks ?? []),
-		...(data.newThisWeek ?? []),
-	];
+	const pool = getHomeTracks(data);
 
 	// 2. Locate the track object explicitly checking the t.uuid field
 	const track = pool.find((t) => t.uuid === trackUuid);
@@ -442,6 +452,11 @@ const handleTrackPlay = (trackUuid, indexHint, data) => {
 			console.error("[homeEvents] Play error:", err);
 			toast({ message: "Couldn't play this track.", type: "error" });
 		});
+	import("@zecco/pages/Player/PlayerPage.js")
+		.then(({ openPlayerOverlay }) => openPlayerOverlay())
+		.catch((err) =>
+			console.error("[homeEvents] Could not open full player:", err),
+		);
 };
 /**
  * Build a queue from the section that contains the given trackUuid.
