@@ -1012,15 +1012,27 @@ a {
 }
 .vol-track {
 	width: 60px;
+	height: 24px;
+	position: relative;
+	display: flex;
+	align-items: center;
+	background: transparent;
+	border-radius: 2px;
+}
+.vol-track::before {
+	content: "";
+	position: absolute;
+	inset: calc(50% - 1.5px) 0 auto;
 	height: 3px;
 	background: var(--vol-track-bg);
 	border-radius: 2px;
 }
 .vol-fill {
 	width: 65%;
-	height: 100%;
+	height: 3px;
 	background: var(--vol-fill-bg);
 	border-radius: 2px;
+	position: relative;
 }
 /* ══════════════════════════════════════
    SHARED COMPONENTS

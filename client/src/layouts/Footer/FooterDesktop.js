@@ -8,7 +8,7 @@ import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
 import { playlistService } from "@zecco/services/api/playlist.service.js";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
-import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
+import { openSleepTimerMenu } from "@zecco/utils/sleep-timer.helper.js";
 
 const formatTime = (seconds) => {
 	if (!seconds || Number.isNaN(seconds) || seconds < 0) return "0:00";
@@ -277,7 +277,7 @@ const FooterDesktop = () => {
 						toast({ message: "Download started", type: "success" });
 					} catch { toast({ message: "Couldn't download this track", type: "error" }); }
 				} },
-				{ label: "Sleep timer", icon: "bi-moon-stars", onClick: openSleepTimerSheet },
+				{ label: "Sleep timer", icon: "bi-moon-stars", onClick: () => openSleepTimerMenu(moreActionsButton) },
 			],
 		});
 	});

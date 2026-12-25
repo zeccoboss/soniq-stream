@@ -1,10 +1,11 @@
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { store } from "@zecco/store/index.js";
 
 const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60];
 
-export const openSleepTimerSheet = () => {
+const getSleepTimerActions = () => {
 	const player = store.player;
 	const actions = SLEEP_MINUTES.map((min) => ({
 		label: `Sleep in ${min} min`,
@@ -35,5 +36,16 @@ export const openSleepTimerSheet = () => {
 		});
 	}
 
-	showActionSheet({ title: "Sleep timer", actions });
+	return actions;
+};
+
+export const openSleepTimerSheet = () => {
+	showActionSheet({ title: "Sleep timer", actions: getSleepTimerActions() });
+};
+
+export const openSleepTimerMenu = (anchorEl) => {
+	showOptionsMenu(anchorEl, {
+		title: "Sleep timer",
+		actions: getSleepTimerActions(),
+	});
 };
