@@ -74,6 +74,14 @@
 		box-shadow: none;
 		background: color-mix(in srgb, var(--glass) 90%, var(--accent) 10%);
 	}
+	#app .mini-player-track-content {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		flex: 1 1 auto;
+		min-width: 0;
+		will-change: transform, opacity;
+	}
 	#app .mini-player .player-thumb {
 		width: 36px;
 		height: 36px;

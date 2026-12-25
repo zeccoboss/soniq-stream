@@ -13,14 +13,16 @@ const MiniPlayer = () => {
       <div class="mini-player-progress">
          <div class="progress-fill" id="m-progress-fill"></div>
       </div>
-      <div class="player-thumb">
-         <figure class="player-thumb-container">
-            <img src="${defaultCover}" alt="Track cover" class="player-thumb-image" id="player-thumb-image" loading="lazy" width="100" height="100"/>
-         </figure>
-      </div>
-      <div class="mini-player-info">
-         <div class="mini-player-title" id="player-title">No track selected</div>
-         <div class="mini-player-artist" id="player-artist">Unknown artist</div>
+      <div class="mini-player-track-content">
+         <div class="player-thumb">
+            <figure class="player-thumb-container">
+               <img src="${defaultCover}" alt="Track cover" class="player-thumb-image" id="player-thumb-image" loading="lazy" width="100" height="100"/>
+            </figure>
+         </div>
+         <div class="mini-player-info">
+            <div class="mini-player-title" id="player-title">No track selected</div>
+            <div class="mini-player-artist" id="player-artist">Unknown artist</div>
+         </div>
       </div>
       <button class="mini-player-ctrl" id="player-ctrl" aria-label="Play/Pause">
          <i class="bi bi-play-fill"></i>
@@ -32,6 +34,7 @@ const MiniPlayer = () => {
 	const titleElement = el.querySelector("#player-title");
 	const artistElement = el.querySelector("#player-artist");
 	const ctrlIcon = el.querySelector("#player-ctrl i");
+	const trackContent = el.querySelector(".mini-player-track-content");
 	let openingPlayer = false;
 	const titleMarquee = createMarquee(titleElement);
 	const artistMarquee = createMarquee(artistElement);
@@ -39,9 +42,11 @@ const MiniPlayer = () => {
 	const progressBarContainer = el.querySelector(".mini-player-progress");
 	const progressFill = el.querySelector("#m-progress-fill");
 	let pointerStart = null;
+	let trackChangeInProgress = false;
+	let animationTimer = null;
 	let suppressNextClick = false;
 	let suppressClickTimer = null;
-	el.style.touchAction = "none";
+	el.style.touchAction = "pan-y";
 
 	let progressAnimationId = null;
 
@@ -148,22 +153,85 @@ const MiniPlayer = () => {
 		} else openFullPlayer();
 	};
 	const onPointerDown = (e) => {
-		if (e.button !== 0 || e.target.closest(".mini-player-ctrl") || !store.player.currentTrack) return;
-		e.preventDefault();
-		pointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+		if (e.button !== 0 || e.target.closest("button, a, input, [role='button']") || !store.player.currentTrack || trackChangeInProgress) return;
+		pointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY, time: performance.now(), lock: null };
 		el.setPointerCapture(e.pointerId);
+	};
+	const onPointerMove = (e) => {
+		if (!pointerStart || pointerStart.id !== e.pointerId || trackChangeInProgress) return;
+		const dx = e.clientX - pointerStart.x;
+		const dy = e.clientY - pointerStart.y;
+		if (!pointerStart.lock && Math.hypot(dx, dy) >= 8) {
+			pointerStart.lock = Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+		}
+		if (pointerStart.lock === "horizontal") {
+			e.preventDefault();
+			trackContent.style.transition = "none";
+			trackContent.style.transform = `translateX(${dx}px)`;
+			trackContent.style.opacity = String(Math.max(0.55, 1 - Math.abs(dx) / 260));
+		}
+	};
+	const resetTrackContent = () => {
+		trackContent.style.transition = "transform 180ms ease, opacity 180ms ease";
+		trackContent.style.transform = "translateX(0)";
+		trackContent.style.opacity = "1";
+		animationTimer = setTimeout(() => { trackContent.style.transition = ""; animationTimer = null; }, 200);
+	};
+	const canChangeTrack = (direction) => {
+		const queue = store.player.queue;
+		const index = store.player.queueIndex;
+		if (direction < 0) return index > 0 || store.player.repeatMode === "all";
+		return index < queue.length - 1 || store.player.repeatMode === "all";
+	};
+	const changeTrack = async (direction) => {
+		if (trackChangeInProgress || !canChangeTrack(direction)) return false;
+		trackChangeInProgress = true;
+		const width = el.clientWidth || 300;
+		trackContent.style.transition = "transform 160ms ease, opacity 160ms ease";
+		trackContent.style.transform = `translateX(${direction * -width}px)`;
+		trackContent.style.opacity = "0.45";
+		await new Promise((resolve) => setTimeout(resolve, 170));
+		try {
+			if (direction < 0) await store.player.prevTrack();
+			else await store.player.nextTrack();
+			trackContent.style.transition = "none";
+			trackContent.style.transform = `translateX(${direction * width}px)`;
+			trackContent.style.opacity = "0.45";
+			requestAnimationFrame(() => {
+				trackContent.style.transition = "transform 220ms ease, opacity 220ms ease";
+				trackContent.style.transform = "translateX(0)";
+				trackContent.style.opacity = "1";
+			});
+			await new Promise((resolve) => setTimeout(resolve, 230));
+		} finally {
+			trackChangeInProgress = false;
+			trackContent.style.transition = "";
+			trackContent.style.transform = "";
+			trackContent.style.opacity = "";
+		}
+		return true;
 	};
 	const onPointerUp = (e) => {
 		if (!pointerStart || pointerStart.id !== e.pointerId) return;
 		const dx = e.clientX - pointerStart.x;
 		const dy = e.clientY - pointerStart.y;
+		const duration = Math.max(1, performance.now() - pointerStart.time);
+		const lock = pointerStart.lock;
 		pointerStart = null;
-		if (dy < -25 && Math.abs(dy) > Math.abs(dx)) {
+		if (lock === "vertical" && dy < -25 && Math.abs(dy) > Math.abs(dx)) {
 			suppressNextClick = true;
 			clearTimeout(suppressClickTimer);
 			suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 400);
 			openFullPlayer();
-		} else if (Math.hypot(dx, dy) <= 10) {
+		} else if (lock === "horizontal") {
+			suppressNextClick = true;
+			clearTimeout(suppressClickTimer);
+			suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 400);
+			const fastFlick = Math.abs(dx) >= 25 && duration < 220;
+			if (Math.abs(dx) >= 60 || fastFlick) {
+				changeTrack(dx < 0 ? 1 : -1).then((changed) => { if (!changed) resetTrackContent(); });
+			} else resetTrackContent();
+		} else if (Math.hypot(dx, dy) < 8) {
 			openFullPlayer();
 		} else {
 			suppressNextClick = true;
@@ -171,17 +239,20 @@ const MiniPlayer = () => {
 			suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 400);
 		}
 	};
-	const onPointerCancel = () => { pointerStart = null; };
+	const onPointerCancel = () => { pointerStart = null; resetTrackContent(); };
 	el.addEventListener("click", onClick);
 	el.addEventListener("pointerdown", onPointerDown);
+	el.addEventListener("pointermove", onPointerMove);
 	el.addEventListener("pointerup", onPointerUp);
 	el.addEventListener("pointercancel", onPointerCancel);
 
 	el.cleanup = () => {
 		stopProgressLoop();
 		clearTimeout(suppressClickTimer);
+		clearTimeout(animationTimer);
 		el.removeEventListener("click", onClick);
 		el.removeEventListener("pointerdown", onPointerDown);
+		el.removeEventListener("pointermove", onPointerMove);
 		el.removeEventListener("pointerup", onPointerUp);
 		el.removeEventListener("pointercancel", onPointerCancel);
 		titleMarquee.destroy();
