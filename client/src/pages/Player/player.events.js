@@ -1,4 +1,5 @@
-/** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <explanation> */
+/** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <> */
+/** biome-ignore-all assist/source/organizeImports: <> */
 import { store } from "@zecco/store/index.js";
 import { router } from "@zecco/routes/router.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
@@ -94,18 +95,24 @@ const shareTrack = async (track) => {
 	const url = `${location.origin}/?track=${track.uuid}`;
 	try {
 		if (navigator.share) {
-			await navigator.share({ title: track.title, text: `${track.title} — ${track.artist}`, url });
+			await navigator.share({
+				title: track.title,
+				text: `${track.title} — ${track.artist}`,
+				url,
+			});
 		} else {
 			await navigator.clipboard.writeText(url);
 			toast({ message: "Link copied", type: "success" });
 		}
 		trackService.shareTrack(track.uuid, {}).catch(() => {});
 	} catch (error) {
-		if (error?.name !== "AbortError") toast({ message: "Couldn't share this track", type: "error" });
+		if (error?.name !== "AbortError")
+			toast({ message: "Couldn't share this track", type: "error" });
 	}
 };
 
-const safeFileName = (value = "") => value.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
+const safeFileName = (value = "") =>
+	value.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
 const downloadTrack = async (track) => {
 	if (!requireAuth("download songs")) return;
 	try {
@@ -129,22 +136,33 @@ const addTrackToPlaylist = async (track) => {
 	try {
 		const response = await playlistService.getPicker(track.uuid);
 		const playlists = response?.data ?? [];
-		const createAndAdd = () => showPlaylistModal({
-			onCreate: async ({ name, description, visibility }) => {
-				const created = await playlistService.create({ name, description, visibility });
-				const playlistUuid = created?.data?.uuid;
-				if (!playlistUuid) return;
-				await playlistService.toggleTrack({ playlistUuid, trackUuid: track.uuid, action: "add" });
-				toast({ message: `Added to "${name}"`, type: "success" });
-			},
-		});
+		const createAndAdd = () =>
+			showPlaylistModal({
+				onCreate: async ({ name, description, visibility }) => {
+					const created = await playlistService.create({
+						name,
+						description,
+						visibility,
+					});
+					const playlistUuid = created?.data?.uuid;
+					if (!playlistUuid) return;
+					await playlistService.toggleTrack({
+						playlistUuid,
+						trackUuid: track.uuid,
+						action: "add",
+					});
+					toast({ message: `Added to "${name}"`, type: "success" });
+				},
+			});
 
 		showActionSheet({
 			title: "Add to playlist",
 			actions: [
 				...playlists.map((playlist) => ({
 					label: escapeHtml(playlist.name),
-					icon: playlist.hasTrack ? "bi-check-circle-fill" : "bi-plus-circle",
+					icon: playlist.hasTrack
+						? "bi-check-circle-fill"
+						: "bi-plus-circle",
 					onClick: async () => {
 						try {
 							await playlistService.toggleTrack({
@@ -152,13 +170,25 @@ const addTrackToPlaylist = async (track) => {
 								trackUuid: track.uuid,
 								action: playlist.hasTrack ? "remove" : "add",
 							});
-							toast({ message: playlist.hasTrack ? `Removed from "${playlist.name}"` : `Added to "${playlist.name}"`, type: "success" });
+							toast({
+								message: playlist.hasTrack
+									? `Removed from "${playlist.name}"`
+									: `Added to "${playlist.name}"`,
+								type: "success",
+							});
 						} catch {
-							toast({ message: "Couldn't update that playlist", type: "error" });
+							toast({
+								message: "Couldn't update that playlist",
+								type: "error",
+							});
 						}
 					},
 				})),
-				{ label: "New playlist", icon: "bi-plus-lg", onClick: createAndAdd },
+				{
+					label: "New playlist",
+					icon: "bi-plus-lg",
+					onClick: createAndAdd,
+				},
 			],
 		});
 	} catch {
@@ -291,6 +321,22 @@ export const playerEvents = (
 		if (!track) return;
 
 		const cover = trackCover(track);
+		const ambientLayers = [$("dfp-ambient-a"), $("dfp-ambient-b")].filter(
+			Boolean,
+		);
+		if (ambientLayers.length) {
+			const active = ambientLayers.find((layer) =>
+				layer.classList.contains("is-active"),
+			);
+			const next =
+				ambientLayers.find((layer) => layer !== active) ?? ambientLayers[0];
+			const imageUrl = `url("${String(cover).replace(/["\\\n\r]/g, "\\$&")}")`;
+			if (next.style.backgroundImage !== imageUrl) {
+				next.style.backgroundImage = imageUrl;
+				next.classList.add("is-active");
+				active?.classList.remove("is-active");
+			}
+		}
 		root.querySelectorAll(ARTWORK_IMG_SELECTOR).forEach((img) => {
 			if (img.getAttribute("src") !== cover) img.src = cover;
 			img.style.display = "block";
@@ -340,13 +386,19 @@ export const playerEvents = (
 	};
 
 	const renderLikeState = (track = player().currentTrack) => {
-		const liked = track ? (likedState.has(track.uuid) ? likedState.get(track.uuid) : Boolean(track.isLiked)) : false;
-		root.querySelectorAll("#dfp-like-btn, #mfp-like-btn, .player-like").forEach((button) => {
-			button.classList.toggle("liked", liked);
-			button.setAttribute("aria-pressed", String(liked));
-			const icon = button.querySelector("i");
-			if (icon) icon.className = `bi bi-heart${liked ? "-fill" : ""}`;
-		});
+		const liked = track
+			? likedState.has(track.uuid)
+				? likedState.get(track.uuid)
+				: Boolean(track.isLiked)
+			: false;
+		root
+			.querySelectorAll("#dfp-like-btn, #mfp-like-btn, .player-like")
+			.forEach((button) => {
+				button.classList.toggle("liked", liked);
+				button.setAttribute("aria-pressed", String(liked));
+				const icon = button.querySelector("i");
+				if (icon) icon.className = `bi bi-heart${liked ? "-fill" : ""}`;
+			});
 	};
 	const likedState = new Map();
 
@@ -361,14 +413,19 @@ export const playerEvents = (
 			likedState.set(track.uuid, Boolean(result?.liked));
 			renderLikeState(track);
 		} catch (error) {
-			toast({ message: error?.message || "Couldn't update your likes.", type: "error" });
+			toast({
+				message: error?.message || "Couldn't update your likes.",
+				type: "error",
+			});
 		} finally {
 			if (button) button.disabled = false;
 		}
 	};
 
 	root.addEventListener("click", (event) => {
-		const likeButton = event.target.closest("#dfp-like-btn, #mfp-like-btn, .player-like");
+		const likeButton = event.target.closest(
+			"#dfp-like-btn, #mfp-like-btn, .player-like",
+		);
 		if (!likeButton || !root.contains(likeButton)) return;
 		event.stopPropagation();
 		toggleCurrentTrackLike(likeButton);
@@ -382,7 +439,9 @@ export const playerEvents = (
 		const state = isLoading ? "loading" : isPlaying ? "playing" : "paused";
 
 		root
-			.querySelectorAll("#dfp-play-btn, #mfp-play-btn, #mfp-queue-play-btn, .ctrl.main")
+			.querySelectorAll(
+				"#dfp-play-btn, #mfp-play-btn, #mfp-queue-play-btn, .ctrl.main",
+			)
 			.forEach((btn) => {
 				if (btn.dataset.state === state) return;
 				btn.dataset.state = state;
@@ -454,6 +513,34 @@ export const playerEvents = (
 	const queueListEl = isMini
 		? null
 		: ($("dfp-queue-list") ?? $("mfp-queue-list"));
+	const queueActionRoot = queueListEl?.closest("#dfp-queue, #mfp-queue-view") ?? queueListEl;
+	const queueWindowSize = 50;
+	let renderedQueueCount = queueWindowSize;
+	let lastQueueSource = null;
+	let lastQueueSignature = null;
+	let lastCurrentKey = null;
+
+	const renderQueueItem = (track, i, prefix, currentIndex, hasTrack) => {
+		const state = hasTrack && i === currentIndex ? "is-current" : i < currentIndex ? "is-played" : "";
+		const duration = Number(track.duration ?? track.durationSeconds ?? 0);
+		const moreButton = `<button class="${prefix}-qi-more" aria-label="More actions for ${escapeHtml(track.title ?? "track")}"><i class="bi bi-three-dots"></i></button>`;
+		const trailing = prefix === "dfp"
+			? `<span class="dfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}`
+			: `<span class="mfp-qi-trailing"><span class="mfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}</span>`;
+		return `<div class="${prefix}-queue-item ${state}" data-index="${i}" data-uuid="${escapeHtml(track.uuid)}"${state === "is-current" ? ' aria-current="true"' : ""}>
+			${prefix === "dfp" ? `<span class="dfp-qi-index" aria-hidden="true"><span>${i + 1}</span><i class="bi bi-play-fill"></i></span>` : ""}
+			<div class="${prefix}-qi-cover"><img src="${escapeHtml(trackCover(track))}" alt="" onerror="this.style.display='none'" />
+				${prefix === "dfp" && state === "is-current" ? `<div class="dfp-eq" aria-hidden="true"><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div></div>` : ""}
+				${prefix === "mfp" && state === "is-current" ? `<div class="mfp-eq" aria-hidden="true"><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div></div>` : ""}
+			</div>
+			<div class="${prefix}-qi-info"><div class="${prefix}-qi-title">${escapeHtml(track.title ?? "—")}</div><div class="${prefix}-qi-artist">${escapeHtml(track.artist ?? "—")}</div></div>
+			${trailing}</div>`;
+	};
+	const renderQueueMoreButton = (unrenderedCount) => {
+		if (unrenderedCount <= 0) return "";
+		const nextCount = Math.min(queueWindowSize, unrenderedCount);
+		return `<button class="dfp-queue-more" type="button">Show ${nextCount} more · ${Math.max(0, unrenderedCount - nextCount)} left</button>`;
+	};
 
 	const updateQueuePanel = ({
 		preserveScroll = false,
@@ -469,14 +556,38 @@ export const playerEvents = (
 		const index = player().queueIndex ?? 0;
 		const hasTrack = !!player().currentTrack;
 		const upcomingCount = Math.max(0, queue.length - index - 1);
+		const current = player().currentTrack;
+		const source = player().queueSource;
+		const queueSignature = queue.map((track) => track.uuid).join("\u001f");
+		const currentKey = `${current?.uuid ?? ""}:${index}`;
+		const resetWindow = source !== lastQueueSource || queueSignature !== lastQueueSignature || currentKey !== lastCurrentKey;
+		if (resetWindow) renderedQueueCount = queueWindowSize;
+		lastQueueSource = source;
+		lastQueueSignature = queueSignature;
+		lastCurrentKey = currentKey;
 
+		const count = prefix === "dfp" ? upcomingCount : queue.length;
 		setText(
 			$("dfp-queue-count"),
+			`${count} track${count === 1 ? "" : "s"}`,
+		);
+		setText($("dfp-queue-source"), source);
+		setText(
+			$("mfp-queue-count"),
 			`${queue.length} track${queue.length === 1 ? "" : "s"}`,
 		);
-		setText($("mfp-queue-count"), `${queue.length} track${queue.length === 1 ? "" : "s"}`);
-		if (prefix === "mfp") setText($("mfp-queue-source"), player().queueSource);
-		const current = player().currentTrack;
+		if (prefix === "mfp")
+			setText($("mfp-queue-source"), source);
+		const desktopCurrentRow = $("dfp-queue")?.querySelector(".dfp-now-playing");
+		if (desktopCurrentRow) {
+			desktopCurrentRow.hidden = !current;
+			if (current) {
+				desktopCurrentRow.dataset.index = String(index);
+				desktopCurrentRow.dataset.uuid = current.uuid ?? "";
+				const duration = Number(current.duration ?? current.durationSeconds ?? 0);
+				setText($("dfp-queue-now-duration"), duration ? formatTime(duration) : "--:--");
+			}
+		}
 		const currentCover = $("mfp-queue-now-img");
 		if (currentCover && current) currentCover.src = trackCover(current);
 		setText($("mfp-queue-now-title"), current?.title ?? "—");
@@ -484,47 +595,17 @@ export const playerEvents = (
 
 		const previousScroll = queueListEl.scrollTop;
 
-		const label = "";
+		const totalRows = prefix === "dfp" ? upcomingCount : queue.length;
+		const rowStart = prefix === "dfp" ? index + 1 : 0;
+		const visibleCount = Math.min(renderedQueueCount, totalRows);
+		const rows = queue.slice(rowStart, rowStart + visibleCount)
+			.map((track, offset) => renderQueueItem(track, rowStart + offset, prefix, index, hasTrack))
+			.join("");
+		const body = totalRows
+			? `${rows}${renderQueueMoreButton(totalRows - visibleCount)}`
+			: `<div class="${prefix}-queue-empty"><i class="bi bi-music-note-list"></i><span>Nothing up next</span></div>`;
 
-		// The WHOLE queue, always in the same order. Next / Prev only move
-		// the highlight, so rows never appear, vanish or jump around.
-		const body = queue.length
-			? queue
-					.map((track, i) => {
-						const state =
-							hasTrack && i === index
-								? "is-current"
-								: i < index
-									? "is-played"
-									: "";
-						const duration = Number(track.duration ?? track.durationSeconds ?? 0);
-						const moreButton = `<button class="${prefix}-qi-more" aria-label="More actions for ${escapeHtml(track.title ?? "track")}"><i class="bi bi-three-dots"></i></button>`;
-						const trailing = prefix === "dfp"
-							? `<span class="dfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}`
-							: `<span class="mfp-qi-trailing"><span class="mfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}</span>`;
-						return `
-				<div class="${prefix}-queue-item ${state}" data-index="${i}" data-uuid="${escapeHtml(track.uuid)}"${
-					state === "is-current" ? ' aria-current="true"' : ""
-				}>
-					<div class="${prefix}-qi-cover">
-						<img src="${escapeHtml(trackCover(track))}" alt="" onerror="this.style.display='none'" />
-						${prefix === "dfp" && state === "is-current" ? `<div class="dfp-eq" aria-hidden="true"><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div></div>` : ""}
-						${prefix === "mfp" && state === "is-current" ? `<div class="mfp-eq" aria-hidden="true"><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div></div>` : ""}
-					</div>
-					<div class="${prefix}-qi-info">
-						<div class="${prefix}-qi-title">${escapeHtml(track.title ?? "—")}</div>
-						<div class="${prefix}-qi-artist">${escapeHtml(track.artist ?? "—")}</div>
-					</div>
-					${trailing}
-				</div>`;
-					})
-					.join("")
-				: `<div class="${prefix}-queue-empty">
-					<i class="bi bi-music-note-list"></i>
-					<span>${prefix === "mfp" ? "Nothing up next" : "Queue is empty"}</span>
-				</div>`;
-
-		queueListEl.innerHTML = label + body;
+		queueListEl.innerHTML = body;
 
 		if (scrollToCurrent) {
 			const row = queueListEl.querySelector(".is-current");
@@ -538,15 +619,33 @@ export const playerEvents = (
 					rowTop - queueListEl.clientHeight / 3,
 				);
 			}
-		} else if (preserveScroll) {
+		} else if (preserveScroll && !resetWindow) {
 			queueListEl.scrollTop = previousScroll;
 		}
 	};
 
 	// One delegated listener instead of one per row per render.
-	queueListEl?.addEventListener("click", (e) => {
+	queueActionRoot?.addEventListener("click", (e) => {
+		const moreRowsButton = e.target.closest(".dfp-queue-more");
+		if (moreRowsButton && queueListEl?.contains(moreRowsButton)) {
+			const prefix = queueListEl.id.startsWith("mfp") ? "mfp" : "dfp";
+			const queue = player().queue;
+			const currentIndex = player().queueIndex ?? 0;
+			const totalRows = prefix === "dfp" ? Math.max(0, queue.length - currentIndex - 1) : queue.length;
+			const currentCount = Math.min(renderedQueueCount, totalRows);
+			const rowStart = prefix === "dfp" ? currentIndex + 1 : 0;
+			const nextCount = Math.min(queueWindowSize, totalRows - currentCount);
+			if (!nextCount) return;
+			renderedQueueCount += nextCount;
+			moreRowsButton.remove();
+			const html = queue.slice(rowStart + currentCount, rowStart + currentCount + nextCount)
+				.map((track, offset) => renderQueueItem(track, rowStart + currentCount + offset, prefix, currentIndex, !!player().currentTrack))
+				.join("");
+			queueListEl.insertAdjacentHTML("beforeend", `${html}${renderQueueMoreButton(totalRows - renderedQueueCount)}`);
+			return;
+		}
 		const item = e.target.closest("[data-uuid]");
-		if (!item || !queueListEl.contains(item)) return;
+		if (!item || !queueActionRoot.contains(item)) return;
 		const moreButton = e.target.closest(".dfp-qi-more, .mfp-qi-more");
 		if (moreButton) {
 			e.stopPropagation();
@@ -556,10 +655,28 @@ export const playerEvents = (
 			showOptionsMenu(moreButton, {
 				title: escapeHtml(track.title || "Track options"),
 				actions: [
-					{ label: "Add to playlist", icon: "bi-music-note-list", onClick: () => addTrackToPlaylist(track) },
-					{ label: "Share", icon: "bi-share", onClick: () => shareTrack(track) },
-					{ label: "Go to artist", icon: "bi-person-circle", onClick: () => artistUuid && viewNavigate("/profile", { identifier: artistUuid }) },
-					{ label: "Download", icon: "bi-download", onClick: () => downloadTrack(track) },
+					{
+						label: "Add to playlist",
+						icon: "bi-music-note-list",
+						onClick: () => addTrackToPlaylist(track),
+					},
+					{
+						label: "Share",
+						icon: "bi-share",
+						onClick: () => shareTrack(track),
+					},
+					{
+						label: "Go to artist",
+						icon: "bi-person-circle",
+						onClick: () =>
+							artistUuid &&
+							viewNavigate("/profile", { identifier: artistUuid }),
+					},
+					{
+						label: "Download",
+						icon: "bi-download",
+						onClick: () => downloadTrack(track),
+					},
 				],
 			});
 			return;
@@ -584,13 +701,12 @@ export const playerEvents = (
 		const play = queueListEl.id.startsWith("mfp")
 			? player().playAt(Number(item.dataset.index))
 			: player().playByUuid(item.dataset.uuid);
-		play
-			.catch(() => {
-				notifyOnce("change-error", {
-					message: "Error changing tracks",
-					type: "error",
-				});
+		play.catch(() => {
+			notifyOnce("change-error", {
+				message: "Error changing tracks",
+				type: "error",
 			});
+		});
 	});
 
 	// ── Store event subscriptions ──────────────────────────────
@@ -700,7 +816,9 @@ export const playerEvents = (
 
 	// ── Play / Pause ───────────────────────────────────────────
 	root
-		.querySelectorAll("#dfp-play-btn, #mfp-play-btn, #mfp-queue-play-btn, .ctrl.main")
+		.querySelectorAll(
+			"#dfp-play-btn, #mfp-play-btn, #mfp-queue-play-btn, .ctrl.main",
+		)
 		.forEach((btn) => {
 			btn.addEventListener("click", togglePlayOrFallback);
 		});
@@ -711,24 +829,20 @@ export const playerEvents = (
 		if (direction === "next") player().nextTrack();
 		else player().prevTrack();
 	};
-	root
-		.querySelectorAll("#dfp-next-btn, .ctrl-next")
-		.forEach((btn) => {
-			btn.addEventListener("click", () => {
-				player().ensureAudioContext();
-				player().nextTrack();
-			});
+	root.querySelectorAll("#dfp-next-btn, .ctrl-next").forEach((btn) => {
+		btn.addEventListener("click", () => {
+			player().ensureAudioContext();
+			player().nextTrack();
 		});
+	});
 	$("mfp-next-btn")?.addEventListener("click", () => changeTrack("next"));
 
-	root
-		.querySelectorAll("#dfp-prev-btn, .ctrl-prev")
-		.forEach((btn) => {
-			btn.addEventListener("click", () => {
-				player().ensureAudioContext();
-				player().prevTrack();
-			});
+	root.querySelectorAll("#dfp-prev-btn, .ctrl-prev").forEach((btn) => {
+		btn.addEventListener("click", () => {
+			player().ensureAudioContext();
+			player().prevTrack();
 		});
+	});
 	$("mfp-prev-btn")?.addEventListener("click", () => changeTrack("prev"));
 
 	// ── Shuffle / Repeat ───────────────────────────────────────
@@ -835,17 +949,17 @@ export const playerEvents = (
 	}
 
 	// ── Mute toggle ────────────────────────────────────────────
-	root
-		.querySelectorAll(".vol-icon, .dfp-vol-icon")
-		.forEach((icon) => {
-			icon.addEventListener("click", () => player().toggleMute());
-		});
+	root.querySelectorAll(".vol-icon, .dfp-vol-icon").forEach((icon) => {
+		icon.addEventListener("click", () => player().toggleMute());
+	});
 
 	// ── Mini player → full player ──────────────────────────────
 	if (isMini) {
 		const openFullPlayer = () => {
 			if (player().currentTrack) {
-				import("@zecco/pages/Player/PlayerPage.js").then(({ openPlayerOverlay }) => openPlayerOverlay());
+				import("@zecco/pages/Player/PlayerPage.js").then(
+					({ openPlayerOverlay }) => openPlayerOverlay(),
+				);
 			}
 		};
 		const mobileMiniPlayer = root.closest("#mini-player");
@@ -884,17 +998,40 @@ export const playerEvents = (
 		if (!track?.uuid) return;
 		const artistUuid = track.user?.uuid ?? track.artistUuid;
 		const sleepRemaining = player().sleepTimeRemaining;
-		const sleepLabel = sleepRemaining > 0
-			? `Sleep timer · ${Math.ceil(sleepRemaining / 60000)} min left`
-			: "Sleep timer";
+		const sleepLabel =
+			sleepRemaining > 0
+				? `Sleep timer · ${Math.ceil(sleepRemaining / 60000)} min left`
+				: "Sleep timer";
 		showOptionsMenu(mobileMoreButton, {
 			title: escapeHtml(track.title || "Track options"),
 			actions: [
-				{ label: "Add to playlist", icon: "bi-music-note-list", onClick: () => addTrackToPlaylist(track) },
-				{ label: "Share", icon: "bi-share", onClick: () => shareTrack(track) },
-				{ label: "Go to artist", icon: "bi-person-circle", onClick: () => artistUuid && viewNavigate("/profile", { identifier: artistUuid }) },
-				{ label: "Download", icon: "bi-download", onClick: () => downloadTrack(track) },
-				{ label: sleepLabel, icon: "bi-moon-stars", onClick: openSleepTimerSheet },
+				{
+					label: "Add to playlist",
+					icon: "bi-music-note-list",
+					onClick: () => addTrackToPlaylist(track),
+				},
+				{
+					label: "Share",
+					icon: "bi-share",
+					onClick: () => shareTrack(track),
+				},
+				{
+					label: "Go to artist",
+					icon: "bi-person-circle",
+					onClick: () =>
+						artistUuid &&
+						viewNavigate("/profile", { identifier: artistUuid }),
+				},
+				{
+					label: "Download",
+					icon: "bi-download",
+					onClick: () => downloadTrack(track),
+				},
+				{
+					label: sleepLabel,
+					icon: "bi-moon-stars",
+					onClick: openSleepTimerSheet,
+				},
 			],
 		});
 	});
@@ -941,7 +1078,9 @@ export const playerEvents = (
 		const bindPointerDown = (target, handler) => {
 			if (!target) return;
 			target.addEventListener("pointerdown", handler);
-			downBindings.push(() => target.removeEventListener("pointerdown", handler));
+			downBindings.push(() =>
+				target.removeEventListener("pointerdown", handler),
+			);
 		};
 		const bindPointerFlow = (target, pointerId, onMove, onEnd) => {
 			const move = (event) => {
@@ -977,7 +1116,8 @@ export const playerEvents = (
 				event.button !== 0 ||
 				ignoreControlStart(event.target) ||
 				event.target.closest(".mfp-artwork-wrap")
-			) return;
+			)
+				return;
 			const pointerId = event.pointerId;
 			const startY = event.clientY;
 			let lastY = startY;
@@ -987,31 +1127,39 @@ export const playerEvents = (
 			event.preventDefault();
 			event.currentTarget.setPointerCapture(pointerId);
 			mobilePlayer.style.transition = "none";
-			bindPointerFlow(event.currentTarget, pointerId, (moveEvent) => {
-				const now = performance.now();
-				distance = Math.max(0, moveEvent.clientY - startY);
-				velocity = (moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
-				lastY = moveEvent.clientY;
-				lastTime = now;
-				mobilePlayer.style.transform = `translateY(${distance}px)`;
-			}, (upEvent) => {
-				const elapsed = Math.max(1, performance.now() - lastTime);
-				const finalDelta = upEvent.clientY - lastY;
-				distance = Math.max(distance, upEvent.clientY - startY);
-				if (finalDelta) velocity = finalDelta / elapsed;
-				if (distance > 120 || (distance > 0 && velocity > 0.65)) {
-					mobilePlayer.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
-					mobilePlayer.style.transform = "translateY(100%)";
-					scheduleGestureTimer(goBack, 190);
-					return;
-				}
-				mobilePlayer.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
-				mobilePlayer.style.transform = "translateY(0)";
-				scheduleGestureTimer(() => {
-					mobilePlayer.style.removeProperty("transform");
-					mobilePlayer.style.removeProperty("transition");
-				}, 200);
-			});
+			bindPointerFlow(
+				event.currentTarget,
+				pointerId,
+				(moveEvent) => {
+					const now = performance.now();
+					distance = Math.max(0, moveEvent.clientY - startY);
+					velocity =
+						(moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
+					lastY = moveEvent.clientY;
+					lastTime = now;
+					mobilePlayer.style.transform = `translateY(${distance}px)`;
+				},
+				(upEvent) => {
+					const elapsed = Math.max(1, performance.now() - lastTime);
+					const finalDelta = upEvent.clientY - lastY;
+					distance = Math.max(distance, upEvent.clientY - startY);
+					if (finalDelta) velocity = finalDelta / elapsed;
+					if (distance > 120 || (distance > 0 && velocity > 0.65)) {
+						mobilePlayer.style.transition =
+							"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+						mobilePlayer.style.transform = "translateY(100%)";
+						scheduleGestureTimer(goBack, 190);
+						return;
+					}
+					mobilePlayer.style.transition =
+						"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+					mobilePlayer.style.transform = "translateY(0)";
+					scheduleGestureTimer(() => {
+						mobilePlayer.style.removeProperty("transform");
+						mobilePlayer.style.removeProperty("transition");
+					}, 200);
+				},
+			);
 		};
 		if (playerView) {
 			playerView.style.touchAction = "none";
@@ -1028,43 +1176,53 @@ export const playerEvents = (
 				let axis = null;
 				let distance = 0;
 				event.currentTarget.setPointerCapture(pointerId);
-				bindPointerFlow(event.currentTarget, pointerId, (moveEvent) => {
-					const dx = moveEvent.clientX - startX;
-					const dy = moveEvent.clientY - startY;
-					if (!axis && Math.hypot(dx, dy) >= 8) {
-						axis = Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
-					}
-					if (axis !== "horizontal") return;
-					distance = dx;
-					artwork.style.transition = "none";
-					artwork.style.transform = `translateX(${dx * 0.35}px)`;
-					artwork.style.opacity = String(1 - Math.min(Math.abs(dx) / 500, 0.2));
-				}, (upEvent) => {
-					if (axis !== "horizontal") return;
-					distance = upEvent.clientX - startX;
-					const shouldChange = Math.abs(distance) >= 60;
-					if (shouldChange) {
-						const direction = distance < 0 ? "next" : "prev";
-						artwork.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
-						artwork.style.transform = `translateX(${direction === "next" ? "-" : ""}45vw)`;
-						artwork.style.opacity = "0.65";
+				bindPointerFlow(
+					event.currentTarget,
+					pointerId,
+					(moveEvent) => {
+						const dx = moveEvent.clientX - startX;
+						const dy = moveEvent.clientY - startY;
+						if (!axis && Math.hypot(dx, dy) >= 8) {
+							axis =
+								Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
+						}
+						if (axis !== "horizontal") return;
+						distance = dx;
+						artwork.style.transition = "none";
+						artwork.style.transform = `translateX(${dx * 0.35}px)`;
+						artwork.style.opacity = String(
+							1 - Math.min(Math.abs(dx) / 500, 0.2),
+						);
+					},
+					(upEvent) => {
+						if (axis !== "horizontal") return;
+						distance = upEvent.clientX - startX;
+						const shouldChange = Math.abs(distance) >= 60;
+						if (shouldChange) {
+							const direction = distance < 0 ? "next" : "prev";
+							artwork.style.transition =
+								"transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+							artwork.style.transform = `translateX(${direction === "next" ? "-" : ""}45vw)`;
+							artwork.style.opacity = "0.65";
+							scheduleGestureTimer(() => {
+								artwork.style.removeProperty("transform");
+								artwork.style.removeProperty("opacity");
+								artwork.style.removeProperty("transition");
+								changeTrack(direction);
+							}, 180);
+							return;
+						}
+						artwork.style.transition =
+							"transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+						artwork.style.transform = "translateX(0)";
+						artwork.style.opacity = "1";
 						scheduleGestureTimer(() => {
 							artwork.style.removeProperty("transform");
 							artwork.style.removeProperty("opacity");
 							artwork.style.removeProperty("transition");
-							changeTrack(direction);
-						}, 180);
-						return;
-					}
-					artwork.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
-					artwork.style.transform = "translateX(0)";
-					artwork.style.opacity = "1";
-					scheduleGestureTimer(() => {
-						artwork.style.removeProperty("transform");
-						artwork.style.removeProperty("opacity");
-						artwork.style.removeProperty("transition");
-					}, 200);
-				});
+						}, 200);
+					},
+				);
 			});
 		}
 
@@ -1081,36 +1239,48 @@ export const playerEvents = (
 			target.style.touchAction = "none";
 			target.setPointerCapture(pointerId);
 			queueView.style.transition = "none";
-			bindPointerFlow(target, pointerId, (moveEvent) => {
-				const now = performance.now();
-				distance = Math.max(0, moveEvent.clientY - startY);
-				velocity = (moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
-				lastY = moveEvent.clientY;
-				lastTime = now;
-				queueView.style.transform = `translateY(${distance}px)`;
-			}, (upEvent) => {
-				const finalDelta = upEvent.clientY - lastY;
-				distance = Math.max(distance, upEvent.clientY - startY);
-				if (finalDelta) velocity = finalDelta / Math.max(1, performance.now() - lastTime);
-				if (distance > 120 || (distance > 0 && velocity > 0.65)) {
-					queueView.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
-					queueView.style.transform = "translateY(100%)";
+			bindPointerFlow(
+				target,
+				pointerId,
+				(moveEvent) => {
+					const now = performance.now();
+					distance = Math.max(0, moveEvent.clientY - startY);
+					velocity =
+						(moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
+					lastY = moveEvent.clientY;
+					lastTime = now;
+					queueView.style.transform = `translateY(${distance}px)`;
+				},
+				(upEvent) => {
+					const finalDelta = upEvent.clientY - lastY;
+					distance = Math.max(distance, upEvent.clientY - startY);
+					if (finalDelta)
+						velocity =
+							finalDelta / Math.max(1, performance.now() - lastTime);
+					if (distance > 120 || (distance > 0 && velocity > 0.65)) {
+						queueView.style.transition =
+							"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+						queueView.style.transform = "translateY(100%)";
+						scheduleGestureTimer(() => {
+							queueView.classList.remove("active-mfp-view");
+							queueView.style.removeProperty("transform");
+							queueView.style.removeProperty("transition");
+						}, 190);
+						return;
+					}
+					queueView.style.transition =
+						"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+					queueView.style.transform = "translateY(0)";
 					scheduleGestureTimer(() => {
-						queueView.classList.remove("active-mfp-view");
 						queueView.style.removeProperty("transform");
 						queueView.style.removeProperty("transition");
-					}, 190);
-					return;
-				}
-				queueView.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
-				queueView.style.transform = "translateY(0)";
-				scheduleGestureTimer(() => {
-					queueView.style.removeProperty("transform");
-					queueView.style.removeProperty("transition");
-				}, 200);
-			});
+					}, 200);
+				},
+			);
 		};
-		queueHeaders.forEach((header) => bindPointerDown(header, beginQueueDismiss));
+		queueHeaders.forEach((header) =>
+			bindPointerDown(header, beginQueueDismiss),
+		);
 
 		unsubs.push(() => {
 			downBindings.forEach((remove) => remove());
@@ -1139,7 +1309,9 @@ export const playerEvents = (
 		const bindPointerDown = (target, handler) => {
 			if (!target) return;
 			target.addEventListener("pointerdown", handler);
-			downBindings.push(() => target.removeEventListener("pointerdown", handler));
+			downBindings.push(() =>
+				target.removeEventListener("pointerdown", handler),
+			);
 		};
 		const bindPointerFlow = (target, pointerId, onMove, onEnd) => {
 			const move = (event) => {
@@ -1170,7 +1342,12 @@ export const playerEvents = (
 		};
 
 		const beginDesktopDismiss = (event) => {
-			if (event.button !== 0 || ignoreControlStart(event.target) || event.target.closest(".dfp-artwork")) return;
+			if (
+				event.button !== 0 ||
+				ignoreControlStart(event.target) ||
+				event.target.closest(".dfp-artwork, .dfp-queue")
+			)
+				return;
 			const target = event.currentTarget;
 			const pointerId = event.pointerId;
 			const startY = event.clientY;
@@ -1182,30 +1359,39 @@ export const playerEvents = (
 			target.setPointerCapture(pointerId);
 			desktopPlayer.style.transition = "none";
 			desktopPlayer.style.animation = "none";
-			bindPointerFlow(target, pointerId, (moveEvent) => {
-				const now = performance.now();
-				distance = Math.max(0, moveEvent.clientY - startY);
-				velocity = (moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
-				lastY = moveEvent.clientY;
-				lastTime = now;
-				desktopPlayer.style.transform = `translateY(${distance}px)`;
-			}, (upEvent) => {
-				const finalDelta = upEvent.clientY - lastY;
-				distance = Math.max(distance, upEvent.clientY - startY);
-				if (finalDelta) velocity = finalDelta / Math.max(1, performance.now() - lastTime);
-				desktopPlayer.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
-				if (distance > 120 || (distance > 20 && velocity > 0.65)) {
-					desktopPlayer.style.transform = "translateY(100%)";
-					scheduleGestureTimer(goBack, 190);
-				} else {
-					desktopPlayer.style.transform = "translateY(0)";
-					scheduleGestureTimer(() => {
-						desktopPlayer.style.removeProperty("transform");
-						desktopPlayer.style.removeProperty("transition");
-						desktopPlayer.style.removeProperty("animation");
-					}, 200);
-				}
-			});
+			bindPointerFlow(
+				target,
+				pointerId,
+				(moveEvent) => {
+					const now = performance.now();
+					distance = Math.max(0, moveEvent.clientY - startY);
+					velocity =
+						(moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
+					lastY = moveEvent.clientY;
+					lastTime = now;
+					desktopPlayer.style.transform = `translateY(${distance}px)`;
+				},
+				(upEvent) => {
+					const finalDelta = upEvent.clientY - lastY;
+					distance = Math.max(distance, upEvent.clientY - startY);
+					if (finalDelta)
+						velocity =
+							finalDelta / Math.max(1, performance.now() - lastTime);
+					desktopPlayer.style.transition =
+						"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+					if (distance > 120 || (distance > 20 && velocity > 0.65)) {
+						desktopPlayer.style.transform = "translateY(100%)";
+						scheduleGestureTimer(goBack, 190);
+					} else {
+						desktopPlayer.style.transform = "translateY(0)";
+						scheduleGestureTimer(() => {
+							desktopPlayer.style.removeProperty("transform");
+							desktopPlayer.style.removeProperty("transition");
+							desktopPlayer.style.removeProperty("animation");
+						}, 200);
+					}
+				},
+			);
 		};
 		if (main) {
 			main.style.touchAction = "none";
@@ -1223,32 +1409,42 @@ export const playerEvents = (
 				let axis = null;
 				let distance = 0;
 				target.setPointerCapture(pointerId);
-				bindPointerFlow(target, pointerId, (moveEvent) => {
-					const dx = moveEvent.clientX - startX;
-					const dy = moveEvent.clientY - startY;
-					if (!axis && Math.hypot(dx, dy) >= 8) axis = Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
-					if (axis !== "horizontal") return;
-					distance = dx;
-					artwork.style.transition = "none";
-					artwork.style.transform = `translateX(${dx * 0.35}px)`;
-					artwork.style.opacity = String(1 - Math.min(Math.abs(dx) / 500, 0.2));
-				}, (upEvent) => {
-					if (axis !== "horizontal") return;
-					distance = upEvent.clientX - startX;
-					const direction = distance < 0 ? "next" : "prev";
-					const changed = Math.abs(distance) >= 60;
-					artwork.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
-					artwork.style.transform = changed
-						? `translateX(${direction === "next" ? "-" : ""}45vw)`
-						: "translateX(0)";
-					artwork.style.opacity = changed ? "0.65" : "1";
-					scheduleGestureTimer(() => {
-						artwork.style.removeProperty("transform");
-						artwork.style.removeProperty("opacity");
-						artwork.style.removeProperty("transition");
-						if (changed) changeTrack(direction);
-					}, 180);
-				});
+				bindPointerFlow(
+					target,
+					pointerId,
+					(moveEvent) => {
+						const dx = moveEvent.clientX - startX;
+						const dy = moveEvent.clientY - startY;
+						if (!axis && Math.hypot(dx, dy) >= 8)
+							axis =
+								Math.abs(dy) > Math.abs(dx) ? "vertical" : "horizontal";
+						if (axis !== "horizontal") return;
+						distance = dx;
+						artwork.style.transition = "none";
+						artwork.style.transform = `translateX(${dx * 0.35}px)`;
+						artwork.style.opacity = String(
+							1 - Math.min(Math.abs(dx) / 500, 0.2),
+						);
+					},
+					(upEvent) => {
+						if (axis !== "horizontal") return;
+						distance = upEvent.clientX - startX;
+						const direction = distance < 0 ? "next" : "prev";
+						const changed = Math.abs(distance) >= 60;
+						artwork.style.transition =
+							"transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+						artwork.style.transform = changed
+							? `translateX(${direction === "next" ? "-" : ""}45vw)`
+							: "translateX(0)";
+						artwork.style.opacity = changed ? "0.65" : "1";
+						scheduleGestureTimer(() => {
+							artwork.style.removeProperty("transform");
+							artwork.style.removeProperty("opacity");
+							artwork.style.removeProperty("transition");
+							if (changed) changeTrack(direction);
+						}, 180);
+					},
+				);
 			});
 		}
 

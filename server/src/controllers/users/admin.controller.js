@@ -98,9 +98,6 @@ const getReports = async (req, res) => {
 		const { limit, cursor } = req.query;
 		const result = await getReportsFeed({ limit, cursor });
 
-		// Log the result for debugging purposes
-		console.log("[Admin] getReports result:", result);
-
 		res.json({ success: true, ...result });
 	} catch (error) {
 		console.error("[Admin] getReports:", error);

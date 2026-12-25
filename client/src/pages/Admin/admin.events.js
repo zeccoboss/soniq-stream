@@ -15,7 +15,6 @@ export const adminEvents = (
 	if (!root) return;
 
 	const searchCleanups = [];
-	let updatedAt = null;
 	const updateLabel = () => {
 		const label = root.querySelector("[data-refresh-label]");
 		if (!label || !root.__updatedAt) return;
@@ -24,7 +23,6 @@ export const adminEvents = (
 	};
 	updateLabel(); // a re-render wipes the label, so restore it
 
-	let refreshTimer = null;
 	const refresh = async () => {
 		hideModal();
 		await setState("skeleton");
@@ -377,7 +375,6 @@ export const adminEvents = (
 		retryButton.addEventListener("click", handleRetryClick);
 
 	root.__adminEventCleanup = () => {
-		if (refreshTimer) clearInterval(refreshTimer);
 		root.removeEventListener("click", handleActionClick);
 		retryButton?.removeEventListener("click", handleRetryClick);
 		searchCleanups.forEach((cleanup) => cleanup());

@@ -294,6 +294,10 @@ const AdminPage = async (ctx) => {
 		isMounted = false;
 		controller?.abort();
 		root.__adminEventCleanup?.();
+		if (root.__refreshTimer) {
+			clearInterval(root.__refreshTimer);
+			root.__refreshTimer = null;
+		}
 	};
 
 	return root;
