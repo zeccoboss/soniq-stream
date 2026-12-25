@@ -1,6 +1,7 @@
 import { store } from "@zecco/store";
 import CreateElement from "@zecco/utils/dom/create-element.js";
 import defaultCover from "@zecco/assets/images/track-cover.png";
+import { createMarquee } from "@zecco/pages/Player/marquee.js";
 import "./MiniPlayer.css";
 
 const MiniPlayer = () => {
@@ -32,6 +33,8 @@ const MiniPlayer = () => {
 	const artistElement = el.querySelector("#player-artist");
 	const ctrlIcon = el.querySelector("#player-ctrl i");
 	let openingPlayer = false;
+	const titleMarquee = createMarquee(titleElement);
+	const artistMarquee = createMarquee(artistElement);
 
 	const progressBarContainer = el.querySelector(".mini-player-progress");
 	const progressFill = el.querySelector("#m-progress-fill");
@@ -67,13 +70,12 @@ const MiniPlayer = () => {
 
 		if (track) {
 			imgElement.src = track.coverUrl || track.cover || defaultCover;
-			titleElement.textContent =
-				track.title || track.name || "Untitled track";
-			artistElement.textContent = track.artist || "Unknown artist";
+			titleMarquee.set(track.title || track.name || "Untitled track");
+			artistMarquee.set(track.artist || "Unknown artist");
 		} else {
 			imgElement.src = defaultCover;
-			titleElement.textContent = "No track selected";
-			artistElement.textContent = "Unknown artist";
+			titleMarquee.set("No track selected");
+			artistMarquee.set("Unknown artist");
 			progressFill.style.width = "0%";
 		}
 
@@ -127,6 +129,7 @@ const MiniPlayer = () => {
 			openingPlayer = true;
 			import("@zecco/pages/Player/PlayerPage.js")
 				.then(({ openPlayerOverlay }) => openPlayerOverlay())
+				.catch((error) => console.error("[MiniPlayer] Could not open full player:", error))
 				.finally(() => {
 					openingPlayer = false;
 				});
@@ -135,6 +138,8 @@ const MiniPlayer = () => {
 
 	el.cleanup = () => {
 		stopProgressLoop();
+		titleMarquee.destroy();
+		artistMarquee.destroy();
 		store.player.off("player_store:track_changed", onTrackChange);
 		store.player.off("player_store:play_state_changed", onPlayStateChange);
 		store.player.off("player_store:track_loading", onLoadingChange);
