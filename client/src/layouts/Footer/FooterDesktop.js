@@ -81,6 +81,10 @@ const FooterDesktop = () => {
 	likeControl?.setAttribute("tabindex", "0");
 	likeControl?.setAttribute("aria-label", "Like track");
 	let isOpeningFullPlayer = false;
+	let miniPointerStart = null;
+	let suppressPlayerClick = false;
+	let suppressPlayerClickTimer = null;
+	el.style.touchAction = "none";
 	const toggleFullPlayer = () => {
 		if (isOpeningFullPlayer) return;
 		isOpeningFullPlayer = true;
@@ -91,13 +95,44 @@ const FooterDesktop = () => {
 			})
 			.finally(() => { isOpeningFullPlayer = false; });
 	};
-	el.addEventListener("click", (event) => {
+	const onFooterClick = (event) => {
+		if (suppressPlayerClick) {
+			suppressPlayerClick = false;
+			clearTimeout(suppressPlayerClickTimer);
+			return;
+		}
 		if (
 			!store.player.currentTrack ||
 			event.target.closest("button, .player-like, .vol, .track")
 		) return;
 		toggleFullPlayer();
-	});
+	};
+	el.addEventListener("click", onFooterClick);
+	const onMiniPointerDown = (event) => {
+		if (
+			event.button !== 0 ||
+			!store.player.currentTrack ||
+			event.target.closest("button, .player-like, .vol, .track")
+		) return;
+		miniPointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+		el.setPointerCapture(event.pointerId);
+	};
+	const onMiniPointerUp = (event) => {
+		if (!miniPointerStart || miniPointerStart.id !== event.pointerId) return;
+		const dx = event.clientX - miniPointerStart.x;
+		const dy = event.clientY - miniPointerStart.y;
+		miniPointerStart = null;
+		if (dy < -30 && Math.abs(dy) > Math.abs(dx)) {
+			suppressPlayerClick = true;
+			clearTimeout(suppressPlayerClickTimer);
+			suppressPlayerClickTimer = setTimeout(() => { suppressPlayerClick = false; }, 400);
+			toggleFullPlayer();
+		}
+	};
+	const onMiniPointerCancel = () => { miniPointerStart = null; };
+	el.addEventListener("pointerdown", onMiniPointerDown);
+	el.addEventListener("pointerup", onMiniPointerUp);
+	el.addEventListener("pointercancel", onMiniPointerCancel);
 	// The footer hides by sliding down AND collapsing its own grid row
 	// (negative bottom margin equal to its height), so the page above
 	// grows smoothly into the freed space. CSS needs the height for that.
@@ -464,11 +499,16 @@ const FooterDesktop = () => {
 
 	el.cleanup = () => {
 		stopProgressLoop();
+		clearTimeout(suppressPlayerClickTimer);
 		heightObserver.disconnect();
 		titleLine.destroy();
 		artistLine.destroy();
 
+		el.removeEventListener("click", onFooterClick);
 		el.removeEventListener("click", onClick);
+		el.removeEventListener("pointerdown", onMiniPointerDown);
+		el.removeEventListener("pointerup", onMiniPointerUp);
+		el.removeEventListener("pointercancel", onMiniPointerCancel);
 		trackContainer.removeEventListener("pointerdown", onSeekDown);
 		trackContainer.removeEventListener("pointermove", onSeekMove);
 		trackContainer.removeEventListener("pointerup", onSeekUp);

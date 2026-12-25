@@ -932,6 +932,31 @@ a {
 	font-size: 1.15rem;
 	line-height: 1;
 }
+.ctrl,
+.player-like {
+	transition:
+		color 0.16s ease,
+		background 0.16s ease,
+	transform 0.16s ease;
+}
+.ctrl:not(.main):hover,
+.player-like:hover {
+	color: var(--text-1);
+	background: var(--glass-hover);
+}
+.ctrl.main:hover {
+	box-shadow: 0 4px 16px var(--accent-glow);
+}
+.ctrl:active,
+.player-like:active {
+	transform: scale(0.94);
+}
+.ctrl:focus-visible,
+.player-like:focus-visible,
+.mini-player-ctrl:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
 .progress {
 	display: flex;
 	align-items: center;

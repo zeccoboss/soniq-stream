@@ -38,6 +38,10 @@ const MiniPlayer = () => {
 
 	const progressBarContainer = el.querySelector(".mini-player-progress");
 	const progressFill = el.querySelector("#m-progress-fill");
+	let pointerStart = null;
+	let suppressNextClick = false;
+	let suppressClickTimer = null;
+	el.style.touchAction = "none";
 
 	let progressAnimationId = null;
 
@@ -122,22 +126,64 @@ const MiniPlayer = () => {
 	store.player.on("player_store:track_loading", onLoadingChange);
 	store.player.on("player_store:seeked", onSeek);
 
-	el.addEventListener("click", (e) => {
+	const openFullPlayer = () => {
+		if (openingPlayer || !store.player.currentTrack) return;
+		openingPlayer = true;
+		import("@zecco/pages/Player/PlayerPage.js")
+			.then(({ openPlayerOverlay }) => openPlayerOverlay())
+			.catch((error) => console.error("[MiniPlayer] Could not open full player:", error))
+			.finally(() => {
+				openingPlayer = false;
+			});
+	};
+
+	const onClick = (e) => {
+		if (suppressNextClick) {
+			suppressNextClick = false;
+			clearTimeout(suppressClickTimer);
+			return;
+		}
 		if (e.target.closest(".mini-player-ctrl")) {
 			store.player.togglePlay();
-		} else if (!openingPlayer && store.player.currentTrack) {
-			openingPlayer = true;
-			import("@zecco/pages/Player/PlayerPage.js")
-				.then(({ openPlayerOverlay }) => openPlayerOverlay())
-				.catch((error) => console.error("[MiniPlayer] Could not open full player:", error))
-				.finally(() => {
-					openingPlayer = false;
-				});
+		} else openFullPlayer();
+	};
+	const onPointerDown = (e) => {
+		if (e.button !== 0 || e.target.closest(".mini-player-ctrl") || !store.player.currentTrack) return;
+		e.preventDefault();
+		pointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+		el.setPointerCapture(e.pointerId);
+	};
+	const onPointerUp = (e) => {
+		if (!pointerStart || pointerStart.id !== e.pointerId) return;
+		const dx = e.clientX - pointerStart.x;
+		const dy = e.clientY - pointerStart.y;
+		pointerStart = null;
+		if (dy < -25 && Math.abs(dy) > Math.abs(dx)) {
+			suppressNextClick = true;
+			clearTimeout(suppressClickTimer);
+			suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 400);
+			openFullPlayer();
+		} else if (Math.hypot(dx, dy) <= 10) {
+			openFullPlayer();
+		} else {
+			suppressNextClick = true;
+			clearTimeout(suppressClickTimer);
+			suppressClickTimer = setTimeout(() => { suppressNextClick = false; }, 400);
 		}
-	});
+	};
+	const onPointerCancel = () => { pointerStart = null; };
+	el.addEventListener("click", onClick);
+	el.addEventListener("pointerdown", onPointerDown);
+	el.addEventListener("pointerup", onPointerUp);
+	el.addEventListener("pointercancel", onPointerCancel);
 
 	el.cleanup = () => {
 		stopProgressLoop();
+		clearTimeout(suppressClickTimer);
+		el.removeEventListener("click", onClick);
+		el.removeEventListener("pointerdown", onPointerDown);
+		el.removeEventListener("pointerup", onPointerUp);
+		el.removeEventListener("pointercancel", onPointerCancel);
 		titleMarquee.destroy();
 		artistMarquee.destroy();
 		store.player.off("player_store:track_changed", onTrackChange);

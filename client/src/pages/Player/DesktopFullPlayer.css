@@ -54,8 +54,15 @@
 	background: var(--glass);
 	color: var(--text-2);
 	cursor: pointer;
+	transition: color 0.16s ease, background 0.16s ease, transform 0.16s ease;
 }
-.dfp-back-btn:hover { color: var(--text-1); }
+.dfp-back-btn:hover { color: var(--text-1); background: var(--glass-hover); }
+.dfp-back-btn:active { transform: scale(0.94); }
+.dfp-back-btn:focus-visible,
+.dfp-qi-more:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
 
 .dfp-artwork {
 	width: min(100%, 60vh);
@@ -106,7 +113,9 @@
 	color: var(--text-1);
 	cursor: pointer;
 }
-.dfp-queue-item:hover { background: var(--glass); }
+.dfp-queue-item:hover,
+.dfp-queue-item:focus-visible { background: var(--glass-hover); }
+.dfp-queue-item:active { background: var(--glass); }
 .dfp-queue-item.is-current { background: var(--glass); }
 .dfp-queue-item.is-played .dfp-qi-title,
 .dfp-queue-item.is-played .dfp-qi-artist { color: var(--text-3); }
@@ -137,8 +146,10 @@
 	background: transparent;
 	color: var(--text-2);
 	cursor: pointer;
+	transition: color 0.16s ease, background 0.16s ease, transform 0.16s ease;
 }
-.dfp-qi-more:hover { background: var(--glass); color: var(--text-1); }
+.dfp-qi-more:hover { background: var(--glass-hover); color: var(--text-1); }
+.dfp-qi-more:active { transform: scale(0.94); }
 .dfp-qi-cover .dfp-eq {
 	position: absolute;
 	inset: 0;
