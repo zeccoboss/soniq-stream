@@ -285,6 +285,7 @@ export const SearchPage = async (ctx) => {
 			store.player.loadQueue(
 				data.results.tracks.map(toPlayerTrack),
 				Number(row.dataset.searchIndex),
+				`Search: ${data.query.trim()}`,
 			);
 		}
 		if (event.target.closest("#srch-top-play, #srch-mob-top-play")) {
@@ -300,6 +301,7 @@ export const SearchPage = async (ctx) => {
 				store.player.loadQueue(
 					data.results.tracks.map(toPlayerTrack),
 					Math.max(index, 0),
+					`Search: ${data.query.trim()}`,
 				);
 			}
 		}

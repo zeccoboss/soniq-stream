@@ -74,7 +74,7 @@ export const notificationEvents = (
 					const track = response?.data ?? response;
 					if (!track || track.isPrivate || track.isDeleted || track.status === "deleted" || track.status === "private") throw { status: 404 };
 					store.player.ensureAudioContext();
-					store.player.loadQueue([toPlayerTrack(track)], 0);
+					store.player.loadQueue([toPlayerTrack(track)], 0, "Notifications");
 				} catch (err) {
 					if (err?.status === 404 || err?.response?.status === 404) toast({ message: "This track is no longer available", type: "error" });
 					else toast({ message: "Couldn't play this track", type: "error" });

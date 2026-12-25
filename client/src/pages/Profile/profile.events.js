@@ -23,6 +23,7 @@ export const profileEvents = (
 	wirePlaylistCardClicks(root);
 	wireTrackCardClicks(root, {
 		tracks: data.tracks ?? [],
+		source: "Uploads",
 		onLikeToggle: async (track) => {
 			if (!requireAuth("like tracks")) throw new Error("Authentication required");
 			return trackService.toggleLike(track.uuid);

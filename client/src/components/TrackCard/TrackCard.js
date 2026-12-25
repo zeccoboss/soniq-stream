@@ -61,7 +61,7 @@ export const renderTrackCards = (tracks = []) =>
  */
 export const wireTrackCardClicks = (
 	root,
-	{ tracks = [], onLikeToggle } = {},
+	{ tracks = [], onLikeToggle, source = null } = {},
 ) => {
 	root.addEventListener("click", (e) => {
 		const card = e.target.closest("[data-track-card-uuid]");
@@ -73,7 +73,7 @@ export const wireTrackCardClicks = (
 		// Play — loadQueue keeps next/prev working across the whole list
 		if (e.target.closest("[data-track-play]")) {
 			const index = tracks.findIndex((t) => t.uuid === uuid);
-			store.player.loadQueue(tracks, index);
+			store.player.loadQueue(tracks, index, source);
 			return;
 		}
 

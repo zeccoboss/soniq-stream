@@ -538,6 +538,16 @@
 }
 
 /* Up next list */
+.mfp-queue-source {
+	flex: 0 0 auto;
+	margin: 0;
+	padding: 8px 16px 0;
+	font-size: 12px;
+	color: var(--text-2);
+}
+.mfp-queue-source span {
+	color: var(--text-1);
+}
 .mfp-queue-list {
 	flex: 1;
 	overflow-y: auto;

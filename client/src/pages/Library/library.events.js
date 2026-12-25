@@ -7,7 +7,7 @@ import { hideModal, showModal } from "@zecco/components/Modal/Modal.js";
 import { playlistService } from "@zecco/services/api/playlist.service";
 import { store } from "@zecco/store/";
 import { viewNavigate } from "@zecco/utils/view-navigate";
-import { toPlayerTrack } from "./library.helpers.js";
+import { LIBRARY_SECTIONS, toPlayerTrack } from "./library.helpers.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
@@ -25,7 +25,7 @@ const notifyQueue = (result) => {
 	if (message) toast({ message, type });
 };
 
-const buildPlaylistActions = (playlist, onPlaylistRemoved) => [
+const buildPlaylistActions = (playlist, onPlaylistRemoved, queueSource) => [
 	{
 		label: "Play playlist",
 		icon: "bi-play-fill",
@@ -39,7 +39,7 @@ const buildPlaylistActions = (playlist, onPlaylistRemoved) => [
 					return;
 				}
 				store.player.ensureAudioContext();
-				store.player.loadQueue(tracks.map(toPlayerTrack), 0);
+				store.player.loadQueue(tracks.map(toPlayerTrack), 0, queueSource);
 			} catch {
 				toast({ message: "Couldn't play this playlist", type: "error" });
 			}
@@ -110,6 +110,7 @@ const libraryEvents = (
 	} = {},
 ) => {
 	if (!container) return;
+	const queueSource = LIBRARY_SECTIONS[section]?.title ?? "Your Playlists";
 
 	container.addEventListener("click", (e) => {
 		// ── Create playlist ──────────────────────────────
@@ -146,7 +147,7 @@ const libraryEvents = (
 			};
 			showOptionsMenu(playlistOptions, {
 				title: playlist.name,
-				actions: buildPlaylistActions(playlist, onPlaylistRemoved),
+				actions: buildPlaylistActions(playlist, onPlaylistRemoved, queueSource),
 			});
 			return;
 		}
@@ -192,7 +193,7 @@ const libraryEvents = (
 
 			const player = store.player;
 			player.ensureAudioContext(); // inside the click = iOS-safe
-			player.loadQueue(items.map(toPlayerTrack), index);
+			player.loadQueue(items.map(toPlayerTrack), index, queueSource);
 			return;
 		}
 

@@ -186,7 +186,7 @@ const lazy = (find) => {
 
 export const playerEvents = (
 	root,
-	{ isMini = false, isMobile = false, collapse = null } = {},
+	{ isMini = false, isMobile = false, collapse = null, view = "player" } = {},
 ) => {
 	if (!root) return;
 
@@ -475,6 +475,7 @@ export const playerEvents = (
 			`${queue.length} track${queue.length === 1 ? "" : "s"}`,
 		);
 		setText($("mfp-queue-count"), `${queue.length} track${queue.length === 1 ? "" : "s"}`);
+		if (prefix === "mfp") setText($("mfp-queue-source"), player().queueSource);
 		const current = player().currentTrack;
 		const currentCover = $("mfp-queue-now-img");
 		if (currentCover && current) currentCover.src = trackCover(current);
@@ -901,6 +902,10 @@ export const playerEvents = (
 	// ── Mobile queue panel ─────────────────────────────────────
 	const queueView = $("mfp-queue-view");
 	const isQueueOpen = () => !!queueView?.classList.contains("active-mfp-view");
+	if (isMobile && !isMini && view === "queue") {
+		queueView?.classList.add("active-mfp-view");
+		updateQueuePanel({ scrollToCurrent: true });
+	}
 
 	$("mfp-tab-queue")?.addEventListener("click", () => {
 		queueView?.classList.add("active-mfp-view");

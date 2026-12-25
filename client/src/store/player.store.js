@@ -45,6 +45,7 @@ class PlayerStore extends BaseStore {
 	#originalQueue = []; // un-shuffled order
 	#queue = []; // live order (shuffled when shuffle is on)
 	#queueIndex = 0;
+	#queueSource = null;
 
 	// ── Playback state ────────────────────────────────────────
 	#isShuffle = false;
@@ -480,6 +481,9 @@ class PlayerStore extends BaseStore {
 	get queue() {
 		return [...this.#queue];
 	}
+	get queueSource() {
+		return this.#queueSource?.label || "Your queue";
+	}
 	get isPlaying() {
 		return this.#isPlaying;
 	}
@@ -673,6 +677,7 @@ class PlayerStore extends BaseStore {
 			queue: [...this.#queue], // copy, listeners can't mutate us
 			queueIndex: this.#queueIndex,
 			isShuffle: this.#isShuffle,
+			queueSource: this.queueSource,
 		});
 	}
 
@@ -787,10 +792,11 @@ class PlayerStore extends BaseStore {
 		await this.prepare(track, false, true);
 	}
 
-	async loadQueue(tracks = [], startIndex = 0) {
+	async loadQueue(tracks = [], startIndex = 0, source = null) {
 		if (!tracks.length) return;
 		tracks = tracks.map(withCover);
 		const idx = Math.min(Math.max(0, startIndex | 0), tracks.length - 1);
+		this.#queueSource = source ? { label: source } : null;
 		this.#setQueue(tracks, idx);
 		if (!this.#queue.length) return;
 		this.#emitQueueChanged();
@@ -1204,6 +1210,7 @@ class PlayerStore extends BaseStore {
 		this.#queue = [];
 		this.#originalQueue = [];
 		this.#queueIndex = 0;
+		this.#queueSource = null;
 
 		this.#setLoading(false); // was left stuck on true if clear() hit mid-load
 		this.#updateMediaSessionMetadata(null);

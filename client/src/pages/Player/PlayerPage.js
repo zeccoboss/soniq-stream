@@ -11,7 +11,7 @@ import { store } from "@zecco/store/index.js";
 
 let activeOverlay = null;
 
-export const openPlayerOverlay = () => {
+export const openPlayerOverlay = ({ view = "player" } = {}) => {
 	// the layout can be rebuilt (breakpoint change) and wipe the overlay
 	// without telling us, which used to block the player from ever reopening
 	if (activeOverlay && !activeOverlay.isConnected) activeOverlay = null;
@@ -58,7 +58,7 @@ export const openPlayerOverlay = () => {
 	window.addEventListener("router:navigate", onRouteChange);
 	mobileScreen.addEventListener("change", onBreakpoint);
 	pushOverlay(teardown);
-	cleanupEvents = playerEvents(overlay, { isMobile, collapse });
+	cleanupEvents = playerEvents(overlay, { isMobile, collapse, view });
 	overlay.__onUnmount = collapse;
 };
 

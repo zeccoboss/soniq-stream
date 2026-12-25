@@ -113,6 +113,7 @@ const MobileFullPlayer = () => {
 				</div>
 
 				<!-- Up next list — filled by render util -->
+				<p class="mfp-queue-source">Playing from <span id="mfp-queue-source">Your queue</span></p>
 				<div class="mfp-queue-heading"><h2>Up next</h2><span id="mfp-queue-count">0 tracks</span></div>
 				<div class="mfp-queue-list" id="mfp-queue-list">
 					<!-- queue items injected by audio-service / render util -->

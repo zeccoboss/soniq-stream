@@ -27,6 +27,9 @@ const MiniPlayer = () => {
       <button class="mini-player-ctrl" id="player-ctrl" aria-label="Play/Pause">
          <i class="bi bi-play-fill"></i>
       </button>
+      <button class="mini-player-ctrl mini-player-queue" id="player-queue-btn" aria-label="Open queue">
+         <i class="bi bi-list-ul"></i>
+      </button>
    `;
 
 	const el = player.getElement();
@@ -131,11 +134,11 @@ const MiniPlayer = () => {
 	store.player.on("player_store:track_loading", onLoadingChange);
 	store.player.on("player_store:seeked", onSeek);
 
-	const openFullPlayer = () => {
+	const openFullPlayer = (options) => {
 		if (openingPlayer || !store.player.currentTrack) return;
 		openingPlayer = true;
 		import("@zecco/pages/Player/PlayerPage.js")
-			.then(({ openPlayerOverlay }) => openPlayerOverlay())
+			.then(({ openPlayerOverlay }) => openPlayerOverlay(options))
 			.catch((error) => console.error("[MiniPlayer] Could not open full player:", error))
 			.finally(() => {
 				openingPlayer = false;
@@ -146,6 +149,10 @@ const MiniPlayer = () => {
 		if (suppressNextClick) {
 			suppressNextClick = false;
 			clearTimeout(suppressClickTimer);
+			return;
+		}
+		if (e.target.closest("#player-queue-btn")) {
+			openFullPlayer({ view: "queue" });
 			return;
 		}
 		if (e.target.closest(".mini-player-ctrl")) {

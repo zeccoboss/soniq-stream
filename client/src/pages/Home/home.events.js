@@ -326,13 +326,13 @@ export const homeEvents = (
 				// Track row
 				const row = e.target.closest(".home-track-row");
 				if (row) {
-					handleTrackPlay(row.dataset.uuid, row.dataset.index, data);
+					handleTrackPlay(row.dataset.uuid, row.dataset.index, data, row, root);
 					return;
 				}
 				// Track card
 				const card = e.target.closest(".home-track-card");
 				if (card) {
-					handleTrackPlay(card.dataset.uuid, null, data);
+					handleTrackPlay(card.dataset.uuid, null, data, card, root);
 					return;
 				}
 				// Artist card
@@ -422,7 +422,7 @@ const normaliseGenre = (genre = "") =>
  * Find a track by id across all data sections and play it
  * UPDATED: Added indexHint back to parameter signature to match event execution calls cleanly
  */
-const handleTrackPlay = (trackUuid, indexHint, data) => {
+const handleTrackPlay = (trackUuid, indexHint, data, trackElement, root) => {
 	if (!trackUuid) return;
 
 	// ── Gesture unlock FIRST (synchronously in the click handler) ──
@@ -441,12 +441,19 @@ const handleTrackPlay = (trackUuid, indexHint, data) => {
 	// 3. Extract the parent section array where this track lives to use as the playlist queue
 	const queue = buildContextualQueue(trackUuid, data);
 	const startIndex = queue.findIndex((t) => t.uuid === trackUuid);
+	const activeGenre = root.querySelector("#home-genre-chips .home-chip.active")?.dataset.genre;
+	const sectionTitle = trackElement
+		?.closest(".home-sec")
+		?.querySelector(".home-sec-title")
+		?.textContent?.trim();
+	const source = activeGenre && activeGenre !== "all" ? activeGenre : sectionTitle;
 
 	// 4. Pass the contextual queue and start index directly to your updated PlayerStore
 	store.player
 		.loadQueue(
 			queue.length ? queue : [track],
 			startIndex >= 0 ? startIndex : 0,
+			source || "Home",
 		)
 		.catch((err) => {
 			console.error("[homeEvents] Play error:", err);

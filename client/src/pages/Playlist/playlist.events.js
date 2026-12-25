@@ -37,7 +37,7 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 	root.querySelectorAll("[data-playlist-track-index]").forEach((row) => {
 		row.addEventListener("click", () => {
 			const index = Number(row.dataset.playlistTrackIndex);
-			store.player.loadQueue(playlist.trackIds, index);
+			store.player.loadQueue(playlist.trackIds, index, playlist.name);
 		});
 	});
 
