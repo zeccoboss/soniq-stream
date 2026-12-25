@@ -1,0 +1,37 @@
+.genre-picker {
+	position: relative;
+	width: min(100%, 460px);
+	padding: 28px;
+	border: 1px solid var(--glass-border-strong);
+	border-radius: var(--radius-xl);
+	background: var(--glass);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	box-shadow: var(--glass-shadow);
+	color: var(--text-1);
+	animation: genre-picker-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.genre-picker-head { padding-right: 28px; }
+.genre-picker-head h2 { margin: 0; font: 800 1rem var(--font-head); color: var(--text-1); }
+.genre-picker-head p { margin: 7px 0 0; color: var(--text-3); font: 0.7rem/1.5 var(--font-body); }
+.genre-picker-close {
+	position: absolute; top: 18px; right: 18px; width: 32px; height: 32px;
+	display: grid; place-items: center; border-radius: 50%; background: var(--glass);
+	border: 1px solid var(--glass-border); color: var(--text-2); cursor: pointer;
+}
+.genre-picker-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
+.genre-picker-chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+.genre-picker-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.genre-picker-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.genre-picker-count { color: var(--text-3); font: 600 0.68rem var(--font-body); }
+.genre-picker-count.is-full { color: var(--warning); }
+.genre-picker-save {
+	min-width: 112px; padding: 10px 20px; border: 0; border-radius: 50px;
+	background: var(--accent); color: white; font: 700 0.7rem var(--font-body); cursor: pointer;
+}
+.genre-picker-save:disabled { opacity: 0.5; cursor: not-allowed; }
+@keyframes genre-picker-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) {
+	.overlay--visible:has(.genre-picker) { align-items: flex-end; padding: 0; }
+	.genre-picker { width: 100%; border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 28px 20px max(24px, env(safe-area-inset-bottom)); }
+}

@@ -69,7 +69,7 @@ export const HomePage = async (ctx) => {
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
 		paintMobileUnreadBadge();
-		homeEvents(root, { state, setState, setData, ctx, data });
+		homeEvents(root, { state, setState, setData, ctx, data, refreshForYou });
 	};
 
 	const setState = async (newState) => {
@@ -87,6 +87,20 @@ export const HomePage = async (ctx) => {
 			feedCache.data = { ...feedCache.data, ...updates };
 		}
 		await render();
+	};
+
+	const refreshForYou = async () => {
+		const forYouRes = await trackService.getForYouFeed();
+		await setData({
+			isLoggedIn: forYouRes?.isLoggedIn ?? (store?.auth?.isLoggedIn || !!store?.auth?.user),
+			recentPlays: forYouRes?.recentPlays ?? [],
+			liked: forYouRes?.liked ?? [],
+			genreRecs: forYouRes?.genreRecs ?? [],
+			needsGenres: forYouRes?.needsGenres ?? false,
+			popularRightNow: forYouRes?.popularRightNow ?? data.popularRightNow,
+			topGenre: forYouRes?.topGenre ?? null,
+			hasEnoughData: forYouRes?.hasEnoughData ?? ((forYouRes?.recentPlays?.length ?? 0) > 0 || (forYouRes?.liked?.length ?? 0) > 0),
+		});
 	};
 
 	const loadData = async () => {

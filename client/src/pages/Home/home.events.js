@@ -8,6 +8,7 @@ import { trackService } from "@zecco/services/api/track.service.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
+import { showGenrePickerModal } from "@zecco/components/GenrePickerModal/GenrePickerModal.js";
 
 const pendingLikes = new Set();
 const escapeHtml = (value = "") =>
@@ -70,7 +71,7 @@ const downloadHomeTrack = async (track) => {
  */
 export const homeEvents = (
 	root,
-	{ state, setState, setData, ctx, data = {} },
+	{ state, setState, setData, ctx, data = {}, refreshForYou },
 ) => {
 	root.querySelector("#home-mob-avatar")?.addEventListener("click", () => {
 		const user = store.auth.user;
@@ -386,7 +387,6 @@ export const homeEvents = (
 		);
 
 	// ── 9. For You — taste setup chips ───────────────────────
-	// Stubs — wire to modal when modal system is integrated
 	const tasteChips = root.querySelector("#home-taste-chips");
 	if (tasteChips) {
 		tasteChips.addEventListener("click", (e) => {
@@ -394,9 +394,9 @@ export const homeEvents = (
 			if (!chip) return;
 
 			const action = chip.dataset.action;
-			// TODO: replace console.logs with showModal() calls
-			if (action === "pick-genres")
-				console.log("[Home] Open genre picker modal");
+			if (action === "pick-genres" && requireAuth("pick genres")) {
+				showGenrePickerModal({ onSaved: refreshForYou });
+			}
 		});
 	}
 
