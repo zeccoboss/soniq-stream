@@ -6,19 +6,24 @@
 }
 
 .action-sheet {
+	box-sizing: border-box;
 	width: 100%;
 	max-width: 480px;
+	max-height: 60vh;
+	overflow: hidden;
 	background: var(--glass);
 	backdrop-filter: var(--blur);
 	-webkit-backdrop-filter: var(--blur);
 	border: 1px solid var(--glass-border-strong);
 	border-bottom: none;
-	border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-	padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+	border-radius: 20px 20px 0 0;
+	padding: 4px 0 calc(12px + env(safe-area-inset-bottom, 0px));
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
 	animation: action-sheet-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@supports (height: 100dvh) {
+	.action-sheet { max-height: 60dvh; }
 }
 @keyframes action-sheet-in {
 	from {
@@ -44,29 +49,56 @@
 	}
 }
 
+.action-sheet-handle-area {
+	width: 100%;
+	height: 24px;
+	flex: 0 0 24px;
+	display: grid;
+	place-items: center;
+	touch-action: none;
+	cursor: grab;
+}
+.action-sheet-handle-area:active { cursor: grabbing; }
+.action-sheet-handle {
+	width: 36px;
+	height: 4px;
+	border-radius: 999px;
+	background: var(--text-3);
+}
+.action-sheet-header {
+	touch-action: none;
+}
 .action-sheet-title {
-	font-size: 0.6rem;
+	margin: 0 0 12px;
+	padding: 0 16px;
+	font-size: 12px;
+	line-height: 1.2;
 	color: var(--text-3);
 	text-transform: uppercase;
 	letter-spacing: 1px;
 	font-weight: 700;
-	padding: 4px 10px 8px;
 }
 .action-sheet-list {
+	min-height: 0;
+	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 }
 .action-sheet-item {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 48px;
+	flex: 0 0 48px;
 	display: flex;
 	align-items: center;
-	gap: 12px;
-	padding: 13px 10px;
+	gap: 14px;
+	padding: 0 16px;
 	background: none;
 	border: none;
-	border-radius: var(--radius-sm);
+	border-radius: 0;
 	color: var(--text-1);
-	font-size: 0.74rem;
+	font-size: 14px;
 	font-family: var(--font-body);
 	cursor: pointer;
 	text-align: left;
@@ -78,23 +110,14 @@
 .action-sheet-icon {
 	width: 32px;
 	height: 32px;
-	border-radius: 8px;
+	border-radius: 10px;
 	background: var(--glass-hover);
 	display: grid;
 	place-items: center;
-	font-size: 0.85rem;
+	font-size: 14px;
 	color: var(--accent);
-	flex-shrink: 0;
+	flex: 0 0 32px;
 }
-.action-sheet-cancel {
-	margin-top: 8px;
-	padding: 13px;
-	border-radius: var(--radius-sm);
-	background: var(--glass-hover);
-	border: none;
-	color: var(--text-2);
-	font-size: 0.72rem;
-	font-weight: 600;
-	font-family: var(--font-body);
-	cursor: pointer;
+.action-sheet-label {
+	min-width: 0;
 }

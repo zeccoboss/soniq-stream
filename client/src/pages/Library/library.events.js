@@ -5,10 +5,10 @@ import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { hideModal, showModal } from "@zecco/components/Modal/Modal.js";
 import { playlistService } from "@zecco/services/api/playlist.service";
-import { trackService } from "@zecco/services/api/track.service";
 import { store } from "@zecco/store/";
 import { viewNavigate } from "@zecco/utils/view-navigate";
-import { toPlayerTrack, escapeHtml } from "./library.helpers.js";
+import { toPlayerTrack } from "./library.helpers.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 
 const QUEUE_TOASTS = {
@@ -22,217 +22,6 @@ const QUEUE_TOASTS = {
 const notifyQueue = (result) => {
 	const [message, type] = QUEUE_TOASTS[result] ?? [];
 	if (message) toast({ message, type });
-};
-
-const shareTrack = async (track) => {
-	const url = `${location.origin}/?track=${track.uuid}`; // matches store.captureDeepLink()
-	try {
-		if (navigator.share) {
-			await navigator.share({
-				title: track.title,
-				text: `${track.title} — ${track.artist}`,
-				url,
-			});
-		} else {
-			await navigator.clipboard.writeText(url);
-			toast({ message: "Link copied", type: "success" });
-		}
-		trackService.shareTrack(track.uuid, {}).catch(() => {}); // count only real shares
-	} catch (err) {
-		if (err?.name !== "AbortError")
-			toast({ message: "Couldn't share this track", type: "error" });
-	}
-};
-
-const removeFromLiked = async (track, onTrackRemoved) => {
-	try {
-		const res = await trackService.likeTrack(track.uuid); // server toggles
-		if (res?.liked === false) {
-			onTrackRemoved?.(track.uuid);
-			toast({ message: "Removed from Liked Songs", type: "success" });
-		} else {
-			toast({
-				message: "That track is liked again, nothing removed",
-				type: "info",
-			});
-		}
-	} catch {
-		toast({ message: "Couldn't update your likes", type: "error" });
-	}
-};
-
-const safeFileName = (s = "") =>
-	s.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
-
-const downloadTrack = async (track) => {
-	try {
-		const res = await trackService.getDownloadUrl(track.uuid);
-		const url = res?.data?.downloadUrl;
-		if (!url) throw new Error("No download url");
-
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `${safeFileName(track.artist)} - ${safeFileName(track.title)}`;
-		a.rel = "noopener";
-		document.body.appendChild(a);
-		a.click();
-		a.remove();
-		toast({ message: "Download started", type: "success" });
-	} catch {
-		toast({ message: "Couldn't download this track", type: "error" });
-	}
-};
-
-const deleteOwnTrack = async (track, onTrackRemoved) => {
-	showModal({
-		title: "Delete track?",
-		message: `"${track.title}" will be permanently deleted. This can't be undone.`,
-		type: "danger",
-		confirmLabel: "Delete track",
-		onConfirm: async () => {
-			try {
-				await trackService.deleteTrack(track.uuid);
-				onTrackRemoved?.(track.uuid);
-				hideModal();
-				toast({ message: "Track deleted", type: "success" });
-			} catch {
-				hideModal();
-				toast({ message: "Couldn't delete this track", type: "error" });
-			}
-		},
-	});
-};
-
-const togglePlaylistTrack = async (playlist, track) => {
-	const action = playlist.hasTrack ? "remove" : "add";
-	try {
-		await playlistService.toggleTrack({
-			playlistUuid: playlist.uuid,
-			trackUuid: track.uuid,
-			action,
-		});
-		toast({
-			message:
-				action === "add"
-					? `Added to "${playlist.name}"`
-					: `Removed from "${playlist.name}"`,
-			type: "success",
-		});
-	} catch {
-		toast({ message: "Couldn't update that playlist", type: "error" });
-	}
-};
-
-const openPlaylistPicker = async (anchorEl, track) => {
-	try {
-		const res = await playlistService.getPicker(track.uuid);
-		const lists = res?.data ?? [];
-
-		const createAndAdd = () =>
-			showPlaylistModal({
-				onCreate: async ({ name, description, visibility }) => {
-					const created = await playlistService.create({
-						name,
-						description,
-						visibility,
-					});
-					const playlistUuid = created?.data?.uuid;
-					if (playlistUuid) {
-						await playlistService.toggleTrack({
-							playlistUuid,
-							trackUuid: track.uuid,
-							action: "add",
-						});
-					}
-					toast({ message: `Added to "${name}"`, type: "success" });
-				},
-			});
-
-		if (!lists.length) return createAndAdd(); // no playlists yet → straight to creating one
-
-		showOptionsMenu(anchorEl, {
-			title: "Add to playlist",
-			actions: [
-				...lists.map((p) => ({
-					label: escapeHtml(p.name), // menu labels are injected as HTML
-					icon: p.hasTrack ? "bi-check-circle-fill" : "bi-plus-circle",
-					onClick: () => togglePlaylistTrack(p, track),
-				})),
-				{
-					label: "New playlist",
-					icon: "bi-plus-lg",
-					onClick: createAndAdd,
-				},
-			],
-		});
-	} catch {
-		toast({ message: "Couldn't load your playlists", type: "error" });
-	}
-};
-
-const buildTrackActions = (track, { section, onTrackRemoved, anchorEl }) => {
-	const player = store.player;
-	const playerTrack = toPlayerTrack(track);
-	const artistUuid = track?.user?.uuid;
-
-	const actions = [
-		{
-			label: "Play next",
-			icon: "bi-skip-forward-fill",
-			onClick: () => notifyQueue(player.playNext(playerTrack)),
-		},
-		{
-			label: "Add to queue",
-			icon: "bi-list-ol",
-			onClick: () => notifyQueue(player.addToQueue(playerTrack)),
-		},
-		{
-			label: "Add to playlist",
-			icon: "bi-music-note-list",
-			onClick: () => openPlaylistPicker(anchorEl, track),
-		},
-	];
-	if (artistUuid) {
-		actions.push({
-			label: "Go to Artist",
-			icon: "bi-person-circle",
-			onClick: () => viewNavigate("/profile", { identifier: artistUuid }),
-		});
-	}
-	actions.push({
-		label: "Share",
-		icon: "bi-share",
-		onClick: () => shareTrack(track),
-	});
-
-	actions.push({
-		label: "Download",
-		icon: "bi-download",
-		onClick: () => downloadTrack(track),
-	});
-
-	// Only here: we know every row is liked. Elsewhere the server would have to say.
-	if (section === "liked") {
-		actions.push({
-			label: "Remove from Liked Songs",
-			icon: "bi-x-circle",
-			danger: true,
-			onClick: () => removeFromLiked(track, onTrackRemoved),
-		});
-	}
-	const isOwn =
-		section === "upload" ||
-		(artistUuid && artistUuid === store.auth.user?.uuid);
-	if (isOwn) {
-		actions.push({
-			label: "Delete track",
-			icon: "bi-trash",
-			danger: true,
-			onClick: () => deleteOwnTrack(track, onTrackRemoved),
-		});
-	}
-
-	return actions;
 };
 
 const buildPlaylistActions = (playlist, onPlaylistRemoved) => [
@@ -382,11 +171,11 @@ const libraryEvents = (
 			if (!track) return;
 			showOptionsMenu(optionsBtn, {
 				title: track.title,
-			actions: buildTrackActions(track, {
-				section,
-				onTrackRemoved,
-				anchorEl: optionsBtn,
-			}),
+				actions: buildTrackActions(track, {
+					section,
+					onTrackRemoved,
+					anchorEl: optionsBtn,
+				}),
 			});
 			return;
 		}

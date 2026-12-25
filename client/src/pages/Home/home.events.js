@@ -4,8 +4,16 @@ import { toast } from "@zecco/components/Toast/Toast.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { showModal } from "@zecco/components/Modal/Modal.js";
 import { trackService } from "@zecco/services/api/track.service.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
 
 const pendingLikes = new Set();
+
+const getHomeTracks = (data) => [
+	...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),
+	...(data.popularRightNow ?? []), ...(data.recentPlays ?? []), ...(data.liked ?? []),
+	...(data.genreRecs ?? []), ...(data.trendingTracks ?? []), ...(data.newThisWeek ?? []),
+];
 
 /**
  * homeEvents — Home page interaction layer
@@ -176,6 +184,17 @@ export const homeEvents = (
 		.querySelectorAll(".home-track-list, .home-pager, .home-hscroll, .home-mob-scroll")
 		.forEach((container) => {
 			container.addEventListener("click", (e) => {
+			const moreButton = e.target.closest("[data-track-more]");
+			if (moreButton) {
+				e.stopPropagation();
+				const track = getHomeTracks(data).find((item) => item.uuid === moreButton.dataset.uuid);
+				if (!track) return;
+				showOptionsMenu(moreButton, {
+					title: track.title,
+					actions: buildTrackActions(track, { section: "home", anchorEl: moreButton }),
+				});
+				return;
+			}
 				const likeButton = e.target.closest("[data-track-like]");
 				if (likeButton) {
 					e.stopPropagation();
@@ -187,12 +206,7 @@ export const homeEvents = (
 						return;
 					}
 					if (pendingLikes.has(uuid)) return;
-					const pool = [
-						...(data.newUploads ?? []), ...(data.trending ?? []), ...(data.topTracks ?? []),
-						...(data.popularRightNow ?? []), ...(data.recentPlays ?? []), ...(data.liked ?? []),
-						...(data.genreRecs ?? []), ...(data.trendingTracks ?? []), ...(data.newThisWeek ?? []),
-					];
-					const track = pool.find((item) => item.uuid === uuid);
+					const track = getHomeTracks(data).find((item) => item.uuid === uuid);
 					if (!track) return;
 					const setLiked = (liked) => {
 						track.isLiked = liked;
@@ -323,17 +337,7 @@ const handleTrackPlay = (trackUuid, indexHint, data) => {
 	store.player.ensureAudioContext();
 
 	// 1. Build a flat pool from all homepage sections to find the track metadata object
-	const pool = [
-		...(data.newUploads ?? []),
-		...(data.trending ?? []),
-		...(data.topTracks ?? []),
-		...(data.popularRightNow ?? []),
-		...(data.recentPlays ?? []),
-		...(data.liked ?? []),
-		...(data.genreRecs ?? []),
-		...(data.trendingTracks ?? []),
-		...(data.newThisWeek ?? []),
-	];
+	const pool = getHomeTracks(data);
 
 	// 2. Locate the track object explicitly checking the t.uuid field
 	const track = pool.find((t) => t.uuid === trackUuid);
@@ -356,6 +360,9 @@ const handleTrackPlay = (trackUuid, indexHint, data) => {
 			console.error("[homeEvents] Play error:", err);
 			toast({ message: "Couldn't play this track.", type: "error" });
 		});
+	import("@zecco/pages/Player/PlayerPage.js")
+		.then(({ openPlayerOverlay }) => openPlayerOverlay())
+		.catch((err) => console.error("[homeEvents] Could not open full player:", err));
 };
 /**
  * Build a queue from the section that contains the given trackUuid.

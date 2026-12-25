@@ -33,6 +33,7 @@ export const trackRow = (track, index = 0) => `
 			<span class="home-track-artist">${track.artist}</span>
 		</div>
 		<button class="home-track-like ${track.isLiked ? "is-liked" : ""}" data-track-like aria-label="Like" aria-pressed="${!!track.isLiked}"><i class="bi ${track.isLiked ? "bi-heart-fill" : "bi-heart"}"></i></button>
+		<button class="home-row-more" data-track-more data-uuid="${track.uuid}" aria-label="More options"><i class="bi bi-three-dots"></i></button>
 	</div>
 `;
 
