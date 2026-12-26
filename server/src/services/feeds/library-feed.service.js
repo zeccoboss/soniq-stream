@@ -75,15 +75,49 @@ const TRACK_POPULATE = [
 	},
 ];
 const PLAYLIST_SELECT = "name uuid trackIds visibility cover";
-const PLAYLIST_POPULATE = [
-	{ path: "cover", select: "storage" },
-	{
-		path: "trackIds",
-		select: "cover",
-		perDocumentLimit: 1,
-		populate: { path: "cover", select: "storage" },
-	},
-];
+const PLAYLIST_POPULATE = [{ path: "cover", select: "storage" }];
+
+const PREVIEW_SCAN = 12; // look at each playlist's first 12 tracks…
+const PREVIEW_MAX = 4; // …and keep up to 4 distinct covers
+
+// Adds previewCovers to lean playlist docs (trackIds are still raw ObjectIds here).
+// One query for all playlists on the page. Private tracks only count for their owner.
+const withPreviewCovers = async (docs, viewerId) => {
+	const ids = [
+		...new Set(
+			docs.flatMap((p) =>
+				(p.trackIds ?? []).slice(0, PREVIEW_SCAN).map(String),
+			),
+		),
+	];
+	const tracks = ids.length
+		? await Track.find({
+				_id: { $in: ids },
+				$or: [{ visibility: { $ne: "private" } }, { user: viewerId }],
+			})
+				.select("cover")
+				.populate({ path: "cover", select: "storage" })
+				.lean()
+		: [];
+	const storageById = new Map(
+		tracks.map((t) => [String(t._id), t.cover?.storage ?? null]),
+	);
+
+	return docs.map((p) => {
+		const seen = new Set();
+		const previewCovers = [];
+		for (const id of (p.trackIds ?? []).slice(0, PREVIEW_SCAN)) {
+			const s = storageById.get(String(id));
+			if (!s?.baseUrl) continue;
+			const key = `${s.baseUrl}|${s.key}`;
+			if (seen.has(key)) continue; // same album art repeated → skip
+			seen.add(key);
+			previewCovers.push({ storage: { baseUrl: s.baseUrl, key: s.key } });
+			if (previewCovers.length === PREVIEW_MAX) break;
+		}
+		return { ...p, previewCovers };
+	});
+};
 
 // Arrays append on like/upload, so newest = last → reverse, then slice a page
 const pageIds = (ids = [], { page, limit }, { newestLast = true } = {}) => {
@@ -110,7 +144,7 @@ const toPlaylistCard = (p) => ({
 	uuid: p.uuid,
 	name: p.name,
 	public: p.public,
-	trackCount: p.trackIds?.length ?? 0, // send the count, not the whole id array
+	trackCount: p.trackIds?.length ?? 0, // raw ids now, so this is the real count
 	cover: p.cover?.storage
 		? {
 				storage: {
@@ -118,14 +152,8 @@ const toPlaylistCard = (p) => ({
 					key: p.cover.storage.key,
 				},
 			}
-		: p.trackIds?.[0]?.cover?.storage
-			? {
-					storage: {
-						baseUrl: p.trackIds[0].cover.storage.baseUrl,
-						key: p.trackIds[0].cover.storage.key,
-					},
-				}
-			: null,
+		: (p.previewCovers?.[0] ?? null),
+	previewCovers: p.cover?.storage ? [] : (p.previewCovers ?? []),
 	visibility: p.visibility,
 });
 
@@ -169,11 +197,17 @@ const getPlaylists = async (userId, paging) => {
 	const user = await User.findById(userId).select("playlistIds").lean();
 	if (!user) throw new Error("User not found");
 	const { slice, total } = pageIds(user.playlistIds, paging);
+
 	const docs = await Playlist.find({ _id: { $in: slice } })
 		.select(PLAYLIST_SELECT)
 		.populate(PLAYLIST_POPULATE)
 		.lean();
-	return buildPage(byIdOrder(docs, slice).map(toPlaylistCard), total, paging);
+	const withCovers = await withPreviewCovers(docs, userId);
+	return buildPage(
+		byIdOrder(withCovers, slice).map(toPlaylistCard),
+		total,
+		paging,
+	);
 };
 
 // REAL follows: straight from followingId, never derived from tracks
@@ -202,6 +236,7 @@ const getSummary = async (userId) => {
 	if (!user) throw new Error("User not found");
 
 	const previewIds = [...(user.playlistIds ?? [])].reverse().slice(0, 7);
+
 	const [uploadCount, playTotals, playlistDocs] = await Promise.all([
 		Track.countDocuments({ user: userId }),
 		Track.aggregate([
@@ -214,15 +249,17 @@ const getSummary = async (userId) => {
 			.lean(),
 	]);
 
+	const previewDocs = await withPreviewCovers(playlistDocs, userId);
+
 	return {
 		counts: {
 			liked: user.likedTracksIds?.length ?? 0,
 			uploads: uploadCount,
 			plays: playTotals[0]?.total ?? 0,
-			playlists: user.playlistIds?.length ?? 0,
 			following: user.followingId?.length ?? 0,
 			followers: user.followersId?.length ?? 0,
 			recent: user.recentTrackIds?.length ?? 0,
+			playlists: byIdOrder(previewDocs, previewIds).map(toPlaylistCard),
 		},
 		playlists: byIdOrder(playlistDocs, previewIds).map(toPlaylistCard),
 	};
