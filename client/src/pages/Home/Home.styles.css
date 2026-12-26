@@ -1260,6 +1260,11 @@
 	line-height: 1.6;
 	margin-bottom: 4px;
 }
+.home-genre-section-empty {
+	font-size: 0.72rem;
+	color: var(--text-3);
+	padding: 12px 0;
+}
 .home-error-icon {
 	width: 68px;
 	height: 68px;

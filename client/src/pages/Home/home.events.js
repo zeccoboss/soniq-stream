@@ -173,50 +173,37 @@ export const homeEvents = (
 			const genre = chip.dataset.genre ?? "all";
 
 			// Filter track lists in memory — no server call
-			const filtered =
-				genre === "all"
-					? {
-							activeGenre: "all",
-							filteredUploads: data.newUploads ?? [],
-							filteredTop: data.topTracks ?? [],
-							filteredTrending: data.trending ?? [],
-						}
-					: {
-							activeGenre: genre,
-							filteredUploads: (data.newUploads ?? []).filter(
-								(t) =>
-									normaliseGenre(t.genre) === normaliseGenre(genre),
-							),
-							filteredTop: (data.topTracks ?? []).filter(
-								(t) =>
-									normaliseGenre(t.genre) === normaliseGenre(genre),
-							),
-							filteredTrending: (data.trending ?? []).filter(
-								(t) =>
-									normaliseGenre(t.genre) === normaliseGenre(genre),
-							),
-						};
+			const allNewUploads = data.allNewUploads ?? [];
+			const allTopTracks = data.allTopTracks ?? [];
+			const allTrending = data.allTrending ?? [];
+			const filtered = {
+				activeGenre: genre,
+				filteredUploads:
+					genre === "all"
+						? allNewUploads
+						: allNewUploads.filter(
+							(t) => normaliseGenre(t.genre) === normaliseGenre(genre),
+						),
+				filteredTop:
+					genre === "all"
+						? allTopTracks
+						: allTopTracks.filter(
+							(t) => normaliseGenre(t.genre) === normaliseGenre(genre),
+						),
+				filteredTrending:
+					genre === "all"
+						? allTrending
+						: allTrending.filter(
+							(t) => normaliseGenre(t.genre) === normaliseGenre(genre),
+						),
+			};
 
 			setData({
 				activeGenre: filtered.activeGenre,
-				// Pass filtered slices — views read these if present,
-				// fall back to unfiltered if genre has no matches
-				newUploads: filtered.filteredUploads.length
-					? filtered.filteredUploads
-					: genre === "all"
-						? data.newUploads
-						: [],
-				topTracks: filtered.filteredTop.length
-					? filtered.filteredTop
-					: genre === "all"
-						? data.topTracks
-						: [],
-				trending: filtered.filteredTrending.length
-					? filtered.filteredTrending
-					: genre === "all"
-						? data.trending
-						: [],
-			});
+				newUploads: filtered.filteredUploads,
+				topTracks: filtered.filteredTop,
+				trending: filtered.filteredTrending,
+			}, { cache: false });
 		});
 	}
 

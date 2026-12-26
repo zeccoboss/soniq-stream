@@ -35,8 +35,11 @@ export const HomePage = async (ctx) => {
 		// Discover
 		genres: [],
 		newUploads: [],
+		allNewUploads: [],
 		trending: [],
+		allTrending: [],
 		topTracks: [],
+		allTopTracks: [],
 		popularRightNow: [],
 		activeGenre: "all",
 
@@ -87,9 +90,9 @@ export const HomePage = async (ctx) => {
 		}
 	};
 
-	const setData = async (updates) => {
+	const setData = async (updates, { cache = true } = {}) => {
 		data = { ...data, ...updates };
-		if (feedCache.data) {
+		if (cache && feedCache.data) {
 			feedCache.data = { ...feedCache.data, ...updates };
 		}
 		await render();
@@ -129,7 +132,14 @@ export const HomePage = async (ctx) => {
 					...feedCache.data,
 					user: store?.auth.user ?? null,
 					isLoggedIn: store?.auth?.isLoggedIn || !!store?.auth?.user,
+					activeGenre: "all",
 				};
+				data.allNewUploads = data.allNewUploads ?? data.newUploads ?? [];
+				data.allTopTracks = data.allTopTracks ?? data.topTracks ?? [];
+				data.allTrending = data.allTrending ?? data.trending ?? [];
+				data.newUploads = data.allNewUploads;
+				data.topTracks = data.allTopTracks;
+				data.trending = data.allTrending;
 				if (!data.isLoggedIn) data.unreadCount = 0;
 				state = "content";
 				await render();
@@ -222,6 +232,9 @@ export const HomePage = async (ctx) => {
 				data.newUploads = discoverRes?.newUploads ?? [];
 				data.trending = discoverRes?.trending ?? [];
 				data.topTracks = discoverRes?.topTracks ?? [];
+				data.allNewUploads = data.newUploads;
+				data.allTrending = data.trending;
+				data.allTopTracks = data.topTracks;
 				data.popularRightNow = discoverRes?.popular ?? [];
 				data.activeGenre = "all";
 			} else {

@@ -64,38 +64,37 @@ const genreCardRow = (genres = []) => `
 `;
 
 // ── New upload section ──────────────────────────────────────
-const newUploadsSection = (tracks = []) => {
-	if (!tracks.length) return "";
+const sectionEmptyState = (genre) =>
+	`<p class="home-genre-section-empty">No ${genre} tracks yet</p>`;
+
+const newUploadsSection = (tracks = [], activeGenre = "all") => {
+	if (!tracks.length && activeGenre === "all") return "";
 	return `
 		<section class="home-sec" id="home-new-upload">
 			${sectionHead("New upload", "home-see-all-upload", "See all", "Fresh from the community")}
-			${trackPager(tracks, { id: "home-upload-pager" })}
+			${tracks.length ? trackPager(tracks, { id: "home-upload-pager" }) : sectionEmptyState(activeGenre)}
 		</section>
 	`;
 };
 
 // ── Trending section (horizontal snap scroll) ────────────────
-const trendingSection = (tracks = []) => {
-	if (!tracks.length) return "";
+const trendingSection = (tracks = [], activeGenre = "all") => {
+	if (!tracks.length && activeGenre === "all") return "";
 	return `
 		<section class="home-sec" id="home-trending">
 			${sectionHead("Trending Now", "home-see-all-trending", "See all", "Hot this week")}
-			<div class="home-hscroll home-trending-rail" id="home-trending-scroll">
-				${tracks.map((t) => trackCard(t, { compact: true })).join("")}
-			</div>
+			${tracks.length ? `<div class="home-hscroll home-trending-rail" id="home-trending-scroll">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>` : sectionEmptyState(activeGenre)}
 		</section>
 	`;
 };
 
 // ── Top Tracks section (vertical list) ──────────────────────
-const topTracksSection = (tracks = []) => {
-	if (!tracks.length) return "";
+const topTracksSection = (tracks = [], activeGenre = "all") => {
+	if (!tracks.length && activeGenre === "all") return "";
 	return `
 		<section class="home-sec" id="home-top-tracks">
 			${sectionHead("Top Tracks", "home-see-all-top", "See all", "Most liked")}
-			<div class="home-hscroll home-top-rail" id="home-top-rail">
-				${tracks.map((t) => trackCard(t, { compact: true })).join("")}
-			</div>
+			${tracks.length ? `<div class="home-hscroll home-top-rail" id="home-top-rail">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>` : sectionEmptyState(activeGenre)}
 		</section>
 	`;
 };
@@ -132,6 +131,7 @@ export const DiscoverView = (data = {}, isMobile = false) => {
 	} = data;
 
 	const hasContent = newUploads.length || trending.length || topTracks.length;
+	const hasFilteredView = activeGenre !== "all";
 
 	const html = `
 		<div class="home-tab-view home-discover-view" data-tab="discover">
@@ -139,16 +139,16 @@ export const DiscoverView = (data = {}, isMobile = false) => {
 			${genreChips(genres, activeGenre)}
 
 			${
-				!hasContent
+				!hasContent && !hasFilteredView
 					? discoverEmptyState()
 					: `
 					<div class="home-genre-row-wrap">
 						${sectionHead("Browse Genres", "home-see-all-genres")}
 						${genreCardRow(genres)}
 					</div>
-					${trendingSection(trending)}
-					${newUploadsSection(newUploads)}
-					${topTracksSection(topTracks)}
+					${trendingSection(trending, activeGenre)}
+					${newUploadsSection(newUploads, activeGenre)}
+					${topTracksSection(topTracks, activeGenre)}
 				`
 			}
 		</div>
