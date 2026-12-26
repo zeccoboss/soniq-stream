@@ -28,6 +28,10 @@ const updateUserSchema = z
 		firstName: z.string().trim().min(1, "First name is required").max(50),
 		lastName: z.string().trim().min(1, "Last name is required").max(50),
 		bio: z.string().trim().max(300, "Bio must be under 300 characters"),
+		genres: z
+			.array(z.string().trim().min(1).max(30))
+			.max(5, "Pick up to 5 genres")
+			.transform((list) => [...new Set(list)]), // drop duplicates
 	})
 	.partial()
 	.strict()

@@ -213,7 +213,8 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const updateUser = async (req, res) => {
 	try {
-		const { username, firstName, lastName, bio } = req.body;
+		const { username, firstName, lastName, bio, genres } = req.body;
+
 		const userId = req.user._id;
 
 		if (username) {
@@ -241,6 +242,7 @@ const updateUser = async (req, res) => {
 		if (lastName !== undefined)
 			updates.lastName = lastName === "" ? null : lastName;
 		if (bio !== undefined) updates.bio = bio === "" ? null : bio;
+		if (genres !== undefined) updates.genres = genres;
 
 		const user = await UserModel.findByIdAndUpdate(
 			userId,
@@ -263,6 +265,7 @@ const updateUser = async (req, res) => {
 				lastName: user.lastName,
 				fullname: user.fullname,
 				bio: user.bio,
+				genres: user.genres,
 			},
 		});
 	} catch (err) {
