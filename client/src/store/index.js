@@ -2,7 +2,7 @@ import { BaseStore } from "./base.store";
 import { AuthStore } from "./auth.store";
 import { PlayerStore } from "./player.store";
 import { UiStore } from "./ui.store";
-import trackService from "@zecco/services/api/track.service";
+import { trackService } from "@zecco/services/api/track.service";
 import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 
