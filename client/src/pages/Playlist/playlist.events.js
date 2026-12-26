@@ -54,6 +54,11 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 				actions: buildTrackActions(track, {
 					section: "playlists",
 					anchorEl: button,
+					playlist: { uuid: playlist.uuid, name: playlist.name },
+					onPlaylistTrackRemoved: (uuid) =>
+						setPlaylist({
+							trackIds: playlist.trackIds.filter((item) => item.uuid !== uuid),
+						}),
 				}),
 			});
 		});

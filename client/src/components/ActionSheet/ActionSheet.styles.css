@@ -88,17 +88,17 @@
 .action-sheet-item {
 	box-sizing: border-box;
 	width: 100%;
-	min-height: 48px;
-	flex: 0 0 48px;
+	min-height: 42px;
+	flex: 0 0 42px;
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	padding: 0 16px;
+	gap: 12px;
+	padding: 0 14px;
 	background: none;
 	border: none;
 	border-radius: 0;
 	color: var(--text-1);
-	font-size: 14px;
+	font-size: 13px;
 	font-family: var(--font-body);
 	cursor: pointer;
 	text-align: left;
@@ -108,15 +108,15 @@
 	background: var(--glass-hover);
 }
 .action-sheet-icon {
-	width: 32px;
-	height: 32px;
-	border-radius: 10px;
+	width: 28px;
+	height: 28px;
+	border-radius: 9px;
 	background: var(--glass-hover);
 	display: grid;
 	place-items: center;
-	font-size: 14px;
+	font-size: 13px;
 	color: var(--accent);
-	flex: 0 0 32px;
+	flex: 0 0 28px;
 }
 .action-sheet-label {
 	min-width: 0;

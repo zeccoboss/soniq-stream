@@ -6,7 +6,6 @@ import { hideModal, showModal } from "@zecco/components/Modal/Modal.js";
 import { playlistService } from "@zecco/services/api/playlist.service";
 import { trackService } from "@zecco/services/api/track.service";
 import { store } from "@zecco/store/";
-import { viewNavigate } from "@zecco/utils/view-navigate";
 import {
 	toPlayerTrack,
 	escapeHtml,
@@ -124,8 +123,23 @@ const togglePlaylistTrack = async (playlist, track) => {
 					: `Removed from "${playlist.name}"`,
 			type: "success",
 		});
+		return true;
 	} catch {
 		toast({ message: "Couldn't update that playlist", type: "error" });
+		return false;
+	}
+};
+
+const toggleTrackLike = async (track) => {
+	if (!requireAuth("like tracks")) return;
+	try {
+		const result = await trackService.likeTrack(track.uuid);
+		toast({
+			message: result?.liked ? "Added to Liked Songs" : "Removed from Liked Songs",
+			type: "success",
+		});
+	} catch {
+		toast({ message: "Couldn't update your likes", type: "error" });
 	}
 };
 
@@ -157,7 +171,7 @@ const openPlaylistPicker = async (anchorEl, track) => {
 			title: "Add to playlist",
 			actions: [
 				...lists.map((playlist) => ({
-					label: escapeHtml(playlist.name),
+					label: `${playlist.hasTrack ? "Remove from" : "Add to"} “${escapeHtml(playlist.name)}”`,
 					icon: playlist.hasTrack
 						? "bi-check-circle-fill"
 						: "bi-plus-circle",
@@ -177,33 +191,44 @@ const openPlaylistPicker = async (anchorEl, track) => {
 
 export const buildTrackActions = (
 	track,
-	{ section, onTrackRemoved, anchorEl } = {},
+	{ section, onTrackRemoved, onPlaylistTrackRemoved, anchorEl, playlist } = {},
 ) => {
 	const playerTrack = toPlayerTrack(track);
 	const artistUuid = track?.user?.uuid;
 	const actions = [
 		{
-			label: "Play next",
-			icon: "bi-skip-forward-fill",
-			onClick: () => notifyQueue(store.player.playNext(playerTrack)),
-		},
-		{
 			label: "Add to queue",
 			icon: "bi-list-ol",
 			onClick: () => notifyQueue(store.player.addToQueue(playerTrack)),
 		},
-		{
+	];
+	if (playlist?.uuid) {
+		actions.push({
+			label: `Remove from “${escapeHtml(playlist.name || "this playlist")}”`,
+			icon: "bi-dash-circle",
+			danger: true,
+			onClick: async () => {
+				const removed = await togglePlaylistTrack(
+					{ ...playlist, hasTrack: true },
+					track,
+				);
+				if (removed) onPlaylistTrackRemoved?.(track.uuid);
+			},
+		});
+	} else {
+		actions.push({
 			label: "Add to playlist",
 			icon: "bi-music-note-list",
 			onClick: () => openPlaylistPicker(anchorEl, track),
-		},
-	];
-	if (artistUuid)
-		actions.push({
-			label: "Go to Artist",
-			icon: "bi-person-circle",
-			onClick: () => viewNavigate("/profile", { identifier: artistUuid }),
 		});
+	}
+	if (section !== "liked") {
+		actions.push({
+			label: "Like track",
+			icon: "bi-heart",
+			onClick: () => toggleTrackLike(track),
+		});
+	}
 	actions.push({
 		label: "Share",
 		icon: "bi-share",

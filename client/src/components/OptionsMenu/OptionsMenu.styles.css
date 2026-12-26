@@ -48,13 +48,13 @@
 .options-menu-item {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	padding: 9px 12px;
+	gap: 8px;
+	padding: 7px 10px;
 	background: none;
 	border: none;
 	border-radius: var(--radius-sm);
 	color: var(--text-1);
-	font-size: 0.68rem;
+	font-size: 0.64rem;
 	font-family: var(--font-body);
 	cursor: pointer;
 	text-align: left;
@@ -64,9 +64,9 @@
 	background: var(--glass-hover);
 }
 .options-menu-item i {
-	font-size: 0.78rem;
+	font-size: 0.72rem;
 	color: var(--text-3);
-	width: 16px;
+	width: 14px;
 	flex-shrink: 0;
 }
 .options-menu-item--danger {
