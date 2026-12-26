@@ -62,9 +62,31 @@ const refreshAccessToken = (staleToken) => {
 };
 
 let sessionEnding = false;
-const endSession = (code) => {
+const recordLogout = (reason, status, code, url) => {
+	const logout = {
+		at: new Date().toISOString(),
+		reason,
+		status: status ?? null,
+		code: code ?? null,
+		url: url ?? null,
+	};
+	try {
+		localStorage.setItem("lastLogout", JSON.stringify(logout));
+	} catch (e) {
+		console.warn("[Session] could not save logout trace:", e?.message);
+	}
+	console.warn("[Session] sign-out:", logout);
+};
+
+const endSession = (code, error) => {
 	if (sessionEnding) return; // many requests can fail at once, so only handle the first
 	sessionEnding = true;
+	recordLogout(
+		code,
+		error?.response?.status,
+		error?.response?.data?.code,
+		error?.config?.url,
+	);
 
 	const message =
 		code === "ACCOUNT_SUSPENDED"
@@ -90,7 +112,7 @@ apiClient.interceptors.response.use(
 	async (error) => {
 		const code = error.response?.data?.code;
 		if (code === "ACCOUNT_DELETED" || code === "ACCOUNT_SUSPENDED") {
-			endSession(code);
+			endSession(code, error);
 			return Promise.reject(error);
 		}
 
@@ -140,6 +162,12 @@ apiClient.interceptors.response.use(
 						originalRequest.headers.Authorization = `Bearer ${current}`;
 						return apiClient(originalRequest);
 					}
+					recordLogout(
+						"REFRESH_FAILED",
+						status,
+						refreshError?.response?.data?.code,
+						originalRequest.url,
+					);
 					store.auth.clear();
 					router.replace("/auth/login");
 				}

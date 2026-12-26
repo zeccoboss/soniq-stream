@@ -40,6 +40,19 @@ export const SettingsPage = async (ctx) => {
 		root.__settingsUserData = userData;
 		const view = await UI({ state, ctx, userData, settingsData });
 		root.replaceChildren(view);
+		try {
+			const lastLogout = localStorage.getItem("lastLogout");
+			if (lastLogout) {
+				const { at, reason } = JSON.parse(lastLogout);
+				const signOutNote = document.createElement("p");
+				signOutNote.textContent = `Last sign-out: ${new Date(at).toLocaleString()} (${reason})`;
+				signOutNote.style.cssText =
+					"margin: 8px 16px; color: var(--text-secondary, #888); font-size: 0.75rem;";
+				root.append(signOutNote);
+			}
+		} catch (e) {
+			console.warn("[SettingsPage] Could not read last sign-out:", e?.message);
+		}
 		// Bind events to fresh DOM every render
 		settingsEvents(root, { state, setState, userData, settingsData });
 	};
