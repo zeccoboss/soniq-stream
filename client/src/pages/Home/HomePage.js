@@ -5,6 +5,7 @@ import { homeEvents } from "@zecco/pages/Home/home.events.js";
 import { store } from "@zecco/store/index.js";
 import { trackService } from "@zecco/services/api/track.service.js";
 import { notificationPoller } from "@zecco/services/notification.poller.js";
+import { autoMarquee } from "@zecco/pages/Player/marquee.js";
 
 const feedCache = {
 	data: null,
@@ -20,6 +21,10 @@ export const HomePage = async (ctx) => {
 	let state = "skeleton";
 	let isMounted = true;
 	let controller = null;
+	const stopMarquees = autoMarquee(
+		".home-track-title, .home-track-artist, .home-card-title, .home-card-artist",
+		root,
+	);
 
 	let data = {
 		user: store?.auth.user ?? null,
@@ -262,6 +267,7 @@ export const HomePage = async (ctx) => {
 
 	root.__onUnmount = () => {
 		isMounted = false;
+		stopMarquees();
 		window.removeEventListener("notifications:unread", onUnread);
 		controller?.abort();
 	};

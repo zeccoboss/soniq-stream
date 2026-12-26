@@ -5,6 +5,7 @@ import { libraryEvents } from "@zecco/pages/Library/library.events";
 import { libraryService } from "@zecco/services/api/library.service";
 import { toast } from "@zecco/components/Toast/Toast";
 import { store } from "@zecco/store/";
+import { autoMarquee } from "@zecco/pages/Player/marquee.js";
 import {
 	LIBRARY_SECTIONS,
 	renderSectionItems,
@@ -41,6 +42,10 @@ export const LibraryPage = async (ctx) => {
 	let state = "loading";
 	let isMounted = true;
 	let controller = null;
+	const stopMarquees = autoMarquee(
+		".lib-track-title, .lib-track-artist, .lib-playlist-title",
+		root,
+	);
 
 	let summary = null; // overview only: { counts, playlists }
 	let items = []; // section only: grows as pages load
@@ -249,6 +254,7 @@ export const LibraryPage = async (ctx) => {
 
 	root.__onUnmount = () => {
 		isMounted = false;
+		stopMarquees();
 		window.removeEventListener("library:invalidate", onLibraryInvalidate);
 		controller?.abort();
 	};

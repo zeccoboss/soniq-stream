@@ -4,6 +4,7 @@ import { PlaylistDesktop } from "./PlaylistDesktop.js";
 import { PlaylistMobile } from "./PlaylistMobile.js";
 import { playlistEvents } from "./playlist.events.js";
 import { playlistService } from "@zecco/services/api/playlist.service.js";
+import { autoMarquee } from "@zecco/pages/Player/marquee.js";
 
 /**
  * PlaylistPage — orchestrator
@@ -32,6 +33,10 @@ export const PlaylistPage = async (ctx) => {
 	let playlist = null;
 	let isMounted = true;
 	let controller = null;
+	const stopMarquees = autoMarquee(
+		".playlist-track-title, .playlist-track-artist",
+		root,
+	);
 
 	const isMobile = mobileScreen.matches;
 	const UI = isMobile ? PlaylistMobile : PlaylistDesktop;
@@ -92,6 +97,7 @@ export const PlaylistPage = async (ctx) => {
 
 	root.__onUnmount = () => {
 		isMounted = false;
+		stopMarquees();
 		controller?.abort();
 	};
 

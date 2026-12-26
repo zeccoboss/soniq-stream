@@ -1,3 +1,5 @@
+import { buildCoverGridHTML } from "@zecco/helpers/cover-grid.js";
+
 export const formatTrackCount = (n = 0) => `${n} track${n === 1 ? "" : "s"}`;
 export const isOwnerOfPlaylist = (playlist) => !!playlist?.viewer?.isOwner;
 export const hasSavedPlaylist = (playlist) => !!playlist?.viewer?.hasSaved;
@@ -19,3 +21,31 @@ export const getPlaylistTrackTitle = (track) =>
 
 export const getPlaylistTrackArtist = (track) =>
 	track?.artist?.trim() || track?.artists?.filter(Boolean).join(", ") || "Unknown artist";
+
+export const getPlaylistCoverImages = (playlist) => {
+	const customCover = getPlaylistImageUrl(playlist?.cover);
+	if (customCover) return [customCover];
+
+	return [...new Set((playlist?.trackIds ?? [])
+		.map((track) => getPlaylistImageUrl(track?.cover))
+		.filter(Boolean))];
+};
+
+export const buildPlaylistCoverHTML = (playlist) =>
+	buildCoverGridHTML(getPlaylistCoverImages(playlist)).replace(
+		'class="cover-grid',
+		'class="playlist-cover-lg cover-grid',
+	);
+
+export const getPlaylistDuration = (tracks = []) => {
+	const seconds = tracks.reduce(
+		(total, track) => total + (Number(track?.duration) || 0),
+		0,
+	);
+	const minutes = Math.floor(seconds / 60);
+	const hours = Math.floor(minutes / 60);
+	const remainingMinutes = minutes % 60;
+	if (hours)
+		return `${hours} hr${remainingMinutes ? ` ${remainingMinutes} min` : ""}`;
+	return `${minutes} min`;
+};

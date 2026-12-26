@@ -258,6 +258,17 @@
 	height: 100%;
 	object-fit: cover;
 }
+.playlist-track-info {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+}
+.playlist-track-title,
+.playlist-track-artist {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .playlist-track-more {
 	width: 44px;
 	height: 44px;

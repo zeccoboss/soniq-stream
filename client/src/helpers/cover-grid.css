@@ -1,0 +1,43 @@
+.cover-grid {
+	overflow: hidden;
+}
+.cover-grid--0 {
+	display: grid;
+	place-items: center;
+}
+.cover-grid--1 {
+	display: grid;
+	grid-template-columns: 1fr;
+	grid-template-rows: 1fr;
+}
+.cover-grid--2 {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	grid-template-rows: 1fr;
+	gap: 2px;
+}
+.cover-grid--3 {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	grid-template-rows: repeat(2, 1fr);
+	gap: 2px;
+}
+.cover-grid--3 img:first-child {
+	grid-row: 1 / span 2;
+}
+.cover-grid--4 {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	grid-template-rows: repeat(2, 1fr);
+	gap: 2px;
+}
+.cover-grid--1 img,
+.cover-grid--2 img,
+.cover-grid--3 img,
+.cover-grid--4 img {
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	object-fit: cover;
+}
