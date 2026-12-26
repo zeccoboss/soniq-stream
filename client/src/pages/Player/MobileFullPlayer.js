@@ -54,7 +54,7 @@ const MobileFullPlayer = () => {
 						<div class="mfp-track-title" id="mfp-track-title">Midnight Drive</div>
 						<div class="mfp-track-artist" id="mfp-track-artist">Artist Name · Afrobeats</div>
 					</div>
-					<button class="mfp-like-btn" id="mfp-like-btn" aria-label="Like track">
+					<button class="mfp-like-btn" id="mfp-like-btn" data-track-like aria-label="Like track">
 						<i class="bi bi-heart" id="mfp-like-icon"></i>
 					</button>
 				</div>

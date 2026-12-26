@@ -12,6 +12,7 @@ import {
 	buildPlaylistCoverHTML,
 } from "./playlist.helpers.js";
 import "./Playlist.styles.css";
+import { isTrackLiked } from "@zecco/helpers/track-like.js";
 
 /**
  * PlaylistMobile — same states/logic as Desktop, single-column stack.
@@ -24,7 +25,7 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 		.setId("playlist-section-mobile");
 
 	const trackRow = (t, i) => `
-		<div class="playlist-track-row" data-playlist-track-index="${i}">
+		<div class="playlist-track-row" data-playlist-track-index="${i}" data-playlist-track-uuid="${t.uuid ?? ""}">
 			<span class="playlist-track-num">${i + 1}</span>
 			<div class="playlist-track-cover">
 			<img src="${getPlaylistImageUrl(t.cover)}" alt="" onerror="this.style.display='none'" />
@@ -34,6 +35,7 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 				<p class="playlist-track-title">${getPlaylistTrackTitle(t)}</p>
 				<p class="playlist-track-artist">${getPlaylistTrackArtist(t)}</p>
 			</div>
+			<button class="playlist-track-like" data-track-like type="button" aria-label="${isTrackLiked(t) ? "Unlike track" : "Like track"}" aria-pressed="${isTrackLiked(t)}"><i class="bi bi-heart${isTrackLiked(t) ? "-fill" : ""}"></i></button>
 			<button class="playlist-track-more" data-playlist-track-options type="button" aria-label="More options for ${getPlaylistTrackTitle(t)}">
 				<i class="bi bi-three-dots"></i>
 			</button>

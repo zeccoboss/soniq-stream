@@ -8,8 +8,6 @@ import { playlistService } from "@zecco/services/api/playlist.service";
 import { logger } from "@zecco/core/logger";
 import { wirePlaylistCardClicks } from "@zecco/components/PlaylistCard/PlaylistCard";
 import { wireTrackCardClicks } from "@zecco/components/TrackCard/TrackCard";
-import { trackService } from "@zecco/services/api/track.service.js";
-import { requireAuth } from "@zecco/utils/require-auth.js";
 import meService from "@zecco/services/api/me.service.js";
 import { store } from "@zecco/store/index.js";
 
@@ -24,10 +22,6 @@ export const profileEvents = (
 	wireTrackCardClicks(root, {
 		tracks: data.tracks ?? [],
 		source: "Uploads",
-		onLikeToggle: async (track) => {
-			if (!requireAuth("like tracks")) throw new Error("Authentication required");
-			return trackService.toggleLike(track.uuid);
-		},
 	});
 
 	// ── Tab Switching Helper ──

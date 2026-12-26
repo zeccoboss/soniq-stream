@@ -1,4 +1,5 @@
 import { getOverlay } from "@zecco/layouts/Overlay/Overlay.js";
+import defaultCover from "@zecco/assets/images/track-cover.png";
 import "./ActionSheet.styles.css";
 
 /**
@@ -46,6 +47,7 @@ export const hideActionSheet = (onHidden = null, { immediate = false } = {}) => 
 
 export const showActionSheet = ({
 	title = null,
+	header = null,
 	actions = [],
 	closable = true,
 }) => {
@@ -66,16 +68,26 @@ export const showActionSheet = ({
 
 	sheet.innerHTML = `
 		<div class="action-sheet-handle-area" aria-hidden="true"><span class="action-sheet-handle"></span></div>
-		${title ? `<div class="action-sheet-header"><p class="action-sheet-title">${title}</p></div>` : ""}
+		${header ? `
+			<div class="action-sheet-header action-sheet-track-header">
+				<img class="action-sheet-track-cover" src="${escapeHtml(header.cover || defaultCover)}" alt="" onerror="this.onerror=null;this.src='${defaultCover}'" />
+				<div class="action-sheet-track-meta">
+					<p class="action-sheet-track-title">${escapeHtml(header.title)}</p>
+					<p class="action-sheet-track-subtitle">${escapeHtml(header.subtitle)}</p>
+				</div>
+			</div>
+		` : title ? `<div class="action-sheet-header"><p class="action-sheet-title">${escapeHtml(title)}</p></div>` : ""}
 		<div class="action-sheet-list">
 			${actions
 				.map(
-					(a, i) => `
-				<button class="action-sheet-item" data-action-index="${i}" type="button">
-					<span class="action-sheet-icon"><i class="bi ${a.icon}"></i></span>
-					<span class="action-sheet-label">${a.label}</span>
-				</button>
-			`,
+					(a, i) => a.type === "divider"
+						? '<div class="action-sheet-divider" role="separator"></div>'
+						: `
+							<button class="action-sheet-item ${a.danger ? "action-sheet-item--danger" : ""}" data-action-index="${i}" type="button">
+								<span class="action-sheet-icon"><i class="bi ${a.icon}"></i></span>
+								<span class="action-sheet-label">${escapeHtml(a.label)}</span>
+							</button>
+						`,
 				)
 				.join("")}
 		</div>
@@ -169,5 +181,13 @@ export const showActionSheet = ({
 		cleanups.forEach((cleanup) => cleanup());
 	};
 };
+
+const escapeHtml = (value = "") =>
+	String(value)
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
 
 export default showActionSheet;

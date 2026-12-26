@@ -7,6 +7,7 @@ import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
 import { sharePlaylist } from "@zecco/helpers/share.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { toPlayerTrack } from "@zecco/pages/Library/library.helpers.js";
+import { toggleTrackLiked } from "@zecco/helpers/track-like.js";
 
 export const playlistEvents = (root, { playlist, setPlaylist }) => {
 	// ── Save / unsave (hidden entirely for the owner — see template) ──
@@ -50,8 +51,7 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 			const track = playlist.trackIds?.[Number(row?.dataset.playlistTrackIndex)];
 			if (!track) return;
 			showOptionsMenu(button, {
-				title: track.title,
-				actions: buildTrackActions(track, {
+				...buildTrackActions(track, {
 					section: "playlists",
 					anchorEl: button,
 					playlist: { uuid: playlist.uuid, name: playlist.name },
@@ -66,6 +66,11 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 
 	// ── Track rows → load the whole playlist as the queue, start at click ──
 	root.querySelectorAll("[data-playlist-track-index]").forEach((row) => {
+		row.querySelector("[data-track-like]")?.addEventListener("click", async (event) => {
+			event.stopPropagation();
+			const track = playlist.trackIds?.[Number(row.dataset.playlistTrackIndex)];
+			if (track) await toggleTrackLiked(track);
+		});
 		row.addEventListener("click", () => {
 			const index = Number(row.dataset.playlistTrackIndex);
 			store.player.loadQueue(playableTracks, index, playlist.name);

@@ -672,6 +672,15 @@
 	border-radius: 50%;
 	transition: color 150ms, background 150ms;
 }
+.lib-track-like {
+	width: 40px;
+	height: 44px;
+	flex: 0 0 40px;
+	border: 0;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 16px;
+}
 .lib-track-more:hover,
 .lib-track-more:focus-visible {
 	color: var(--text-1);

@@ -12,6 +12,7 @@ import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
 import { sharePlaylist } from "@zecco/helpers/share.js";
+import { toggleTrackLiked } from "@zecco/helpers/track-like.js";
 
 const QUEUE_TOASTS = {
 	started: ["Playing now", "success"],
@@ -118,7 +119,7 @@ const libraryEvents = (
 	if (!container) return;
 	const queueSource = LIBRARY_SECTIONS[section]?.title ?? "Your Playlists";
 
-	container.addEventListener("click", (e) => {
+	container.addEventListener("click", async (e) => {
 		// ── Create playlist ──────────────────────────────
 		if (e.target.closest("#lib-new-playlist-btn, #lib-create-playlist-btn")) {
 			showPlaylistModal({
@@ -172,6 +173,13 @@ const libraryEvents = (
 		}
 
 		// ── Track "⋮" menu (checked BEFORE the row click) ─
+		const likeBtn = e.target.closest("[data-track-like]");
+		if (likeBtn) {
+			const uuid = likeBtn.closest("[data-track-uuid]")?.dataset.trackUuid;
+			const track = getItems().find((item) => item.uuid === uuid);
+			if (track) await toggleTrackLiked(track);
+			return;
+		}
 		const optionsBtn = e.target.closest("[data-track-options]");
 		if (optionsBtn) {
 			const uuid =
@@ -179,8 +187,7 @@ const libraryEvents = (
 			const track = getItems().find((t) => t.uuid === uuid);
 			if (!track) return;
 			showOptionsMenu(optionsBtn, {
-				title: track.title,
-				actions: buildTrackActions(track, {
+				...buildTrackActions(track, {
 					section,
 					onTrackRemoved,
 					anchorEl: optionsBtn,

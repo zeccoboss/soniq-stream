@@ -69,6 +69,12 @@
 	width: 14px;
 	flex-shrink: 0;
 }
+.options-menu-divider {
+	height: 1px;
+	flex: 0 0 1px;
+	margin: 4px 8px;
+	background: var(--surface-float-border);
+}
 .options-menu-item--danger {
 	color: var(--error);
 }

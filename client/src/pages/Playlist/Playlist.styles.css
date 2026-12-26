@@ -231,6 +231,15 @@
 .playlist-track-row:hover {
 	background: var(--glass);
 }
+.playlist-track-like {
+	width: 40px;
+	height: 44px;
+	flex: 0 0 40px;
+	border: 0;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 16px;
+}
 .playlist-track-num {
 	width: 18px;
 	text-align: center;

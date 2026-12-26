@@ -432,6 +432,16 @@
 	cursor: pointer;
 	transition: background 0.15s;
 }
+.srch-track-like,
+.srch-track-more {
+	width: 40px;
+	height: 44px;
+	flex: 0 0 40px;
+	border: 0;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 16px;
+}
 .srch-track-row:hover {
 	background: var(--glass);
 }

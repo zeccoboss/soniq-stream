@@ -2,15 +2,11 @@ import { store } from "@zecco/store";
 import CreateElement from "@zecco/utils/dom/create-element.js";
 import TRACK_COVER from "@zecco/assets/images/track-cover.png";
 import { createMarquee } from "@zecco/pages/Player/marquee.js";
-import { trackService } from "@zecco/services/api/track.service.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
-import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
-import { playlistService } from "@zecco/services/api/playlist.service.js";
-import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { openSleepTimerMenu } from "@zecco/utils/sleep-timer.helper.js";
-import { requireAuth } from "@zecco/utils/require-auth.js";
-import { buildShareUrl } from "@zecco/utils/share-url.js";
+import { isTrackLiked, toggleTrackLiked } from "@zecco/helpers/track-like.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
 
 const formatTime = (seconds) => {
 	if (!seconds || Number.isNaN(seconds) || seconds < 0) return "0:00";
@@ -80,6 +76,7 @@ const FooterDesktop = () => {
 	const likeControl = el.querySelector(".player-like");
 	const moreActionsButton = el.querySelector(".player-more-actions");
 	likeControl?.setAttribute("role", "button");
+	likeControl?.setAttribute("data-track-like", "");
 	likeControl?.setAttribute("tabindex", "0");
 	likeControl?.setAttribute("aria-label", "Like track");
 	let isOpeningFullPlayer = false;
@@ -92,10 +89,17 @@ const FooterDesktop = () => {
 		isOpeningFullPlayer = true;
 		import("@zecco/pages/Player/PlayerPage.js")
 			.then(({ openPlayerOverlay, closePlayerOverlay }) => {
-				if (document.getElementById("app")?.classList.contains("player-open-desktop")) closePlayerOverlay();
+				if (
+					document
+						.getElementById("app")
+						?.classList.contains("player-open-desktop")
+				)
+					closePlayerOverlay();
 				else openPlayerOverlay();
 			})
-			.finally(() => { isOpeningFullPlayer = false; });
+			.finally(() => {
+				isOpeningFullPlayer = false;
+			});
 	};
 	const onFooterClick = (event) => {
 		if (suppressPlayerClick) {
@@ -106,7 +110,8 @@ const FooterDesktop = () => {
 		if (
 			!store.player.currentTrack ||
 			event.target.closest("button, .player-like, .vol, .track")
-		) return;
+		)
+			return;
 		toggleFullPlayer();
 	};
 	el.addEventListener("click", onFooterClick);
@@ -115,8 +120,13 @@ const FooterDesktop = () => {
 			event.button !== 0 ||
 			!store.player.currentTrack ||
 			event.target.closest("button, .player-like, .vol, .track")
-		) return;
-		miniPointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+		)
+			return;
+		miniPointerStart = {
+			id: event.pointerId,
+			x: event.clientX,
+			y: event.clientY,
+		};
 		el.setPointerCapture(event.pointerId);
 	};
 	const onMiniPointerUp = (event) => {
@@ -127,11 +137,15 @@ const FooterDesktop = () => {
 		if (dy < -30 && Math.abs(dy) > Math.abs(dx)) {
 			suppressPlayerClick = true;
 			clearTimeout(suppressPlayerClickTimer);
-			suppressPlayerClickTimer = setTimeout(() => { suppressPlayerClick = false; }, 400);
+			suppressPlayerClickTimer = setTimeout(() => {
+				suppressPlayerClick = false;
+			}, 400);
 			toggleFullPlayer();
 		}
 	};
-	const onMiniPointerCancel = () => { miniPointerStart = null; };
+	const onMiniPointerCancel = () => {
+		miniPointerStart = null;
+	};
 	el.addEventListener("pointerdown", onMiniPointerDown);
 	el.addEventListener("pointerup", onMiniPointerUp);
 	el.addEventListener("pointercancel", onMiniPointerCancel);
@@ -176,24 +190,30 @@ const FooterDesktop = () => {
 		if (thumb.getAttribute("src") !== cover) thumb.src = cover;
 		titleLine.set(track ? (track.title ?? "—") : "No track selected");
 		artistLine.set(track ? (track.artist ?? "—") : "Unknown artist");
-		likeControl?.classList.toggle("liked", Boolean(track?.isLiked));
-		likeControl?.setAttribute("aria-pressed", String(Boolean(track?.isLiked)));
+		const liked = isTrackLiked(track);
+		likeControl.dataset.trackLikeUuid = track?.uuid ?? "";
+		likeControl?.classList.toggle("liked", liked);
+		likeControl?.setAttribute(
+			"aria-pressed",
+			String(liked),
+		);
 		const icon = likeControl?.querySelector("i");
-		if (icon) icon.className = `bi bi-heart${track?.isLiked ? "-fill" : ""}`;
+		if (icon) icon.className = `bi bi-heart${liked ? "-fill" : ""}`;
 	};
 
 	const toggleLike = async () => {
 		const track = store.player.currentTrack;
 		if (!track?.uuid) return;
-		if (!requireAuth("like tracks")) return;
 		if (likeControl?.getAttribute("aria-busy") === "true") return;
 		likeControl?.setAttribute("aria-busy", "true");
 		try {
-			const res = await trackService.likeTrack(track.uuid);
-			track.isLiked = Boolean(res?.liked);
+			await toggleTrackLiked(track);
 			renderTrack();
 		} catch (error) {
-			toast({ message: error?.message || "Couldn't update your likes.", type: "error" });
+			toast({
+				message: error?.message || "Couldn't update your likes.",
+				type: "error",
+			});
 		} finally {
 			likeControl?.setAttribute("aria-busy", "false");
 		}
@@ -212,74 +232,10 @@ const FooterDesktop = () => {
 		event.stopPropagation();
 		const track = store.player.currentTrack;
 		if (!track?.uuid) return;
-		const artistUuid = track.user?.uuid ?? track.artistUuid;
-		showOptionsMenu(moreActionsButton, {
-			title: track.title || "Track options",
-			actions: [
-				{ label: "Add to playlist", icon: "bi-music-note-list", onClick: async () => {
-					try {
-						const response = await playlistService.getPicker(track.uuid);
-						const playlists = response?.data ?? [];
-						if (!playlists.length) {
-							showPlaylistModal({ onCreate: async ({ name, description, visibility }) => {
-								const created = await playlistService.create({ name, description, visibility });
-								const playlistUuid = created?.data?.uuid;
-								if (!playlistUuid) return;
-								await playlistService.toggleTrack({ playlistUuid, trackUuid: track.uuid, action: "add" });
-								toast({ message: `Added to "${name}"`, type: "success" });
-							} });
-							return;
-						}
-						showOptionsMenu(moreActionsButton, {
-							title: "Add to playlist",
-							actions: [
-								...playlists.map((playlist) => ({
-									label: String(playlist.name ?? "").replace(/[&<>\"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char]),
-									icon: playlist.hasTrack ? "bi-check-circle-fill" : "bi-plus-circle",
-									onClick: async () => {
-										try {
-											await playlistService.toggleTrack({ playlistUuid: playlist.uuid, trackUuid: track.uuid, action: playlist.hasTrack ? "remove" : "add" });
-											toast({ message: playlist.hasTrack ? `Removed from "${playlist.name}"` : `Added to "${playlist.name}"`, type: "success" });
-										} catch { toast({ message: "Couldn't update that playlist", type: "error" }); }
-									},
-								})),
-								{ label: "New playlist", icon: "bi-plus-lg", onClick: () => showPlaylistModal({ onCreate: async ({ name, description, visibility }) => {
-									const created = await playlistService.create({ name, description, visibility });
-									const playlistUuid = created?.data?.uuid;
-									if (!playlistUuid) return;
-									await playlistService.toggleTrack({ playlistUuid, trackUuid: track.uuid, action: "add" });
-									toast({ message: `Added to "${name}"`, type: "success" });
-								} }) },
-							],
-						});
-					} catch { toast({ message: "Couldn't load your playlists", type: "error" }); }
-				} },
-				{ label: "Share", icon: "bi-share", onClick: async () => {
-					const url = buildShareUrl("track", track.uuid);
-					try {
-						if (navigator.share) await navigator.share({ title: track.title, text: `${track.title} — ${track.artist}`, url });
-						else { await navigator.clipboard.writeText(url); toast({ message: "Link copied", type: "success" }); }
-						trackService.shareTrack(track.uuid, {}).catch(() => {});
-					} catch (error) { if (error?.name !== "AbortError") toast({ message: "Couldn't share this track", type: "error" }); }
-				} },
-				{ label: "Go to artist", icon: "bi-person-circle", onClick: () => artistUuid && viewNavigate("/profile", { identifier: artistUuid }) },
-				{ label: "Download", icon: "bi-download", onClick: async () => {
-					if (!requireAuth("download songs")) return;
-					try {
-						const response = await trackService.getDownloadUrl(track.uuid);
-						const url = response?.data?.downloadUrl;
-						if (!url) throw new Error("No download url");
-						const anchor = document.createElement("a");
-						anchor.href = url;
-						anchor.download = `${track.artist} - ${track.title}`.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
-						anchor.rel = "noopener";
-						document.body.appendChild(anchor); anchor.click(); anchor.remove();
-						toast({ message: "Download started", type: "success" });
-					} catch { toast({ message: "Couldn't download this track", type: "error" }); }
-				} },
-				{ label: "Sleep timer", icon: "bi-moon-stars", onClick: () => openSleepTimerMenu(moreActionsButton) },
-			],
-		});
+		const trackMenu = buildTrackActions(track, { section: "player", anchorEl: moreActionsButton });
+		const deleteIndex = trackMenu.actions.findIndex((action) => action.danger);
+		trackMenu.actions.splice(deleteIndex < 0 ? trackMenu.actions.length : deleteIndex, 0, { label: "Sleep timer", icon: "bi-moon-stars", onClick: () => openSleepTimerMenu(moreActionsButton) });
+		showOptionsMenu(moreActionsButton, trackMenu);
 	});
 
 	// Progress bar + times. While a track is loading the store reports

@@ -13,6 +13,7 @@ import {
 	renderPlaylistItemMobile,
 } from "./library.helpers.js";
 import "./Library.styles.css";
+import { rememberLikedTracks } from "@zecco/helpers/track-like.js";
 
 const PAGE_SIZE = 20;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -185,6 +186,7 @@ export const LibraryPage = async (ctx) => {
 				);
 				const page = res?.data ?? res ?? {};
 				items = page.items ?? [];
+				if (section === "liked") rememberLikedTracks(items);
 				paging = { page: 1, hasNext: !!page.hasNextPage, loading: false };
 				state = "content"; // a section always shows its own empty message
 			} else {
@@ -223,6 +225,7 @@ export const LibraryPage = async (ctx) => {
 			);
 			const page = res?.data ?? res ?? {};
 			const fresh = page.items ?? [];
+			if (section === "liked") rememberLikedTracks(fresh);
 			const start = items.length;
 
 			items = [...items, ...fresh];

@@ -206,10 +206,10 @@
 	transition: all 0.2s;
 }
 .mfp-like-btn.liked {
-	color: var(--accent);
+	color: var(--error);
 }
 .mfp-like-btn:hover { color: var(--text-1); }
-.mfp-like-btn.liked:hover { color: var(--accent); }
+.mfp-like-btn.liked:hover { color: var(--error); }
 
 /* ══════════════════════════════════════
    PROGRESS BAR

@@ -17,6 +17,9 @@ import {
 	saveRecentSearch,
 	clearRecentSearches,
 } from "./search.events.js";
+import { isTrackLiked, toggleTrackLiked } from "@zecco/helpers/track-like.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
 
 export const SearchPage = async (ctx) => {
 	const root = document.createElement("section");
@@ -135,6 +138,8 @@ export const SearchPage = async (ctx) => {
 					<img class="srch-track-cover" src="${escapeHtml(toCoverUrl(track.cover))}" alt="" onerror="this.onerror=null;this.src='${defaultCover}'" />
 				<div class="srch-track-info"><p class="srch-track-title">${escapeHtml(track.title || track.name || "Untitled track")}</p><p class="srch-track-artist">${escapeHtml(track.artist || "Unknown artist")}</p></div>
 				<span class="srch-track-duration">${formatTrackDuration(track.duration)}</span>
+				<button class="srch-track-like" data-track-like type="button" aria-label="${isTrackLiked(track) ? "Unlike track" : "Like track"}" aria-pressed="${isTrackLiked(track)}"><i class="bi bi-heart${isTrackLiked(track) ? "-fill" : ""}"></i></button>
+				<button class="srch-track-more" data-track-options type="button" aria-label="Track options"><i class="bi bi-three-dots"></i></button>
 			</div>`,
 				)
 				.join("");
@@ -241,7 +246,7 @@ export const SearchPage = async (ctx) => {
 		clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => runSearch(data.query), 300);
 	});
-	root.addEventListener("click", (event) => {
+	root.addEventListener("click", async (event) => {
 		const filter = event.target.closest("[data-filter]");
 		if (filter) {
 			runSearch(data.query, filter.dataset.filter);
@@ -281,6 +286,16 @@ export const SearchPage = async (ctx) => {
 		if (event.target.closest("#srch-retry-btn, #srch-mob-retry-btn"))
 			runSearch();
 		const row = event.target.closest("[data-search-track]");
+		if (row && event.target.closest("[data-track-like]")) {
+			const track = data.results?.tracks?.find((item) => item.uuid === row.dataset.searchTrack);
+			if (track) await toggleTrackLiked(track);
+			return;
+		}
+		if (row && event.target.closest("[data-track-options]")) {
+			const track = data.results?.tracks?.find((item) => item.uuid === row.dataset.searchTrack);
+			if (track) showOptionsMenu(event.target.closest("[data-track-options]"), { ...buildTrackActions(track, { section: "search", anchorEl: event.target.closest("[data-track-options]") }) });
+			return;
+		}
 		if (row && data.results?.tracks) {
 			store.player.loadQueue(
 				data.results.tracks.map(toPlayerTrack),

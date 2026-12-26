@@ -9,6 +9,7 @@ import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
 import { showGenrePickerModal } from "@zecco/components/GenrePickerModal/GenrePickerModal.js";
+import { isTrackLiked, setTrackLiked } from "@zecco/helpers/track-like.js";
 
 const pendingLikes = new Set();
 const escapeHtml = (value = "") =>
@@ -256,8 +257,7 @@ export const homeEvents = (
 					);
 					if (!track) return;
 					showOptionsMenu(moreButton, {
-						title: track.title,
-						actions: buildTrackActions(track, {
+						...buildTrackActions(track, {
 							section: "home",
 							anchorEl: moreButton,
 						}),
@@ -277,7 +277,7 @@ export const homeEvents = (
 					);
 					if (!track) return;
 					const setLiked = (liked) => {
-						track.isLiked = liked;
+						setTrackLiked(uuid, liked, track);
 						root
 							.querySelectorAll(
 								`[data-uuid="${CSS.escape(uuid)}"] [data-track-like]`,
@@ -290,7 +290,7 @@ export const homeEvents = (
 								icon?.classList.toggle("bi-heart-fill", liked);
 							});
 					};
-					const previous = !!track.isLiked;
+					const previous = isTrackLiked(track);
 					setLiked(!previous);
 					pendingLikes.add(uuid);
 					root

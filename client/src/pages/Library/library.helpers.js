@@ -1,6 +1,7 @@
 import defaultCover from "@zecco/assets/images/track-cover.png";
 import { formatTrackDuration } from "@zecco/utils/format-track-duration";
 import { buildCoverGridHTML } from "@zecco/helpers/cover-grid.js";
+import { isTrackLiked } from "@zecco/helpers/track-like.js";
 
 export const escapeHtml = (value = "") =>
 	String(value)
@@ -101,6 +102,7 @@ export const renderTrackRow = (track, index = 0) => `
 		</div>
 		<div class="lib-track-right">
 			<span class="lib-track-dur">${formatTrackDuration(track?.duration)}</span>
+			<button class="lib-track-like" data-track-like aria-label="${isTrackLiked(track) ? "Unlike track" : "Like track"}" aria-pressed="${isTrackLiked(track)}" type="button"><i class="bi bi-heart${isTrackLiked(track) ? "-fill" : ""}"></i></button>
 			<button class="lib-track-more" data-track-options aria-label="More options" type="button">
 				<i class="bi bi-three-dots"></i>
 			</button>

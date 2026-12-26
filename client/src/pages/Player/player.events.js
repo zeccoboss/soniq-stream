@@ -5,15 +5,10 @@ import { router } from "@zecco/routes/router.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import defaultCover from "@zecco/assets/images/track-cover.png";
 import { createMarquee } from "./marquee.js";
-import { trackService } from "@zecco/services/api/track.service.js";
-import { playlistService } from "@zecco/services/api/playlist.service.js";
-import showPlaylistModal from "@zecco/components/PlaylistModal/PlaylistModal.js";
-import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
-import { viewNavigate } from "@zecco/utils/view-navigate.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
-import { requireAuth } from "@zecco/utils/require-auth.js";
-import { buildShareUrl } from "@zecco/utils/share-url.js";
+import { isTrackLiked, toggleTrackLiked } from "@zecco/helpers/track-like.js";
 
 /**
  * playerEvents — wires the footer mini player and the full player pages
@@ -91,111 +86,6 @@ const formatTime = (seconds = 0) => {
 const trackCover = (track) => track?.coverUrl ?? track?.cover ?? defaultCover;
 
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
-
-const shareTrack = async (track) => {
-	const url = buildShareUrl("track", track.uuid);
-	try {
-		if (navigator.share) {
-			await navigator.share({
-				title: track.title,
-				text: `${track.title} — ${track.artist}`,
-				url,
-			});
-		} else {
-			await navigator.clipboard.writeText(url);
-			toast({ message: "Link copied", type: "success" });
-		}
-		trackService.shareTrack(track.uuid, {}).catch(() => {});
-	} catch (error) {
-		if (error?.name !== "AbortError")
-			toast({ message: "Couldn't share this track", type: "error" });
-	}
-};
-
-const safeFileName = (value = "") =>
-	value.replace(/[\\/:*?"<>|]/g, "").trim() || "track";
-const downloadTrack = async (track) => {
-	if (!requireAuth("download songs")) return;
-	try {
-		const response = await trackService.getDownloadUrl(track.uuid);
-		const url = response?.data?.downloadUrl;
-		if (!url) throw new Error("No download url");
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = `${safeFileName(track.artist)} - ${safeFileName(track.title)}`;
-		anchor.rel = "noopener";
-		document.body.appendChild(anchor);
-		anchor.click();
-		anchor.remove();
-		toast({ message: "Download started", type: "success" });
-	} catch {
-		toast({ message: "Couldn't download this track", type: "error" });
-	}
-};
-
-const addTrackToPlaylist = async (track) => {
-	try {
-		const response = await playlistService.getPicker(track.uuid);
-		const playlists = response?.data ?? [];
-		const createAndAdd = () =>
-			showPlaylistModal({
-				onCreate: async ({ name, description, visibility }) => {
-					const created = await playlistService.create({
-						name,
-						description,
-						visibility,
-					});
-					const playlistUuid = created?.data?.uuid;
-					if (!playlistUuid) return;
-					await playlistService.toggleTrack({
-						playlistUuid,
-						trackUuid: track.uuid,
-						action: "add",
-					});
-					toast({ message: `Added to "${name}"`, type: "success" });
-				},
-			});
-
-		showActionSheet({
-			title: "Add to playlist",
-			actions: [
-				...playlists.map((playlist) => ({
-					label: escapeHtml(playlist.name),
-					icon: playlist.hasTrack
-						? "bi-check-circle-fill"
-						: "bi-plus-circle",
-					onClick: async () => {
-						try {
-							await playlistService.toggleTrack({
-								playlistUuid: playlist.uuid,
-								trackUuid: track.uuid,
-								action: playlist.hasTrack ? "remove" : "add",
-							});
-							toast({
-								message: playlist.hasTrack
-									? `Removed from "${playlist.name}"`
-									: `Added to "${playlist.name}"`,
-								type: "success",
-							});
-						} catch {
-							toast({
-								message: "Couldn't update that playlist",
-								type: "error",
-							});
-						}
-					},
-				})),
-				{
-					label: "New playlist",
-					icon: "bi-plus-lg",
-					onClick: createAndAdd,
-				},
-			],
-		});
-	} catch {
-		toast({ message: "Couldn't load your playlists", type: "error" });
-	}
-};
 
 // The mini player and the full player both subscribe to the store. Without
 // this, one blocked-play event would show two identical toasts.
@@ -387,31 +277,24 @@ export const playerEvents = (
 	};
 
 	const renderLikeState = (track = player().currentTrack) => {
-		const liked = track
-			? likedState.has(track.uuid)
-				? likedState.get(track.uuid)
-				: Boolean(track.isLiked)
-			: false;
+		const liked = isTrackLiked(track);
 		root
 			.querySelectorAll("#dfp-like-btn, #mfp-like-btn, .player-like")
 			.forEach((button) => {
+				button.dataset.trackLikeUuid = track?.uuid ?? "";
 				button.classList.toggle("liked", liked);
 				button.setAttribute("aria-pressed", String(liked));
 				const icon = button.querySelector("i");
 				if (icon) icon.className = `bi bi-heart${liked ? "-fill" : ""}`;
 			});
 	};
-	const likedState = new Map();
-
 	const toggleCurrentTrackLike = async (button) => {
 		const track = player().currentTrack;
 		if (!track?.uuid) return;
-		if (!requireAuth("like tracks")) return;
 		if (button?.disabled) return;
 		if (button) button.disabled = true;
 		try {
-			const result = await trackService.likeTrack(track.uuid);
-			likedState.set(track.uuid, Boolean(result?.liked));
+			await toggleTrackLiked(track);
 			renderLikeState(track);
 		} catch (error) {
 			toast({
@@ -652,33 +535,8 @@ export const playerEvents = (
 			e.stopPropagation();
 			const track = player().queue[Number(item.dataset.index)];
 			if (!track?.uuid) return;
-			const artistUuid = track.user?.uuid ?? track.artistUuid;
 			showOptionsMenu(moreButton, {
-				title: escapeHtml(track.title || "Track options"),
-				actions: [
-					{
-						label: "Add to playlist",
-						icon: "bi-music-note-list",
-						onClick: () => addTrackToPlaylist(track),
-					},
-					{
-						label: "Share",
-						icon: "bi-share",
-						onClick: () => shareTrack(track),
-					},
-					{
-						label: "Go to artist",
-						icon: "bi-person-circle",
-						onClick: () =>
-							artistUuid &&
-							viewNavigate("/profile", { identifier: artistUuid }),
-					},
-					{
-						label: "Download",
-						icon: "bi-download",
-						onClick: () => downloadTrack(track),
-					},
-				],
+				...buildTrackActions(track, { section: "player", anchorEl: moreButton }),
 			});
 			return;
 		}
@@ -997,43 +855,23 @@ export const playerEvents = (
 	mobileMoreButton?.addEventListener("click", () => {
 		const track = player().currentTrack;
 		if (!track?.uuid) return;
-		const artistUuid = track.user?.uuid ?? track.artistUuid;
 		const sleepRemaining = player().sleepTimeRemaining;
 		const sleepLabel =
 			sleepRemaining > 0
 				? `Sleep timer · ${Math.ceil(sleepRemaining / 60000)} min left`
 				: "Sleep timer";
+		const trackMenu = buildTrackActions(track, {
+			section: "player",
+			anchorEl: mobileMoreButton,
+		});
+		const deleteIndex = trackMenu.actions.findIndex((action) => action.danger);
+		trackMenu.actions.splice(deleteIndex < 0 ? trackMenu.actions.length : deleteIndex, 0, {
+			label: sleepLabel,
+			icon: "bi-moon-stars",
+			onClick: openSleepTimerSheet,
+		});
 		showOptionsMenu(mobileMoreButton, {
-			title: escapeHtml(track.title || "Track options"),
-			actions: [
-				{
-					label: "Add to playlist",
-					icon: "bi-music-note-list",
-					onClick: () => addTrackToPlaylist(track),
-				},
-				{
-					label: "Share",
-					icon: "bi-share",
-					onClick: () => shareTrack(track),
-				},
-				{
-					label: "Go to artist",
-					icon: "bi-person-circle",
-					onClick: () =>
-						artistUuid &&
-						viewNavigate("/profile", { identifier: artistUuid }),
-				},
-				{
-					label: "Download",
-					icon: "bi-download",
-					onClick: () => downloadTrack(track),
-				},
-				{
-					label: sleepLabel,
-					icon: "bi-moon-stars",
-					onClick: openSleepTimerSheet,
-				},
-			],
+			...trackMenu,
 		});
 	});
 

@@ -1,0 +1,9 @@
+[data-track-like]:not(.is-liked):not(.liked):not(.card_like_btn--active):not(.home-card-like--liked) { color: var(--text-muted); }
+[data-track-like] > i { color: currentColor; }
+[data-track-like].is-liked,
+[data-track-like].liked,
+[data-track-like].card_like_btn--active,
+[data-track-like].home-card-like--liked { color: var(--error); }
+[data-track-like]:not(.is-liked):not(.liked):not(.card_like_btn--active) > i { color: var(--text-muted); }
+[data-track-like].liked-pop { animation: track-like-pop 200ms ease-out; }
+@keyframes track-like-pop { 50% { transform: scale(1.12); } }

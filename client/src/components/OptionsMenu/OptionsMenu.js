@@ -1,6 +1,7 @@
 import { mobileScreen } from "@zecco/core/screen-break-points.js";
 import { getOverlay } from "@zecco/layouts/Overlay/Overlay.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
+import { showTrackSheet } from "@zecco/components/TrackSheet/TrackSheet.js";
 import "./OptionsMenu.styles.css";
 
 let isOpen = false;
@@ -51,14 +52,31 @@ const positionMenu = (menu, anchorEl) => {
 
 export const showOptionsMenu = (
 	anchorEl,
-	{ title = null, actions = [] } = {},
+	{ title = null, header = null, quick = null, actions = [] } = {},
 ) => {
-	if (!anchorEl || !actions.length) return;
+	if (!anchorEl || (!actions.length && !quick?.length)) return;
 
 	if (mobileScreen.matches) {
-		showActionSheet({ title, actions });
+		if (header && quick) showTrackSheet({ header, quick, actions });
+		else showActionSheet({ title, actions });
 		return;
 	}
+	const quickActions = quick?.length
+		? quick
+				.filter((action) => !action.unavailable && action.available !== false)
+				.map((action) => ({
+					...action,
+					label: action.liked
+						? action.activeLabel || action.label
+						: action.inactiveLabel || action.label,
+					icon: action.liked
+						? action.activeIcon || action.icon
+						: action.inactiveIcon || action.icon,
+				}))
+		: [];
+	const menuActions = quickActions.length
+		? [...quickActions, ...actions]
+		: actions;
 
 	if (isOpen) {
 		cleanup?.(); // replace the open menu instantly
@@ -74,9 +92,11 @@ export const showOptionsMenu = (
 	const menu = document.createElement("div");
 	menu.className = "options-menu";
 	menu.setAttribute("role", "menu");
-	menu.innerHTML = actions
+	menu.innerHTML = menuActions
 		.map(
-			(a, i) => `
+			(a, i) => a.type === "divider"
+				? '<div class="options-menu-divider" role="separator"></div>'
+				: `
 		<button class="options-menu-item ${a.danger ? "options-menu-item--danger" : ""}" data-option-index="${i}" type="button">
 			<i class="bi ${a.icon}"></i>
 			<span>${a.label}</span>
@@ -86,7 +106,7 @@ export const showOptionsMenu = (
 
 	menu.querySelectorAll("[data-option-index]").forEach((btn) => {
 		btn.addEventListener("click", () => {
-			const action = actions[Number(btn.dataset.optionIndex)];
+			const action = menuActions[Number(btn.dataset.optionIndex)];
 			hideOptionsMenu(() => action?.onClick?.());
 		});
 	});

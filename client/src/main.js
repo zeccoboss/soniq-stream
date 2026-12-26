@@ -15,6 +15,7 @@ import { logger } from "@zecco/core/logger.js";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./styles/base.css";
 import "./styles/media.css";
+import "./styles/track-like.css";
 import { initGlobalPlayerTriggers } from "./events/player-events";
 import { mountUploadIndicator } from "@zecco/components/UploadIndicator/UploadIndicator.js";
 

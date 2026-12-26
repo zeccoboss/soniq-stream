@@ -1,10 +1,9 @@
 import { store } from "@zecco/store";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
-import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
+import { isTrackLiked, toggleTrackLiked, paintTrackLike } from "@zecco/helpers/track-like.js";
 import "./TrackCard.styles.css";
-import { logger } from "@zecco/core/logger";
-import { toast } from "@zecco/components/Toast/Toast.js";
-import { buildShareUrl } from "@zecco/utils/share-url.js";
 
 /**
  * Build the HTML for one track card. Pure template — no DOM writes,
@@ -36,8 +35,8 @@ export const buildTrackCardHTML = (track) => `
 		</div>
 
 		<div class="music_card_control">
-			<button class="card_like_btn ${track?.isLiked ? "card_like_btn--active" : ""}" data-track-like type="button">
-				<i class="bi bi-heart"></i>
+			<button class="card_like_btn ${isTrackLiked(track) ? "card_like_btn--active" : ""}" data-track-like aria-pressed="${isTrackLiked(track)}" type="button">
+				<i class="bi bi-heart${isTrackLiked(track) ? "-fill" : ""}"></i>
 			</button>
 			<button class="card_options_btn" data-track-options type="button">
 				<i class="bi bi-three-dots"></i>
@@ -58,14 +57,12 @@ export const renderTrackCards = (tracks = []) =>
  * @param {Object} opts
  * @param {Array}    opts.tracks       - full list backing this render, used
  *   as the play queue so next/prev works (matches store.player.loadQueue)
- * @param {Function} [opts.onLikeToggle] - async (track) => void, called
- *   optimistically before any API call — caller owns the actual request
  */
 export const wireTrackCardClicks = (
 	root,
-	{ tracks = [], onLikeToggle, source = null } = {},
+	{ tracks = [], source = null } = {},
 ) => {
-	root.addEventListener("click", (e) => {
+	root.addEventListener("click", async (e) => {
 		const card = e.target.closest("[data-track-card-uuid]");
 		if (!card) return;
 		const uuid = card.dataset.trackCardUuid;
@@ -82,10 +79,12 @@ export const wireTrackCardClicks = (
 		// Like — optimistic UI, caller supplies the real API call
 		if (e.target.closest("[data-track-like]")) {
 			const btn = e.target.closest("[data-track-like]");
-			btn.classList.toggle("card_like_btn--active");
-			onLikeToggle?.(track).catch(() =>
-				btn.classList.toggle("card_like_btn--active"),
-			); // revert on failure
+			btn.disabled = true;
+			btn.classList.add("liked-pop");
+			const liked = await toggleTrackLiked(track);
+			if (typeof liked === "boolean") paintTrackLike(btn, liked);
+			btn.disabled = false;
+			setTimeout(() => btn.classList.remove("liked-pop"), 200);
 			return;
 		}
 
@@ -96,42 +95,11 @@ export const wireTrackCardClicks = (
 			return;
 		}
 
-		// Options menu → reuse the same bottom-sheet as the mobile "+" button
+		// Track menus use the shared track sheet on mobile and compact menu on desktop.
 		if (e.target.closest("[data-track-options]")) {
 			const anchorBtn = e.target.closest("[data-track-options]");
 			showOptionsMenu(anchorBtn, {
-				title: track.title,
-				actions: [
-					{
-						label: "Go to Artist",
-						icon: "bi-person-circle",
-						onClick: () =>
-							track.user?.uuid &&
-							viewNavigate("/profile", { identifier: track.user.uuid }),
-					},
-					{
-						label: "Share",
-						icon: "bi-share",
-						onClick: async () => {
-							const url = buildShareUrl("track", track.uuid);
-							try {
-								if (navigator.share) {
-									await navigator.share({
-										title: track.title,
-										text: `${track.title} — ${track.artist}`,
-										url,
-									});
-								} else {
-									await navigator.clipboard.writeText(url);
-									toast({ message: "Link copied", type: "success" });
-								}
-							} catch (error) {
-								if (error?.name !== "AbortError")
-									toast({ message: "Couldn't share this track", type: "error" });
-							}
-						},
-					},
-				],
+				...buildTrackActions(track, { section: "track-card", anchorEl: anchorBtn }),
 			});
 			return;
 		}

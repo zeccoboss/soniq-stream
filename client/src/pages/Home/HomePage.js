@@ -6,6 +6,7 @@ import { store } from "@zecco/store/index.js";
 import { trackService } from "@zecco/services/api/track.service.js";
 import { notificationPoller } from "@zecco/services/notification.poller.js";
 import { autoMarquee } from "@zecco/pages/Player/marquee.js";
+import { rememberLikedTracks } from "@zecco/helpers/track-like.js";
 
 const feedCache = {
 	data: null,
@@ -96,15 +97,21 @@ export const HomePage = async (ctx) => {
 
 	const refreshForYou = async () => {
 		const forYouRes = await trackService.getForYouFeed();
+		rememberLikedTracks(forYouRes?.liked ?? []);
 		await setData({
-			isLoggedIn: forYouRes?.isLoggedIn ?? (store?.auth?.isLoggedIn || !!store?.auth?.user),
+			isLoggedIn:
+				forYouRes?.isLoggedIn ??
+				(store?.auth?.isLoggedIn || !!store?.auth?.user),
 			recentPlays: forYouRes?.recentPlays ?? [],
 			liked: forYouRes?.liked ?? [],
 			genreRecs: forYouRes?.genreRecs ?? [],
 			needsGenres: forYouRes?.needsGenres ?? false,
 			popularRightNow: forYouRes?.popularRightNow ?? data.popularRightNow,
 			topGenre: forYouRes?.topGenre ?? null,
-			hasEnoughData: forYouRes?.hasEnoughData ?? ((forYouRes?.recentPlays?.length ?? 0) > 0 || (forYouRes?.liked?.length ?? 0) > 0),
+			hasEnoughData:
+				forYouRes?.hasEnoughData ??
+				((forYouRes?.recentPlays?.length ?? 0) > 0 ||
+					(forYouRes?.liked?.length ?? 0) > 0),
 		});
 	};
 
@@ -232,6 +239,7 @@ export const HomePage = async (ctx) => {
 					(store?.auth?.isLoggedIn || !!store?.auth?.user);
 				data.recentPlays = forYouRes.recentPlays ?? [];
 				data.liked = forYouRes.liked ?? [];
+				rememberLikedTracks(data.liked);
 				data.genreRecs = forYouRes.genreRecs ?? [];
 				data.needsGenres = forYouRes.needsGenres ?? false;
 				data.popularRightNow =
