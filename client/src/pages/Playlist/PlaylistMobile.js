@@ -7,6 +7,9 @@ import {
 	getPlaylistImageUrl,
 	getPlaylistTrackTitle,
 	getPlaylistTrackArtist,
+	getPlaylistCoverImages,
+	getPlaylistDuration,
+	buildPlaylistCoverHTML,
 } from "./playlist.helpers.js";
 import "./Playlist.styles.css";
 
@@ -31,6 +34,9 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 				<p class="playlist-track-title">${getPlaylistTrackTitle(t)}</p>
 				<p class="playlist-track-artist">${getPlaylistTrackArtist(t)}</p>
 			</div>
+			<button class="playlist-track-more" data-playlist-track-options type="button" aria-label="More options for ${getPlaylistTrackTitle(t)}">
+				<i class="bi bi-three-dots"></i>
+			</button>
 		</div>
 	`;
 
@@ -38,6 +44,10 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 		const own = isOwnerOfPlaylist(playlist);
 		const saved = hasSavedPlaylist(playlist);
 		const tracks = playlist.trackIds ?? [];
+		const ambientCover = getPlaylistCoverImages(playlist)[0] ?? "";
+		const ambientStyle = ambientCover
+			? `style="--playlist-ambient-image: url(&quot;${ambientCover}&quot;)"`
+			: "";
 
 		return buildNode(`
 			<section class="playlist-mob-sub" id="playlist-mob-content" data-content="content">
@@ -47,36 +57,43 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 						<i class="bi bi-arrow-left"></i> Back
 					</a>
 
-					<div class="playlist-mob-hero">
-						<div class="playlist-cover-lg">
-							${
-				(getPlaylistImageUrl(playlist.cover) || getPlaylistImageUrl(playlist.trackIds?.[0]?.cover))
-					? `<img src="${getPlaylistImageUrl(playlist.cover) || getPlaylistImageUrl(playlist.trackIds?.[0]?.cover)}" alt="" />`
-									: `<i class="bi bi-music-note-list"></i>`
-							}
+					<div class="playlist-mob-hero" ${ambientStyle}>
+						<div class="playlist-ambient" aria-hidden="true"></div>
+						${buildPlaylistCoverHTML(playlist)}
+						<div class="playlist-eyebrow-row">
+							<span class="playlist-kind-label">PLAYLIST</span>
+							<span class="playlist-visibility-badge">
+								<i class="bi ${playlist.visibility === "private" ? "bi-lock-fill" : "bi-globe2"}"></i>
+								${playlist.visibility === "private" ? "Private" : "Public"}
+							</span>
 						</div>
-						<span class="playlist-visibility-badge">
-							<i class="bi ${playlist.visibility === "private" ? "bi-lock-fill" : "bi-globe2"}"></i>
-							${playlist.visibility}
-						</span>
 						<h1 class="playlist-name">${playlist.name}</h1>
 						${playlist.description ? `<p class="playlist-description">${playlist.description}</p>` : ""}
 						<div class="playlist-meta-row" data-playlist-creator>
 							<img src="${getPlaylistImageUrl(playlist.user?.avatar)}" alt=""
 								class="playlist-creator-avatar" onerror="this.style.visibility='hidden'" />
-							<span class="playlist-creator-name">${playlist.user?.username ?? "Unknown"}</span>
+							<span class="playlist-creator-name">@${playlist.user?.username ?? "unknown"}</span>
 							<span class="playlist-meta-dot"></span>
 							<span class="playlist-track-count">${formatTrackCount(tracks.length)}</span>
+							<span class="playlist-meta-dot"></span>
+							<span class="playlist-track-count">${getPlaylistDuration(tracks)}</span>
 						</div>
+					</div>
 
-						${
-							!own
-								? `<button class="playlist-save-btn ${saved ? "playlist-save-btn--active" : ""}" data-playlist-save-btn>
-									<i class="bi ${saved ? "bi-bookmark-check-fill" : "bi-bookmark-plus"}"></i>
-									${saved ? "Saved" : "Save"}
-								</button>`
-								: ""
-						}
+					<div class="playlist-action-bar playlist-action-bar--mobile">
+						<button class="playlist-play-btn" data-playlist-play type="button" aria-label="Play playlist" ${tracks.length ? "" : "disabled"}>
+							<i class="bi bi-play-fill"></i>
+						</button>
+						<button class="playlist-action-btn" data-playlist-shuffle type="button" aria-label="Shuffle playlist" ${tracks.length ? "" : "disabled"}>
+							<i class="bi bi-shuffle"></i><span>Shuffle</span>
+						</button>
+						<button class="playlist-action-btn" data-playlist-share type="button" aria-label="Share playlist">
+							<i class="bi bi-share"></i><span>Share</span>
+						</button>
+						${own
+							? `<button class="playlist-action-btn playlist-action-btn--edit" data-playlist-edit type="button"><i class="bi bi-pencil"></i><span>Edit</span></button>`
+							: `<button class="playlist-action-btn ${saved ? "playlist-action-btn--saved" : ""}" data-playlist-save-btn type="button"><i class="bi ${saved ? "bi-bookmark-check-fill" : "bi-bookmark-plus"}"></i><span>${saved ? "Saved" : "Save"}</span></button>`}
+						<button class="playlist-action-btn playlist-action-btn--more" data-playlist-more type="button" aria-label="More options"><i class="bi bi-three-dots"></i></button>
 					</div>
 
 					<div class="playlist-track-list">

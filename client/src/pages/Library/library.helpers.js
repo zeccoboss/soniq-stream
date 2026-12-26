@@ -1,5 +1,6 @@
 import defaultCover from "@zecco/assets/images/track-cover.png";
 import { formatTrackDuration } from "@zecco/utils/format-track-duration";
+import { buildCoverGridHTML } from "@zecco/helpers/cover-grid.js";
 
 export const escapeHtml = (value = "") =>
 	String(value)
@@ -100,20 +101,23 @@ export const renderTrackRow = (track, index = 0) => `
 		</div>
 		<div class="lib-track-right">
 			<span class="lib-track-dur">${formatTrackDuration(track?.duration)}</span>
-			<button class="lib-track-more" data-track-options aria-label="More options">
-				<i class="bi bi-three-dots-vertical"></i>
+			<button class="lib-track-more" data-track-options aria-label="More options" type="button">
+				<i class="bi bi-three-dots"></i>
 			</button>
 		</div>
 	</div>
 `;
 
-const playlistCoverHtml = (p) =>
-	hasImage(p?.cover)
-		? `<img src="${toCoverUrl(p.cover)}" alt="" onerror="this.style.display='none'" />`
-		: `<i class="bi bi-music-note-list"></i>`;
+const playlistCoverHtml = (p) => {
+	const previewCovers = Array.isArray(p?.previewCovers) ? p.previewCovers : [];
+	if (hasImage(p?.cover) && previewCovers.length === 0) {
+		return buildCoverGridHTML([toCoverUrl(p.cover)]);
+	}
+	return buildCoverGridHTML(previewCovers.map(toCoverUrl));
+};
 
 const trackCountText = (p) => {
-	const n = p?.trackCount ?? p?.trackIds?.length ?? 0;
+	const n = p?.trackCount ?? 0;
 	return `${n} track${n === 1 ? "" : "s"}`;
 };
 

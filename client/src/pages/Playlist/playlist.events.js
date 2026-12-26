@@ -2,11 +2,17 @@ import { store } from "@zecco/store/";
 import { playlistService } from "@zecco/services/api/playlist.service.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
+import { requireAuth } from "@zecco/utils/require-auth.js";
+import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
+import { sharePlaylist } from "@zecco/helpers/share.js";
+import { buildTrackActions } from "@zecco/helpers/track-options.js";
+import { toPlayerTrack } from "@zecco/pages/Library/library.helpers.js";
 
 export const playlistEvents = (root, { playlist, setPlaylist }) => {
 	// ── Save / unsave (hidden entirely for the owner — see template) ──
 	const saveBtn = root.querySelector("[data-playlist-save-btn]");
 	saveBtn?.addEventListener("click", async () => {
+		if (!requireAuth("save playlists")) return;
 		if (saveBtn.disabled) return;
 		saveBtn.disabled = true;
 
@@ -30,14 +36,62 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 	root
 		.querySelector("[data-playlist-creator]")
 		?.addEventListener("click", () => {
+			if (!playlist.user?.uuid) return;
 			viewNavigate("/profile", { identifier: playlist.user.uuid });
 		});
+
+	const playableTracks = (playlist.trackIds ?? []).map(toPlayerTrack);
+
+	// Track menus take precedence over the row's play action.
+	root.querySelectorAll("[data-playlist-track-options]").forEach((button) => {
+		button.addEventListener("click", (event) => {
+			event.stopPropagation();
+			const row = button.closest("[data-playlist-track-index]");
+			const track = playlist.trackIds?.[Number(row?.dataset.playlistTrackIndex)];
+			if (!track) return;
+			showOptionsMenu(button, {
+				title: track.title,
+				actions: buildTrackActions(track, {
+					section: "playlists",
+					anchorEl: button,
+				}),
+			});
+		});
+	});
 
 	// ── Track rows → load the whole playlist as the queue, start at click ──
 	root.querySelectorAll("[data-playlist-track-index]").forEach((row) => {
 		row.addEventListener("click", () => {
 			const index = Number(row.dataset.playlistTrackIndex);
-			store.player.loadQueue(playlist.trackIds, index, playlist.name);
+			store.player.loadQueue(playableTracks, index, playlist.name);
+		});
+	});
+
+	root.querySelector("[data-playlist-play]")?.addEventListener("click", () => {
+		if (!playableTracks.length) return;
+		store.player.ensureAudioContext();
+		store.player.loadQueue(playableTracks, 0, playlist.name);
+	});
+
+	root.querySelector("[data-playlist-shuffle]")?.addEventListener("click", () => {
+		if (!playableTracks.length) return;
+		const startIndex = Math.floor(Math.random() * playableTracks.length);
+		store.player.ensureAudioContext();
+		store.player.loadQueue(playableTracks, startIndex, playlist.name);
+		if (!store.player.isShuffle) store.player.toggleShuffle();
+	});
+
+	const share = () =>
+		sharePlaylist({
+			uuid: playlist.uuid,
+			name: playlist.name,
+			visibility: playlist.visibility,
+		});
+	root.querySelector("[data-playlist-share]")?.addEventListener("click", share);
+	root.querySelector("[data-playlist-more]")?.addEventListener("click", (event) => {
+		showOptionsMenu(event.currentTarget, {
+			title: playlist.name,
+			actions: [{ label: "Share", icon: "bi-share", onClick: share }],
 		});
 	});
 
