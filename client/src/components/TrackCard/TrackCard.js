@@ -3,6 +3,8 @@ import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { showActionSheet } from "@zecco/components/ActionSheet/ActionSheet.js";
 import "./TrackCard.styles.css";
 import { logger } from "@zecco/core/logger";
+import { toast } from "@zecco/components/Toast/Toast.js";
+import { buildShareUrl } from "@zecco/utils/share-url.js";
 
 /**
  * Build the HTML for one track card. Pure template — no DOM writes,
@@ -110,10 +112,24 @@ export const wireTrackCardClicks = (
 					{
 						label: "Share",
 						icon: "bi-share",
-						onClick: () =>
-							navigator.clipboard?.writeText(
-								`${location.origin}/track?identifier=${track.uuid}`,
-							),
+						onClick: async () => {
+							const url = buildShareUrl("track", track.uuid);
+							try {
+								if (navigator.share) {
+									await navigator.share({
+										title: track.title,
+										text: `${track.title} — ${track.artist}`,
+										url,
+									});
+								} else {
+									await navigator.clipboard.writeText(url);
+									toast({ message: "Link copied", type: "success" });
+								}
+							} catch (error) {
+								if (error?.name !== "AbortError")
+									toast({ message: "Couldn't share this track", type: "error" });
+							}
+						},
 					},
 				],
 			});

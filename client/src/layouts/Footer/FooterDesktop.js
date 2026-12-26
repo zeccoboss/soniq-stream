@@ -10,6 +10,7 @@ import { playlistService } from "@zecco/services/api/playlist.service.js";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { openSleepTimerMenu } from "@zecco/utils/sleep-timer.helper.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
+import { buildShareUrl } from "@zecco/utils/share-url.js";
 
 const formatTime = (seconds) => {
 	if (!seconds || Number.isNaN(seconds) || seconds < 0) return "0:00";
@@ -254,7 +255,7 @@ const FooterDesktop = () => {
 					} catch { toast({ message: "Couldn't load your playlists", type: "error" }); }
 				} },
 				{ label: "Share", icon: "bi-share", onClick: async () => {
-					const url = `${location.origin}/?track=${track.uuid}`;
+					const url = buildShareUrl("track", track.uuid);
 					try {
 						if (navigator.share) await navigator.share({ title: track.title, text: `${track.title} — ${track.artist}`, url });
 						else { await navigator.clipboard.writeText(url); toast({ message: "Link copied", type: "success" }); }

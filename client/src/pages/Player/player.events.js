@@ -13,6 +13,7 @@ import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu";
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
+import { buildShareUrl } from "@zecco/utils/share-url.js";
 
 /**
  * playerEvents — wires the footer mini player and the full player pages
@@ -92,7 +93,7 @@ const trackCover = (track) => track?.coverUrl ?? track?.cover ?? defaultCover;
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 
 const shareTrack = async (track) => {
-	const url = `${location.origin}/?track=${track.uuid}`;
+	const url = buildShareUrl("track", track.uuid);
 	try {
 		if (navigator.share) {
 			await navigator.share({

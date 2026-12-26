@@ -118,7 +118,7 @@ const trackCountText = (p) => {
 };
 
 export const renderPlaylistCard = (p) => `
-	<div class="lib-playlist-card" data-playlist-uuid="${p?.uuid ?? ""}" data-playlist-name="${escapeHtml(p?.name ?? "Untitled Playlist")}">
+	<div class="lib-playlist-card" data-playlist-uuid="${p?.uuid ?? ""}" data-playlist-name="${escapeHtml(p?.name ?? "Untitled Playlist")}" data-playlist-visibility="${p?.visibility ?? ""}">
 		<div class="lib-playlist-cover">${playlistCoverHtml(p)}</div>
 		<p class="lib-playlist-title">${escapeHtml(p?.name ?? "Untitled Playlist")}</p>
 		<p class="lib-playlist-sub">${trackCountText(p)}</p>
@@ -129,7 +129,7 @@ export const renderPlaylistCard = (p) => `
 `;
 
 export const renderPlaylistItemMobile = (p) => `
-	<div class="lib-playlist-item-mobile" data-playlist-uuid="${p?.uuid ?? ""}" data-playlist-name="${escapeHtml(p?.name ?? "Untitled Playlist")}">
+	<div class="lib-playlist-item-mobile" data-playlist-uuid="${p?.uuid ?? ""}" data-playlist-name="${escapeHtml(p?.name ?? "Untitled Playlist")}" data-playlist-visibility="${p?.visibility ?? ""}">
 		<div class="lib-playlist-item-cover">${playlistCoverHtml(p)}</div>
 		<div class="lib-playlist-item-info">
 			<div class="lib-playlist-item-title">${escapeHtml(p?.name ?? "Untitled Playlist")}</div>

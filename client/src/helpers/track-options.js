@@ -12,6 +12,7 @@ import {
 	escapeHtml,
 } from "@zecco/pages/Library/library.helpers.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
+import { buildShareUrl } from "@zecco/utils/share-url.js";
 
 const QUEUE_TOASTS = {
 	started: ["Playing now", "success"],
@@ -28,7 +29,7 @@ const notifyQueue = (result) => {
 };
 
 const shareTrack = async (track) => {
-	const url = `${location.origin}/?track=${track.uuid}`;
+	const url = buildShareUrl("track", track.uuid);
 	try {
 		if (navigator.share) {
 			await navigator.share({

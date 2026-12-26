@@ -36,6 +36,7 @@ app.use(cookieParser());
 
 // Server html page
 app.use("/", require("./src/routes/root.route"));
+app.use("/s", require("./src/routes/share.route")); // link previews (/s/t/:uuid, /s/p/:uuid)
 
 // API routes
 const apiRouter = express.Router();

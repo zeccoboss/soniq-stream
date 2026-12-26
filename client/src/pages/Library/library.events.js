@@ -11,6 +11,7 @@ import { LIBRARY_SECTIONS, toPlayerTrack } from "./library.helpers.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
+import { buildShareUrl } from "@zecco/utils/share-url.js";
 
 const QUEUE_TOASTS = {
 	started: ["Playing now", "success"],
@@ -23,6 +24,32 @@ const QUEUE_TOASTS = {
 const notifyQueue = (result) => {
 	const [message, type] = QUEUE_TOASTS[result] ?? [];
 	if (message) toast({ message, type });
+};
+
+const sharePlaylist = async (playlist) => {
+	const url = buildShareUrl("playlist", playlist.uuid);
+	try {
+		if (navigator.share) {
+			await navigator.share({
+				title: playlist.name,
+				text: `${playlist.name} — playlist on SoniqStream`,
+				url,
+			});
+		} else {
+			await navigator.clipboard.writeText(url);
+		}
+		if (playlist.visibility === "private") {
+			toast({
+				message: "This playlist is private. Only you can open this link.",
+				type: "warning",
+			});
+		} else if (!navigator.share) {
+			toast({ message: "Link copied", type: "success" });
+		}
+	} catch (error) {
+		if (error?.name !== "AbortError")
+			toast({ message: "Couldn't share this playlist", type: "error" });
+	}
 };
 
 const buildPlaylistActions = (playlist, onPlaylistRemoved, queueSource) => [
@@ -70,6 +97,11 @@ const buildPlaylistActions = (playlist, onPlaylistRemoved, queueSource) => [
 		label: "Open playlist",
 		icon: "bi-box-arrow-up-right",
 		onClick: () => viewNavigate("/playlist", { identifier: playlist.uuid }),
+	},
+	{
+		label: "Share",
+		icon: "bi-share",
+		onClick: () => sharePlaylist(playlist),
 	},
 	{
 		label: "Delete playlist",
@@ -144,6 +176,7 @@ const libraryEvents = (
 			const playlist = {
 				uuid: playlistEl.dataset.playlistUuid,
 				name: playlistEl.dataset.playlistName || "Playlist",
+				visibility: playlistEl.dataset.playlistVisibility || "",
 			};
 			showOptionsMenu(playlistOptions, {
 				title: playlist.name,
