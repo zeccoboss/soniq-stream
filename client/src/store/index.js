@@ -2,6 +2,9 @@ import { BaseStore } from "./base.store";
 import { AuthStore } from "./auth.store";
 import { PlayerStore } from "./player.store";
 import { UiStore } from "./ui.store";
+import trackService from "@zecco/services/api/track.service";
+import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
+import { toast } from "@zecco/components/Toast/Toast.js";
 
 class AppStore extends BaseStore {
 	constructor() {
@@ -10,7 +13,7 @@ class AppStore extends BaseStore {
 		this.auth = new AuthStore();
 		this.player = new PlayerStore();
 		this.auth.on("auth_store:auth_changed", (user) => {
-			if (user) this.player.restoreSavedState();
+			if (user && !this.ui.deepLinkTrackId) this.player.restoreSavedState();
 		});
 		this.ui = new UiStore();
 
@@ -53,14 +56,61 @@ class AppStore extends BaseStore {
 		console.log(`[AppStore]: Deep link detected → ${trackId}`);
 
 		try {
-			// assuming you have a method somewhere to fetch track
-			const track = await this.player.trackService?.getTrackByUuid(trackId);
+			const response = await trackService.getTrackByUuid(trackId);
+			const result = response?.data?.data ?? response?.data;
+			if (!result?.uuid) throw new Error("Track unavailable");
 
-			if (track) {
-				await this.player.prepare(track);
+			const coverUrl = toCoverUrl(result.cover);
+			const track = {
+				...result,
+				cover: coverUrl || null,
+				coverUrl: coverUrl || null,
+			};
+			await this.player.loadQueue([track], 0, "Shared link");
+
+			let blocked = false;
+			const onBlocked = (error) => {
+				if (error?.name === "NotAllowedError") blocked = true;
+			};
+			const unsubscribe = this.player.on(
+				"player_store:play_blocked",
+				onBlocked,
+			);
+			try {
+				await this.player.play();
+			} catch (error) {
+				if (error?.name === "NotAllowedError") blocked = true;
+			} finally {
+				unsubscribe?.();
 			}
+			if (blocked || !this.player.isPlaying) {
+				this.player.pause();
+				toast({ message: "Tap play to listen", type: "info" });
+			}
+
+			const url = new URL(window.location.href);
+			url.searchParams.delete("track");
+			history.replaceState(
+				history.state,
+				"",
+				`${url.pathname}${url.search}${url.hash}`,
+			);
+			this.ui.clearDeepLink();
+			const { openPlayerOverlay } = await import(
+				"@zecco/pages/Player/PlayerPage.js"
+			);
+			openPlayerOverlay();
 		} catch (err) {
 			console.error("Deep link failed:", err);
+			const url = new URL(window.location.href);
+			url.searchParams.delete("track");
+			history.replaceState(
+				history.state,
+				"",
+				`${url.pathname}${url.search}${url.hash}`,
+			);
+			this.ui.clearDeepLink();
+			toast({ message: "This track isn't available", type: "error" });
 		}
 	}
 
@@ -80,8 +130,7 @@ class AppStore extends BaseStore {
 	init() {
 		this.ui.init();
 		this.auth.init();
-		this.player.restoreSavedState();
-		this.initDeepLink();
+		if (!this.ui.captureDeepLink?.()) this.player.restoreSavedState();
 	}
 }
 

@@ -38,6 +38,13 @@ const bootstrap = async () => {
 
 	// ── Initialize the application state store ───────────────────────────────────
 	store.init();
+	if (store.ui.deepLinkTrackId) {
+		const handleInitialRoute = () => {
+			window.removeEventListener("router:navigate", handleInitialRoute);
+			store.initDeepLink();
+		};
+		window.addEventListener("router:navigate", handleInitialRoute);
+	}
 
 	// ── Initialize the application theme ───────────────────────────────────
 	themeManager.init();
