@@ -250,6 +250,7 @@ const getSummary = async (userId) => {
 	]);
 
 	const previewDocs = await withPreviewCovers(playlistDocs, userId);
+	const playlists = byIdOrder(previewDocs, previewIds).map(toPlaylistCard);
 
 	return {
 		counts: {
@@ -259,9 +260,9 @@ const getSummary = async (userId) => {
 			following: user.followingId?.length ?? 0,
 			followers: user.followersId?.length ?? 0,
 			recent: user.recentTrackIds?.length ?? 0,
-			playlists: byIdOrder(previewDocs, previewIds).map(toPlaylistCard),
+			playlists: user.playlistIds?.length ?? 0,
 		},
-		playlists: byIdOrder(playlistDocs, previewIds).map(toPlaylistCard),
+		playlists,
 	};
 };
 
