@@ -1,7 +1,4 @@
-const {
-	createStreamPayload,
-	createTrackDownloadPayload,
-} = require("../services/media.service");
+const { createStreamPayload } = require("../services/media.service");
 
 const getImageUrl = (image) => {
 	if (!image?.storage) return null;
@@ -50,12 +47,8 @@ const cleanTitle = (title, fallback = "Unknown Track") => {
 };
 
 const processMediaPayload = async (storageKey, expiresIn = 60 * 60 * 5) => {
-	const [stream, download] = await Promise.all([
+	const [stream] = await Promise.all([
 		createStreamPayload({
-			storageKey,
-			expiresIn,
-		}),
-		createTrackDownloadPayload({
 			storageKey,
 			expiresIn,
 		}),
@@ -63,7 +56,6 @@ const processMediaPayload = async (storageKey, expiresIn = 60 * 60 * 5) => {
 
 	return {
 		...stream,
-		...download,
 	};
 };
 

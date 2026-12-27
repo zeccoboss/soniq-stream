@@ -4,6 +4,7 @@ const {
 	sanitizeTrackData,
 	sanitizeUserSearchResult,
 } = require("./dto.service");
+const { sanitizeTracksWithStream } = require("./media.service");
 
 const FILTERS = ["all", "tracks", "artists", "genres"];
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -30,7 +31,7 @@ const searchTracks = async (regex, q, byGenre) => {
 
 	const docs = await Track.find({ ...match, visibility: "public" })
 		.select(
-			"uuid title artist artists album genre duration cover user playCount createdAt",
+			"uuid title artist artists album genre duration cover user playCount createdAt storage.key hasAudio visibility",
 		)
 		.sort({ playCount: -1, createdAt: -1 })
 		.limit(40)

@@ -8,7 +8,6 @@ const streamTrack = async (req, res) => {
 		const track = await TrackModel.findOne({ uuid: req.params.uuid }).select(
 			"user storage hasAudio visibility",
 		);
-		const isOwner = !!req.user && String(track.user) === String(req.user._id);
 
 		if (!track) {
 			return res
@@ -16,7 +15,10 @@ const streamTrack = async (req, res) => {
 				.json({ success: false, message: "Track not found" });
 		}
 
-		if (track.visibility !== "public" && !isOwner) {
+		const isOwner = !!req.user && String(track.user) === String(req.user._id);
+
+		// Only private tracks are hidden. Public and unlisted can be played by anyone.
+		if (track.visibility === "private" && !isOwner) {
 			return res
 				.status(404)
 				.json({ success: false, message: "Track not found" }); // 404, not 403: don't confirm it exists

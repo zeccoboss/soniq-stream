@@ -1,6 +1,7 @@
 const User = require("../../models/user.model");
 const Track = require("../../models/track.model");
 const Playlist = require("../../models/playlist.model");
+const { sanitizeTracksWithStream } = require("../media.service");
 
 /**
  * Fetches the complete personal library for the authenticated user.
@@ -65,7 +66,8 @@ const {
 	sanitizeUserSearchResult,
 } = require("../dto.service");
 
-const TRACK_SELECT = "title artist duration cover user uuid";
+const TRACK_SELECT =
+	"title artist duration cover user uuid storage.key hasAudio visibility";
 const TRACK_POPULATE = [
 	{ path: "cover", select: "storage uuid" },
 	{
@@ -171,7 +173,11 @@ const getIdListTracks = async (userId, field, paging, opts) => {
 		.populate(TRACK_POPULATE)
 		.lean();
 
-	return buildPage(sanitizeTrackData(byIdOrder(docs, slice)), total, paging);
+	return buildPage(
+		await sanitizeTracksWithStream(byIdOrder(docs, slice), userId),
+		total,
+		paging,
+	);
 };
 
 const getLiked = (userId, paging) =>
@@ -190,7 +196,10 @@ const getUploads = async (userId, { page, limit }) => {
 			.lean(),
 		Track.countDocuments({ user: userId }),
 	]);
-	return buildPage(sanitizeTrackData(docs), total, { page, limit });
+	return buildPage(await sanitizeTracksWithStream(docs, userId), total, {
+		page,
+		limit,
+	});
 };
 
 const getPlaylists = async (userId, paging) => {

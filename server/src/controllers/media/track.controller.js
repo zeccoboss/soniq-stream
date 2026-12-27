@@ -4,26 +4,18 @@ const {
 	UploadError,
 } = require("../../metadata/meta-manager.metadata");
 const path = require("node:path");
-const {
-	deleteObject,
-	BUCKETS,
-	getSignedUrl,
-} = require("../../services/s3.service");
-const Playlist = require("../../models/playlist.model");
+const { BUCKETS, getSignedUrl } = require("../../services/s3.service");
 const { removeTrack } = require("../../services/track/remove-track.service");
 const { markLiked } = require("../../helpers/mark-liked.helper");
 
 const TrackModel = require("../../models/track.model");
-const ImageModel = require("../../models/image.model");
 const Track = require("../../models/track.model");
 const Comment = require("../../models/comment.model");
 const User = require("../../models/user.model");
 const { createStreamPayload } = require("../../services/media.service");
 const { sanitizeTrackData } = require("../../services/dto.service");
-const {
-	createNotification,
-	notifyFollowersOfUpload,
-} = require("../../services/notification");
+const { notifyFollowersOfUpload } = require("../../services/notification");
+const { sanitizeTracksWithStream } = require("../../services/media.service");
 
 // ── GET /api/media/track ───────────────────────────────────────────────────────
 const getAllTracks = async (req, res) => {
@@ -142,7 +134,7 @@ const getAllTracks = async (req, res) => {
 
 		return res.status(200).json({
 			success: true,
-			data: sanitizeTrackData(tracks), // strips _id/__v before it reaches the frontend
+			data: await sanitizeTracksWithStream(tracks, req.user?._id),
 			nextCursor,
 			hasNextPage,
 			count: tracks.length,
@@ -176,13 +168,14 @@ const getTrack = async (req, res) => {
 
 		const isOwner =
 			req.user && String(track.user?._id) === String(req.user._id);
-		if (track.visibility !== "public" && !isOwner) {
+
+		if (track.visibility === "private" && !isOwner) {
 			return res
 				.status(404)
 				.json({ success: false, message: "Track not found" });
 		}
 
-		const payload = sanitizeTrackData(track);
+		const payload = await sanitizeTracksWithStream(track, req.user?._id);
 		await markLiked(req.user?._id, payload);
 
 		return res.status(200).json({ success: true, data: payload });

@@ -5,6 +5,7 @@ const { v4: uuidV4 } = require("uuid");
 const { sanitizePlaylistData } = require("../../services/dto.service");
 const mongoose = require("mongoose");
 const Track = require("../../models/track.model");
+const { sanitizeTracksWithStream } = require("../../services/media.service");
 
 // GET /playlists/picker?track=<uuid> — lightweight list for the "Add to playlist" menu
 const getPlaylistPicker = async (req, res) => {
@@ -380,10 +381,17 @@ const getPlaylist = async (req, res) => {
 				)
 			: false;
 
+		// Sign + sanitize the tracks (adds media.stream.url), then sanitize the rest
+		const tracks = await sanitizeTracksWithStream(
+			playlist.trackIds ?? [],
+			viewerId,
+		);
+
 		res.status(200).json({
 			success: true,
 			data: {
-				...sanitizePlaylistData(playlist),
+				...sanitizePlaylistData({ ...playlist, trackIds: [] }),
+				trackIds: tracks,
 				viewer: { isOwner, hasSaved },
 			},
 		});
