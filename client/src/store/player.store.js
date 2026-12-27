@@ -53,10 +53,14 @@ const getSignedUrlExpiry = (value) => {
 		const expiresIn = Number(getParam("X-Amz-Expires"));
 		if (!signedAt || !Number.isFinite(expiresIn)) return null;
 
-		const match = signedAt.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+		const match = signedAt.match(
+			/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+		);
 		if (!match) return null;
 		const [, year, month, day, hour, minute, second] = match;
-		return Date.UTC(year, month - 1, day, hour, minute, second) + expiresIn * 1000;
+		return (
+			Date.UTC(year, month - 1, day, hour, minute, second) + expiresIn * 1000
+		);
 	} catch {
 		return null;
 	}
@@ -64,7 +68,9 @@ const getSignedUrlExpiry = (value) => {
 
 const isSignedUrlUsable = (url) => {
 	const expiresAt = getSignedUrlExpiry(url);
-	return expiresAt === null || expiresAt - Date.now() > STREAM_URL_EXPIRY_BUFFER_MS;
+	return (
+		expiresAt === null || expiresAt - Date.now() > STREAM_URL_EXPIRY_BUFFER_MS
+	);
 };
 
 class PlayerStore extends BaseStore {
@@ -144,7 +150,7 @@ class PlayerStore extends BaseStore {
 
 	#setupAudio() {
 		const audio = this.#audio;
-		audio.preload = "metadata";
+		audio.preload = "auto";
 		audio.crossOrigin = "anonymous";
 		audio.setAttribute("playsinline", "");
 
@@ -617,13 +623,19 @@ class PlayerStore extends BaseStore {
 					savedQueue?.v === 1 &&
 					Array.isArray(savedQueue.queue) &&
 					savedQueue.queue.length <= 300 &&
-					savedQueue.queue.some((savedTrack) => savedTrack?.uuid === track.uuid)
+					savedQueue.queue.some(
+						(savedTrack) => savedTrack?.uuid === track.uuid,
+					)
 				) {
-					this.#queue = savedQueue.queue.filter((savedTrack) => savedTrack?.uuid);
+					this.#queue = savedQueue.queue.filter(
+						(savedTrack) => savedTrack?.uuid,
+					);
 					const original = Array.isArray(savedQueue.original)
 						? savedQueue.original.map((uuid) =>
-							this.#queue.find((savedTrack) => savedTrack.uuid === uuid),
-						)
+								this.#queue.find(
+									(savedTrack) => savedTrack.uuid === uuid,
+								),
+							)
 						: [];
 					this.#originalQueue =
 						Array.isArray(savedQueue.original) && original.every(Boolean)
@@ -642,7 +654,10 @@ class PlayerStore extends BaseStore {
 					this.#emitQueueChanged();
 				}
 			} catch (error) {
-				console.warn("[PlayerStore] Could not restore saved queue:", error?.message);
+				console.warn(
+					"[PlayerStore] Could not restore saved queue:",
+					error?.message,
+				);
 			}
 
 			const coverUrl = toCoverUrl(track.cover);
@@ -762,7 +777,10 @@ class PlayerStore extends BaseStore {
 				const max = 300;
 				const start = Math.max(
 					0,
-					Math.min(this.#queueIndex - Math.floor(max / 2), this.#queue.length - max),
+					Math.min(
+						this.#queueIndex - Math.floor(max / 2),
+						this.#queue.length - max,
+					),
 				);
 				const queue = this.#queue.slice(start, start + max).map((track) => {
 					const slim = { ...track };
