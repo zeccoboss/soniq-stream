@@ -10,6 +10,7 @@ const ImageModel = require("../models/image.model");
 const TrackModel = require("../models/track.model");
 const sharp = require("sharp");
 const appConfig = require("../config/app.config");
+const { stripId3v2 } = require("../helpers/strip-id3.helper");
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -166,6 +167,19 @@ const processTrack = async (userId, file, data) => {
 
 	// ── 2. Upload cover art (non-blocking if absent) ───────────────────────────
 	const coverId = await processTrackCover(userId, metadata.common);
+
+	// ── 2b. Drop the embedded ID3 tag so playback starts at the first audio byte ──
+	if (
+		file.mimetype === "audio/mpeg" ||
+		file.mimetype === "audio/mp3" ||
+		/\.mp3$/i.test(file.originalname ?? "")
+	) {
+		const stripped = stripId3v2(file.buffer);
+		if (stripped !== file.buffer) {
+			file.buffer = stripped;
+			file.size = stripped.length;
+		}
+	}
 
 	// ── 3. Upload track to S3/B2 ───────────────────────────────────────────────
 	const trackName = generateUniqueName("Track");
