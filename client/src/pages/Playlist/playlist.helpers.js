@@ -5,9 +5,16 @@ export const isOwnerOfPlaylist = (playlist) => !!playlist?.viewer?.isOwner;
 export const hasSavedPlaylist = (playlist) => !!playlist?.viewer?.hasSaved;
 
 export const getPlaylistImageUrl = (image) => {
+	if (typeof image === "string") return image;
 	if (image?.url) return image.url;
-	const { baseUrl, key } = image?.storage ?? {};
+	const { baseUrl, key, type } = image?.storage ?? {};
 	if (!baseUrl) return "";
+	// Cloudinary stores the complete delivery URL in baseUrl; appending the
+	// storage key creates an invalid URL. Track and playlist covers both use
+	// this resolver, so keep the behavior consistent across the page.
+	if (type === "cloudinary" || /res\.cloudinary\.com|\/upload\//.test(baseUrl)) {
+		return baseUrl;
+	}
 	if (!key) return baseUrl;
 	try {
 		return new URL(key, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`).href;
