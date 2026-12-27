@@ -11,7 +11,7 @@ export const authRedirect = async (ctx, next) => {
 		try {
 			store.auth.token = accessToken;
 
-			console.log("[AuthRedirectMiddleWare]:", accessToken);
+			// console.log("[AuthRedirectMiddleWare]:", accessToken);
 
 			const me = await meService.getProfile();
 			store.auth.user = me.data;
