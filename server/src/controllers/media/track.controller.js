@@ -360,8 +360,9 @@ const toggleLike = async (req, res) => {
 		const { uuid } = req.params;
 		const userId = req.user._id; // Fixed: was req.user.id (undefined per verifyJWT payload)
 
-		const track = await Track.findOne({ uuid });
-		if (!track) {
+		const track = await Track.findOne({ uuid }).select("_id user visibility");
+		const isOwner = track && String(track.user) === String(req.user._id);
+		if (!track || (track.visibility === "private" && !isOwner)) {
 			return res
 				.status(404)
 				.json({ success: false, message: "Track not found" });
@@ -436,11 +437,13 @@ const addComment = async (req, res) => {
 		const { uuid } = req.params;
 		const { content } = req.body;
 
-		const track = await Track.findOne({ uuid });
-		if (!track)
+		const track = await Track.findOne({ uuid }).select("_id user visibility");
+		const isOwner = track && String(track.user) === String(req.user._id);
+		if (!track || (track.visibility === "private" && !isOwner)) {
 			return res
 				.status(404)
 				.json({ success: false, message: "Track not found" });
+		}
 
 		const newComment = await Comment.create({
 			content,

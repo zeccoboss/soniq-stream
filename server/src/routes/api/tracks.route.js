@@ -13,7 +13,6 @@ const {
 	uploadTrack,
 	updateTrack,
 	deleteTrack,
-	getTrackMetadata,
 	toggleLike,
 	addComment,
 	incrementShareCount,
@@ -30,7 +29,6 @@ router.use(verifyJWT); // All routes below require authentication
 
 router.get("/:uuid/download", downloadTrack);
 router.post("/:uuid/like", toggleLike);
-router.get("/:uuid/metadata", getTrackMetadata);
 router.post("/:uuid/comment", addComment);
 router.post("/:uuid/share", incrementShareCount); // Share usually just tracks metrics
 

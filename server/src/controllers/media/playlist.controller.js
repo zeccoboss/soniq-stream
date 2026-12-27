@@ -381,11 +381,15 @@ const getPlaylist = async (req, res) => {
 				)
 			: false;
 
-		// Sign + sanitize the tracks (adds media.stream.url), then sanitize the rest
-		const tracks = await sanitizeTracksWithStream(
-			playlist.trackIds ?? [],
-			viewerId,
-		);
+		// Hide private tracks from everyone except their own uploader.
+		const visibleTracks = (playlist.trackIds ?? []).filter((t) => {
+			if (!t) return false; // deleted tracks populate to null
+			if (t.visibility !== "private") return true;
+			const uploader = t.user?._id ?? t.user;
+			return !!viewerId && String(uploader) === String(viewerId);
+		});
+
+		const tracks = await sanitizeTracksWithStream(visibleTracks, viewerId);
 
 		res.status(200).json({
 			success: true,

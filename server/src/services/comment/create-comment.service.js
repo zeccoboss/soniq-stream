@@ -4,9 +4,13 @@ const { createNotification } = require("../notification");
 
 const createComment = async ({ userId, trackUuid, content }) => {
 	const track = await Track.findOne({ uuid: trackUuid }).select(
-		"_id uuid user",
+		"_id uuid user visibility",
 	);
 	if (!track) return null;
+
+	// Private tracks accept comments only from their uploader.
+	const isOwner = String(track.user) === String(userId);
+	if (track.visibility === "private" && !isOwner) return null;
 
 	const comment = await Comment.create({
 		user: userId,
