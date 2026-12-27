@@ -38,6 +38,34 @@ const MAX_CONSECUTIVE_FAILURES = 3;
 const CAN_PLAY_TIMEOUT_MS = 10_000;
 const HISTORY_MAX = 200;
 const PREV_RESTART_THRESHOLD_S = 3;
+const STREAM_URL_EXPIRY_BUFFER_MS = 30_000;
+
+// S3 presigned URLs include their signing time and lifetime in the query.
+// Feed payloads can sit in memory before playback, so cache age alone is not
+// enough to tell whether one is still usable.
+const getSignedUrlExpiry = (value) => {
+	if (!value) return null;
+	try {
+		const params = new URL(value).searchParams;
+		const getParam = (name) =>
+			params.get(name) ?? params.get(name.toLowerCase());
+		const signedAt = getParam("X-Amz-Date");
+		const expiresIn = Number(getParam("X-Amz-Expires"));
+		if (!signedAt || !Number.isFinite(expiresIn)) return null;
+
+		const match = signedAt.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+		if (!match) return null;
+		const [, year, month, day, hour, minute, second] = match;
+		return Date.UTC(year, month - 1, day, hour, minute, second) + expiresIn * 1000;
+	} catch {
+		return null;
+	}
+};
+
+const isSignedUrlUsable = (url) => {
+	const expiresAt = getSignedUrlExpiry(url);
+	return expiresAt === null || expiresAt - Date.now() > STREAM_URL_EXPIRY_BUFFER_MS;
+};
 
 class PlayerStore extends BaseStore {
 	// ── Queue / track ────────────────────────────────────────
@@ -822,11 +850,20 @@ class PlayerStore extends BaseStore {
 	#getCachedUrl(uuid) {
 		const entry = this.#prefetchCache.get(uuid);
 		if (!entry) return null;
-		if (Date.now() - entry.ts > STREAM_URL_TTL_MS) {
+		if (
+			Date.now() - entry.ts > STREAM_URL_TTL_MS ||
+			!isSignedUrlUsable(entry.url)
+		) {
 			this.#prefetchCache.delete(uuid);
 			return null;
 		}
 		return entry.url;
+	}
+
+	#getTrackStreamUrl(track) {
+		const stream = track?.media?.stream;
+		const url = typeof stream === "string" ? stream : stream?.url;
+		return typeof url === "string" && isSignedUrlUsable(url) ? url : null;
 	}
 
 	#cacheUrl(uuid, url) {
@@ -872,12 +909,13 @@ class PlayerStore extends BaseStore {
 		this.#syncPlayState();
 
 		try {
-			let url = this.#getCachedUrl(track.uuid);
+			let url = isRetry ? null : this.#getCachedUrl(track.uuid);
+			if (!url && !isRetry) url = this.#getTrackStreamUrl(track);
 			if (!url) {
 				const res = await trackService.streamTrack(track.uuid);
 				url = res.data.streamUrl;
-				this.#cacheUrl(track.uuid, url);
 			}
+			this.#cacheUrl(track.uuid, url);
 
 			if (session !== this.#sessionId) return;
 
