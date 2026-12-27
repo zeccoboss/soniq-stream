@@ -87,6 +87,7 @@ class PlayerStore extends BaseStore {
 
 	// ── HTML Audio element ────────────────────────────────────
 	#audio = new Audio();
+	#warmAudio = null;
 
 	// ── Web Audio nodes ───────────────────────────────────────
 	#audioCtx = null;
@@ -873,12 +874,48 @@ class PlayerStore extends BaseStore {
 		}
 	}
 
-	async #prefetchNext() {
-		const next = this.#queue[this.#queueIndex + 1];
-		if (!next || this.#getCachedUrl(next.uuid)) return;
+	#clearWarmAudio() {
 		try {
-			const res = await trackService.streamTrack(next.uuid);
-			this.#cacheUrl(next.uuid, res.data.streamUrl);
+			if (!this.#warmAudio) return;
+			this.#warmAudio.removeAttribute("src");
+			this.#warmAudio.load();
+		} catch {
+			/* non-critical */
+		}
+	}
+
+	#warmTrackUrl(track, url) {
+		try {
+			if (navigator.connection?.saveData) return;
+			if (this.#queue[this.#queueIndex + 1]?.uuid !== track.uuid) return;
+			if (!this.#warmAudio) this.#warmAudio = new Audio();
+			if (this.#warmAudio.getAttribute("src") === url) return;
+			this.#warmAudio.preload = "metadata";
+			this.#warmAudio.src = url;
+		} catch {
+			/* non-critical */
+		}
+	}
+
+	async #prefetchNext() {
+		try {
+			const next = this.#queue[this.#queueIndex + 1];
+			if (!next) {
+				this.#clearWarmAudio();
+				return;
+			}
+
+			let url = this.#getCachedUrl(next.uuid);
+			if (!url) {
+				url = this.#getTrackStreamUrl(next);
+				if (url) this.#cacheUrl(next.uuid, url);
+			}
+			if (!url) {
+				const res = await trackService.streamTrack(next.uuid);
+				url = res.data.streamUrl;
+				this.#cacheUrl(next.uuid, url);
+			}
+			this.#warmTrackUrl(next, url);
 		} catch {
 			/* non-critical */
 		}
@@ -1106,6 +1143,7 @@ class PlayerStore extends BaseStore {
 				next = 0;
 			} else {
 				// End of queue: stop and rewind
+				this.#clearWarmAudio();
 				this.pause();
 				this.seekTo(0);
 				return;
@@ -1237,6 +1275,7 @@ class PlayerStore extends BaseStore {
 		this.#failures = 0;
 		this.#recoverAttempts = 0;
 		this.#playRecordedFor = null;
+		this.#clearWarmAudio();
 
 		this.pause();
 		// removeAttribute, not src = "": an empty src makes the browser
