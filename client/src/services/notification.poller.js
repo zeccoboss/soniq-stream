@@ -1,4 +1,5 @@
 import { notificationService } from "@zecco/services/api/notification.service.js";
+import { readFromLocalStorage } from "@zecco/services/storage/local-storage";
 
 let timer = null;
 let count = 0;
@@ -14,6 +15,10 @@ const publish = (next) => {
 };
 
 const fetchCount = async ({ queueIfBusy = false } = {}) => {
+	if (!readFromLocalStorage("token")) {
+		notificationPoller.stop();
+		return;
+	}
 	if (activeRequest) {
 		if (queueIfBusy) refreshQueued = true;
 		return;
@@ -26,7 +31,11 @@ const fetchCount = async ({ queueIfBusy = false } = {}) => {
 		const result = await notificationService.getUnreadCount();
 		const next = Number(result?.count);
 		if (startedAt === generation && Number.isFinite(next)) publish(Math.max(0, next));
-	} catch {
+	} catch (error) {
+		const status = error?.response?.status;
+		if ((status === 401 || status === 403) && !readFromLocalStorage("token")) {
+			notificationPoller.stop();
+		}
 		// Auth and network errors leave the last known count intact.
 	} finally {
 		if (activeRequest === request) activeRequest = null;
@@ -39,12 +48,16 @@ const fetchCount = async ({ queueIfBusy = false } = {}) => {
 
 const onVisibility = () => { if (!document.hidden) void fetchCount(); };
 const onFocus = () => { void fetchCount(); };
+const onStorage = (event) => {
+	if (event.key === "token" && event.newValue === null) notificationPoller.stop();
+};
 
 export const notificationPoller = {
 	start() {
 		if (timer) return;
 		document.addEventListener("visibilitychange", onVisibility);
 		window.addEventListener("focus", onFocus);
+		window.addEventListener("storage", onStorage);
 		void fetchCount({ queueIfBusy: true });
 		timer = setInterval(fetchCount, POLL_INTERVAL_MS);
 	},
@@ -55,6 +68,7 @@ export const notificationPoller = {
 		refreshQueued = false;
 		document.removeEventListener("visibilitychange", onVisibility);
 		window.removeEventListener("focus", onFocus);
+		window.removeEventListener("storage", onStorage);
 		count = 0;
 		window.dispatchEvent(new CustomEvent("notifications:unread", { detail: { count: 0 } }));
 	},
