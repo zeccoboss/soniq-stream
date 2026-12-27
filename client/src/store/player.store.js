@@ -120,6 +120,7 @@ class PlayerStore extends BaseStore {
 
 	// ── DB sync ───────────────────────────────────────────────
 	#syncTimerId = null;
+	#queuePersistTimerId = null;
 	#heartbeatId = null;
 	#restoreStarted = false;
 
@@ -610,6 +611,40 @@ class PlayerStore extends BaseStore {
 			}
 			if (!track?.uuid) return;
 
+			try {
+				const savedQueue = this.storageGet("play_queue");
+				if (
+					savedQueue?.v === 1 &&
+					Array.isArray(savedQueue.queue) &&
+					savedQueue.queue.length <= 300 &&
+					savedQueue.queue.some((savedTrack) => savedTrack?.uuid === track.uuid)
+				) {
+					this.#queue = savedQueue.queue.filter((savedTrack) => savedTrack?.uuid);
+					const original = Array.isArray(savedQueue.original)
+						? savedQueue.original.map((uuid) =>
+							this.#queue.find((savedTrack) => savedTrack.uuid === uuid),
+						)
+						: [];
+					this.#originalQueue =
+						Array.isArray(savedQueue.original) && original.every(Boolean)
+							? original
+							: [...this.#queue];
+					this.#queueIndex = this.#queue.findIndex(
+						(savedTrack) => savedTrack.uuid === track.uuid,
+					);
+					this.#queueSource = savedQueue.source
+						? { label: savedQueue.source }
+						: null;
+					this.#isShuffle = !!savedQueue.shuffle;
+					if (["none", "one", "all"].includes(savedQueue.repeat)) {
+						this.#repeatMode = savedQueue.repeat;
+					}
+					this.#emitQueueChanged();
+				}
+			} catch (error) {
+				console.warn("[PlayerStore] Could not restore saved queue:", error?.message);
+			}
+
 			const coverUrl = toCoverUrl(track.cover);
 
 			await this.prepare(
@@ -686,6 +721,7 @@ class PlayerStore extends BaseStore {
 	}
 
 	#handleUnload() {
+		this.#persistQueue(true);
 		const state = { ...this.#snapshot(), isPlaying: false };
 		this.storageSet("play_state", state);
 
@@ -708,6 +744,50 @@ class PlayerStore extends BaseStore {
 			isShuffle: this.#isShuffle,
 			queueSource: this.queueSource,
 		});
+		this.#persistQueue();
+	}
+
+	#persistQueue(immediate = false) {
+		if (this.#queuePersistTimerId) {
+			clearTimeout(this.#queuePersistTimerId);
+			this.#queuePersistTimerId = null;
+		}
+		const save = () => {
+			this.#queuePersistTimerId = null;
+			try {
+				if (!this.#queue.length) {
+					this.storageRemove("play_queue");
+					return;
+				}
+				const max = 300;
+				const start = Math.max(
+					0,
+					Math.min(this.#queueIndex - Math.floor(max / 2), this.#queue.length - max),
+				);
+				const queue = this.#queue.slice(start, start + max).map((track) => {
+					const slim = { ...track };
+					delete slim.media;
+					delete slim.storage;
+					return slim;
+				});
+				this.storageSet("play_queue", {
+					v: 1,
+					queue,
+					original: this.#originalQueue.map((track) => track.uuid),
+					index: this.#queueIndex - start,
+					source: this.#queueSource?.label ?? null,
+					shuffle: this.#isShuffle,
+					repeat: this.#repeatMode,
+				});
+			} catch (error) {
+				console.warn("[PlayerStore] Could not save queue:", error?.message);
+			}
+		};
+		if (immediate) {
+			save();
+			return;
+		}
+		this.#queuePersistTimerId = setTimeout(save, SYNC_DEBOUNCE_MS);
 	}
 
 	#removeByUuid(list, uuid) {
@@ -1204,6 +1284,7 @@ class PlayerStore extends BaseStore {
 		const next = (modes.indexOf(this.#repeatMode) + 1) % modes.length;
 		this.#repeatMode = modes[next];
 		this.emit("player_store:repeat_changed", this.#repeatMode);
+		this.#emitQueueChanged();
 	}
 
 	// ═══════════════════════════════════════════════════════════
@@ -1284,6 +1365,9 @@ class PlayerStore extends BaseStore {
 		this.#audio.load();
 
 		this.#currentTrack = null;
+		try {
+			this.storageRemove("play_queue");
+		} catch {}
 		this.#queue = [];
 		this.#originalQueue = [];
 		this.#queueIndex = 0;
