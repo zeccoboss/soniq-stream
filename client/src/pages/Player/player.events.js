@@ -110,6 +110,15 @@ export const playerEvents = (
 	{ isMini = false, isMobile = false, collapse = null, view = "player" } = {},
 ) => {
 	if (!root) return;
+	let queueOnly = isMobile && !isMini && view === "queue";
+	let queueView = null;
+	const closeQueueView = () => {
+		queueView?.classList.remove("active-mfp-view");
+		queueView?.style.removeProperty("transform");
+		queueView?.style.removeProperty("transition");
+		queueView?.closest(".mobile-full-player")?.classList.remove("queue-sheet-open");
+		if (queueOnly && typeof collapse === "function") collapse();
+	};
 
 	// Scoped lookup. Full-player ids (dfp-/mfp-) are NEVER resolved outside
 	// this root. Only the mini player may fall back to the document, and only
@@ -591,7 +600,7 @@ export const playerEvents = (
 			queueListEl.id.startsWith("mfp") &&
 			Number(item.dataset.index) === player().queueIndex
 		) {
-			queueView?.classList.remove("active-mfp-view");
+			closeQueueView();
 			return;
 		}
 
@@ -917,7 +926,29 @@ export const playerEvents = (
 	});
 
 	// ── Mobile queue panel ─────────────────────────────────────
-	const queueView = $("mfp-queue-view");
+	queueView = $("mfp-queue-view");
+	const mobileFullPlayer = root.querySelector(".mobile-full-player");
+	if (queueOnly) {
+		mobileFullPlayer?.setAttribute("data-queue-only", "true");
+		mobileFullPlayer?.classList.add("queue-sheet-open");
+		root.querySelector("#mfp-player-view")?.setAttribute("hidden", "");
+	}
+	const showPlayerView = () => {
+		queueOnly = false;
+		mobileFullPlayer?.removeAttribute("data-queue-only");
+		mobileFullPlayer?.classList.remove("queue-sheet-open");
+		root.querySelector("#mfp-player-view")?.removeAttribute("hidden");
+		queueView?.classList.remove("active-mfp-view");
+		queueView?.style.removeProperty("transform");
+		queueView?.style.removeProperty("transition");
+	};
+	if (isMobile && !isMini) {
+		root.__showPlayerView = showPlayerView;
+		unsubs.push(() => {
+			if (root.__showPlayerView === showPlayerView)
+				delete root.__showPlayerView;
+		});
+	}
 	const isQueueOpen = () => !!queueView?.classList.contains("active-mfp-view");
 	if (isMobile && !isMini && view === "queue") {
 		queueView?.classList.add("active-mfp-view");
@@ -925,6 +956,7 @@ export const playerEvents = (
 	}
 
 	$("mfp-tab-queue")?.addEventListener("click", () => {
+		mobileFullPlayer?.classList.add("queue-sheet-open");
 		queueView?.classList.add("active-mfp-view");
 		updateQueuePanel({ scrollToCurrent: true });
 	});
@@ -937,7 +969,11 @@ export const playerEvents = (
 
 	$("mfp-queue-current")?.addEventListener("click", (event) => {
 		if (event.target.closest("button")) return;
-		queueView?.classList.remove("active-mfp-view");
+		if (queueOnly) {
+			showPlayerView();
+			return;
+		}
+		closeQueueView();
 	});
 
 	// ── Mobile player gestures ─────────────────────────────────
@@ -1142,9 +1178,7 @@ export const playerEvents = (
 							"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
 						queueView.style.transform = "translateY(100%)";
 						scheduleGestureTimer(() => {
-							queueView.classList.remove("active-mfp-view");
-							queueView.style.removeProperty("transform");
-							queueView.style.removeProperty("transition");
+							closeQueueView();
 						}, 190);
 						return;
 					}
@@ -1366,7 +1400,7 @@ export const playerEvents = (
 					break;
 				case "Escape":
 					if (closeDesktopQueue()) break;
-					if (isQueueOpen()) queueView.classList.remove("active-mfp-view");
+					if (isQueueOpen()) closeQueueView();
 					else goBack();
 					break;
 			}

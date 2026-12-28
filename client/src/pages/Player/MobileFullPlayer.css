@@ -45,13 +45,30 @@
 	padding: 8px 12px 0;
 	transform: translateY(0);
 }
+.mobile-full-player[data-queue-only="true"] #mfp-player-view {
+	visibility: hidden;
+}
+.mobile-full-player #mfp-player-view[hidden] {
+	display: none;
+}
+.mobile-full-player.queue-sheet-open #mfp-player-view .mfp-tabs {
+	visibility: hidden;
+}
 #mfp-queue-view {
 	z-index: 2;
 	background: var(--bg-base);
 	transform: translateY(100%);
+	visibility: hidden;
+	pointer-events: none;
+	transition-property: transform, visibility;
+	transition-duration: 0.3s, 0s;
+	transition-delay: 0s, 0.3s;
 }
 #mfp-queue-view.active-mfp-view {
 	transform: translateY(0);
+	visibility: visible;
+	pointer-events: auto;
+	transition-delay: 0s;
 }
 .active-mfp-view {
 	transform: translateY(0);

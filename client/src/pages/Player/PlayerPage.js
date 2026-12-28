@@ -15,7 +15,23 @@ export const openPlayerOverlay = ({ view = "player" } = {}) => {
 	// the layout can be rebuilt (breakpoint change) and wipe the overlay
 	// without telling us, which used to block the player from ever reopening
 	if (activeOverlay && !activeOverlay.isConnected) activeOverlay = null;
-	if (!store.player.currentTrack || activeOverlay) return;
+	if (!store.player.currentTrack) return;
+	if (activeOverlay) {
+		if (view !== "queue") {
+			if (activeOverlay.__showPlayerView) activeOverlay.__showPlayerView();
+			else {
+				const mobilePlayer = activeOverlay.querySelector(".mobile-full-player");
+				mobilePlayer?.removeAttribute("data-queue-only");
+				mobilePlayer?.classList.remove("queue-sheet-open");
+				activeOverlay.querySelector("#mfp-player-view")?.removeAttribute("hidden");
+				const queueView = activeOverlay.querySelector("#mfp-queue-view");
+				queueView?.classList.remove("active-mfp-view");
+				queueView?.style.removeProperty("transform");
+				queueView?.style.removeProperty("transition");
+			}
+		}
+		return;
+	}
 	const app = document.getElementById("app");
 	if (!app) return;
 
@@ -23,7 +39,14 @@ export const openPlayerOverlay = ({ view = "player" } = {}) => {
 	const overlay = document.createElement("section");
 	overlay.className = "player-page player-overlay";
 	overlay.id = "player-overlay";
-	overlay.append((isMobile ? MobileFullPlayer : DesktopFullPlayer)());
+	const playerElement = (isMobile ? MobileFullPlayer : DesktopFullPlayer)();
+	if (isMobile && view === "queue")
+		playerElement.setAttribute("data-queue-only", "true");
+	if (isMobile && view !== "queue") {
+		playerElement.querySelector("#mfp-player-view")?.classList.add("active-mfp-view");
+		playerElement.querySelector("#mfp-queue-view")?.classList.remove("active-mfp-view");
+	}
+	overlay.append(playerElement);
 	activeOverlay = overlay;
 	app.classList.add(isMobile ? "player-open-mobile" : "player-open-desktop");
 	app.append(overlay);
