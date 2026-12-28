@@ -25,7 +25,7 @@ import FooterDesktop from "./Footer/FooterDesktop";
 import FooterMobile from "./Footer/FooterMobile";
 import MainDesktop from "./Main/MainDesktop";
 import { MainMobile } from "./Main/MainMobile";
-import { MiniPlayer } from "./MniPlayer/MiniPlayer";
+import { MiniPlayer } from "./MiniPlayer/MiniPlayer";
 import Overlay from "./Overlay/Overlay";
 
 // import { MainDesktop } from "./Main/MainDesktop.js";
