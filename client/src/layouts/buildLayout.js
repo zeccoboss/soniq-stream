@@ -116,6 +116,13 @@ export const rebuildLayout = async (screen) => {
 
 	const app = document.getElementById("app");
 	const { shell, main } = await buildLayout(screen);
+	for (const child of app.children) {
+		try {
+			child.cleanup?.();
+		} catch (error) {
+			console.error("[buildLayout]", error);
+		}
+	}
 	app.replaceChildren(overlay, shell);
 	router.addOutlet("main", main);
 };
