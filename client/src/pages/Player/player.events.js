@@ -534,7 +534,9 @@ export const playerEvents = (
 		if (scrollToCurrent && !hasCenteredQueue) {
 			const row = queueListEl.querySelector(".is-current");
 			if (row) {
-				row.scrollIntoView({ block: "center" });
+				const listRect = queueListEl.getBoundingClientRect();
+				const rowRect = row.getBoundingClientRect();
+				queueListEl.scrollTop += rowRect.top - listRect.top - (listRect.height - rowRect.height) / 2;
 				hasCenteredQueue = true;
 			}
 		} else if (scrollToCurrent) {
@@ -542,8 +544,10 @@ export const playerEvents = (
 			if (row) {
 				const rowRect = row.getBoundingClientRect();
 				const listRect = queueListEl.getBoundingClientRect();
-				if (rowRect.top < listRect.top || rowRect.bottom > listRect.bottom)
-					row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+				if (rowRect.top < listRect.top || rowRect.bottom > listRect.bottom) {
+					const delta = rowRect.top < listRect.top ? rowRect.top - listRect.top : rowRect.bottom - listRect.bottom;
+					queueListEl.scrollBy({ top: delta, behavior: "smooth" });
+				}
 			}
 		}
 		if (preserveScroll && didRender) queueListEl.scrollTop = previousScroll;
@@ -1152,7 +1156,6 @@ export const playerEvents = (
 			let distance = 0;
 			let velocity = 0;
 			event.preventDefault();
-			target.style.touchAction = "none";
 			target.setPointerCapture(pointerId);
 			queueView.style.transition = "none";
 			bindPointerFlow(
@@ -1173,12 +1176,13 @@ export const playerEvents = (
 					if (finalDelta)
 						velocity =
 							finalDelta / Math.max(1, performance.now() - lastTime);
-					if (distance > 120 || (distance > 0 && velocity > 0.65)) {
+					if (distance > 80 || (distance > 0 && velocity > 0.65)) {
 						queueView.style.transition =
 							"transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
 						queueView.style.transform = "translateY(100%)";
 						scheduleGestureTimer(() => {
-							closeQueueView();
+							if (typeof collapse === "function") collapse();
+							else closeQueueView();
 						}, 190);
 						return;
 					}
