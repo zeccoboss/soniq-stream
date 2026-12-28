@@ -52,13 +52,21 @@ const MiniPlayer = () => {
 	el.style.touchAction = "pan-y";
 
 	let progressAnimationId = null;
+	const updateProgress = () => {
+		const duration = store.player.duration;
+		if (!duration) {
+			progressFill.style.width = "0%";
+			return;
+		}
+
+		const progressPercent = (store.player.progress / duration) * 100;
+		progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
+	};
 
 	const tickProgress = () => {
 		if (!store.player.isPlaying) return;
 
-		const duration = store.player.duration || 1;
-		const progressPercent = (store.player.progress / duration) * 100;
-		progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
+		updateProgress();
 
 		progressAnimationId = requestAnimationFrame(tickProgress);
 	};
@@ -98,9 +106,7 @@ const MiniPlayer = () => {
 		} else {
 			stopProgressLoop();
 			// Sync once manually for single seeks or pauses
-			const duration = store.player.duration || 1;
-			const progressPercent = (store.player.progress / duration) * 100;
-			progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
+			updateProgress();
 		}
 	};
 
@@ -123,16 +129,13 @@ const MiniPlayer = () => {
 	const onTrackChange = () => render();
 	const onPlayStateChange = () => render();
 	const onLoadingChange = (isLoading) => handleLoadingState(isLoading);
-	const onSeek = () => {
-		const duration = store.player.duration || 1;
-		const progressPercent = (store.player.progress / duration) * 100;
-		progressFill.style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
-	};
+	const onSeek = () => updateProgress();
 
 	store.player.on("player_store:track_changed", onTrackChange);
 	store.player.on("player_store:play_state_changed", onPlayStateChange);
 	store.player.on("player_store:track_loading", onLoadingChange);
 	store.player.on("player_store:seeked", onSeek);
+	store.player.on("player_store:duration_changed", updateProgress);
 
 	const openFullPlayer = (options) => {
 		if (openingPlayer || !store.player.currentTrack) return;
@@ -268,6 +271,7 @@ const MiniPlayer = () => {
 		store.player.off("player_store:play_state_changed", onPlayStateChange);
 		store.player.off("player_store:track_loading", onLoadingChange);
 		store.player.off("player_store:seeked", onSeek);
+		store.player.off("player_store:duration_changed", updateProgress);
 	};
 
 	return el;
