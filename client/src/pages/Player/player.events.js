@@ -1235,10 +1235,9 @@ export const playerEvents = (
 			let lastTime = performance.now();
 			let distance = 0;
 			let velocity = 0;
+			let dragging = false;
 			event.preventDefault();
 			target.setPointerCapture(pointerId);
-			desktopPlayer.style.transition = "none";
-			desktopPlayer.style.animation = "none";
 			bindPointerFlow(
 				target,
 				pointerId,
@@ -1249,9 +1248,14 @@ export const playerEvents = (
 						(moveEvent.clientY - lastY) / Math.max(1, now - lastTime);
 					lastY = moveEvent.clientY;
 					lastTime = now;
+					if (!dragging && distance <= 6) return;
+					dragging = true;
+					desktopPlayer.style.transition = "none";
+					desktopPlayer.style.animation = "none";
 					desktopPlayer.style.transform = `translateY(${distance}px)`;
 				},
 				(upEvent) => {
+					if (!dragging) return;
 					const finalDelta = upEvent.clientY - lastY;
 					distance = Math.max(distance, upEvent.clientY - startY);
 					if (finalDelta)
@@ -1267,7 +1271,6 @@ export const playerEvents = (
 						scheduleGestureTimer(() => {
 							desktopPlayer.style.removeProperty("transform");
 							desktopPlayer.style.removeProperty("transition");
-							desktopPlayer.style.removeProperty("animation");
 						}, 200);
 					}
 				},
