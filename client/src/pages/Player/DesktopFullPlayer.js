@@ -35,7 +35,7 @@ const DesktopFullPlayer = () => {
 					<span class="dfp-qi-dur" id="dfp-queue-now-duration">--:--</span>
 					<button class="dfp-qi-more" aria-label="More actions for current track"><i class="bi bi-three-dots"></i></button>
 				</div>
-				<div class="dfp-queue-heading"><h2>Up next</h2><span id="dfp-queue-count">0 tracks</span></div>
+				<div class="dfp-queue-heading"><h2>Queue</h2><span id="dfp-queue-count">0 tracks</span></div>
 				<div class="dfp-queue-list" id="dfp-queue-list">
 					<div class="dfp-queue-empty" id="dfp-queue-empty"><i class="bi bi-music-note-list"></i><span>Nothing up next</span></div>
 				</div>

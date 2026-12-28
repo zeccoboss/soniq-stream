@@ -345,6 +345,7 @@ export const playerEvents = (
 
 		// lets CSS pause the EQ bars when nothing is playing
 		root.classList.toggle("player-is-playing", isPlaying);
+		queueActionRoot?.classList.toggle("is-paused", !isPlaying);
 
 		if (isPlaying) startProgressLoop();
 		else stopProgressLoop();
@@ -402,7 +403,10 @@ export const playerEvents = (
 	let renderedQueueCount = queueWindowSize;
 	let lastQueueSource = null;
 	let lastQueueSignature = null;
-	let lastCurrentKey = null;
+	let lastRenderedSignature = null;
+	let hasCenteredQueue = false;
+	let queuePointerDown = false;
+	let userScrollUntil = 0;
 
 	const renderQueueItem = (track, i, prefix, currentIndex, hasTrack) => {
 		const state = hasTrack && i === currentIndex ? "is-current" : i < currentIndex ? "is-played" : "";
@@ -412,8 +416,8 @@ export const playerEvents = (
 			? `<span class="dfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}`
 			: `<span class="mfp-qi-trailing"><span class="mfp-qi-dur">${duration ? formatTime(duration) : "--:--"}</span>${moreButton}</span>`;
 		return `<div class="${prefix}-queue-item ${state}" data-index="${i}" data-uuid="${escapeHtml(track.uuid)}"${state === "is-current" ? ' aria-current="true"' : ""}>
-			${prefix === "dfp" ? `<span class="dfp-qi-index" aria-hidden="true"><span>${i + 1}</span><i class="bi bi-play-fill"></i></span>` : ""}
 			<div class="${prefix}-qi-cover"><img src="${escapeHtml(trackCover(track))}" alt="" onerror="this.style.display='none'" />
+				${prefix === "dfp" ? `<i class="dfp-qi-play bi bi-play-fill" aria-hidden="true"></i>` : ""}
 				${prefix === "dfp" && state === "is-current" ? `<div class="dfp-eq" aria-hidden="true"><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div><div class="dfp-eq-bar"></div></div>` : ""}
 				${prefix === "mfp" && state === "is-current" ? `<div class="mfp-eq" aria-hidden="true"><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div><div class="mfp-eq-bar"></div></div>` : ""}
 			</div>
@@ -439,32 +443,35 @@ export const playerEvents = (
 		const queue = player().queue; // already a copy
 		const index = player().queueIndex ?? 0;
 		const hasTrack = !!player().currentTrack;
-		const upcomingCount = Math.max(0, queue.length - index - 1);
 		const current = player().currentTrack;
 		const source = player().queueSource;
 		const queueSignature = queue.map((track) => track.uuid).join("\u001f");
-		const currentKey = `${current?.uuid ?? ""}:${index}`;
-		const resetWindow = source !== lastQueueSource || queueSignature !== lastQueueSignature || currentKey !== lastCurrentKey;
+		const resetWindow = source !== lastQueueSource || queueSignature !== lastQueueSignature;
 		if (resetWindow) renderedQueueCount = queueWindowSize;
 		lastQueueSource = source;
 		lastQueueSignature = queueSignature;
-		lastCurrentKey = currentKey;
-
-		const count = prefix === "dfp" ? upcomingCount : queue.length;
-		setText(
-			$("dfp-queue-count"),
-			`${count} track${count === 1 ? "" : "s"}`,
-		);
+		const trackCount = `${queue.length} track${queue.length === 1 ? "" : "s"}`;
+		const remaining = queue.slice(index + 1);
+		const durations = remaining.map((track) => Number(track.duration ?? track.durationSeconds ?? 0));
+		let countLabel = trackCount;
+		if (remaining.length && durations.every((duration) => Number.isFinite(duration) && duration > 0)) {
+			const minutes = Math.ceil(durations.reduce((total, duration) => total + duration, 0) / 60);
+			const timeLabel = minutes >= 60
+				? `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ""}`
+				: `${minutes} min`;
+			countLabel += ` · ${timeLabel} left`;
+		}
+		setText($("dfp-queue-count"), countLabel);
 		setText($("dfp-queue-source"), source);
 		setText(
 			$("mfp-queue-count"),
-			`${queue.length} track${queue.length === 1 ? "" : "s"}`,
+			countLabel,
 		);
 		if (prefix === "mfp")
 			setText($("mfp-queue-source"), source);
 		const desktopCurrentRow = $("dfp-queue")?.querySelector(".dfp-now-playing");
 		if (desktopCurrentRow) {
-			desktopCurrentRow.hidden = !current;
+			desktopCurrentRow.hidden = true;
 			if (current) {
 				desktopCurrentRow.dataset.index = String(index);
 				desktopCurrentRow.dataset.uuid = current.uuid ?? "";
@@ -479,34 +486,67 @@ export const playerEvents = (
 
 		const previousScroll = queueListEl.scrollTop;
 
-		const totalRows = prefix === "dfp" ? upcomingCount : queue.length;
-		const rowStart = prefix === "dfp" ? index + 1 : 0;
-		const visibleCount = Math.min(renderedQueueCount, totalRows);
-		const rows = queue.slice(rowStart, rowStart + visibleCount)
-			.map((track, offset) => renderQueueItem(track, rowStart + offset, prefix, index, hasTrack))
-			.join("");
+		const totalRows = queue.length;
+		const rowStart = 0;
+		const visibleCount = Math.min(Math.max(renderedQueueCount, index + 1 + queueWindowSize), totalRows);
+		renderedQueueCount = visibleCount;
+		const renderSignature = `${queueSignature}\u001e${source ?? ""}\u001e${visibleCount}`;
 		const body = totalRows
-			? `${rows}${renderQueueMoreButton(totalRows - visibleCount)}`
+			? `${queue.slice(rowStart, rowStart + visibleCount).map((track, i) => renderQueueItem(track, i, prefix, index, hasTrack)).join("")}${renderQueueMoreButton(totalRows - visibleCount)}`
 			: `<div class="${prefix}-queue-empty"><i class="bi bi-music-note-list"></i><span>Nothing up next</span></div>`;
 
-		queueListEl.innerHTML = body;
+		const rowsExist = queueListEl.querySelector(`.${prefix}-queue-item`);
+		const didRender = renderSignature !== lastRenderedSignature || (!rowsExist && totalRows);
+		if (didRender) {
+			queueListEl.innerHTML = body;
+			lastRenderedSignature = renderSignature;
+		}
+		queueListEl.querySelectorAll(`.${prefix}-queue-item`).forEach((row) => {
+			const rowIndex = Number(row.dataset.index);
+			const isCurrent = hasTrack && rowIndex === index;
+			row.classList.toggle("is-current", isCurrent);
+			row.classList.toggle("is-played", hasTrack && rowIndex < index);
+			if (isCurrent) row.setAttribute("aria-current", "true");
+			else row.removeAttribute("aria-current");
+			const cover = row.querySelector(`.${prefix}-qi-cover`);
+			if (!cover) return;
+			const eqClass = `${prefix}-eq`;
+			let eq = cover.querySelector(`.${eqClass}`);
+			if (isCurrent && !eq) {
+				eq = document.createElement("div");
+				eq.className = eqClass;
+				eq.setAttribute("aria-hidden", "true");
+				eq.innerHTML = `<div class="${prefix}-eq-bar"></div><div class="${prefix}-eq-bar"></div><div class="${prefix}-eq-bar"></div>`;
+				cover.append(eq);
+			} else if (!isCurrent && eq) eq.remove();
+		});
 
-		if (scrollToCurrent) {
+		if (scrollToCurrent && (queuePointerDown || Date.now() < userScrollUntil)) return;
+		if (scrollToCurrent && !hasCenteredQueue) {
 			const row = queueListEl.querySelector(".is-current");
 			if (row) {
-				const rowTop =
-					row.getBoundingClientRect().top -
-					queueListEl.getBoundingClientRect().top +
-					queueListEl.scrollTop;
-				queueListEl.scrollTop = Math.max(
-					0,
-					rowTop - queueListEl.clientHeight / 3,
-				);
+				row.scrollIntoView({ block: "center" });
+				hasCenteredQueue = true;
 			}
-		} else if (preserveScroll && !resetWindow) {
-			queueListEl.scrollTop = previousScroll;
+		} else if (scrollToCurrent) {
+			const row = queueListEl.querySelector(".is-current");
+			if (row) {
+				const rowRect = row.getBoundingClientRect();
+				const listRect = queueListEl.getBoundingClientRect();
+				if (rowRect.top < listRect.top || rowRect.bottom > listRect.bottom)
+					row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+			}
 		}
+		if (preserveScroll && didRender) queueListEl.scrollTop = previousScroll;
 	};
+	const markQueueUserScroll = () => { userScrollUntil = Date.now() + 700; };
+	const onQueuePointerDown = () => { queuePointerDown = true; };
+	const onQueuePointerEnd = () => { queuePointerDown = false; };
+	queueListEl?.addEventListener("wheel", markQueueUserScroll, { passive: true });
+	queueListEl?.addEventListener("touchstart", markQueueUserScroll, { passive: true });
+	queueListEl?.addEventListener("pointerdown", onQueuePointerDown);
+	queueListEl?.addEventListener("pointerup", onQueuePointerEnd);
+	queueListEl?.addEventListener("pointercancel", onQueuePointerEnd);
 
 	// One delegated listener instead of one per row per render.
 	queueActionRoot?.addEventListener("click", (e) => {
@@ -515,9 +555,9 @@ export const playerEvents = (
 			const prefix = queueListEl.id.startsWith("mfp") ? "mfp" : "dfp";
 			const queue = player().queue;
 			const currentIndex = player().queueIndex ?? 0;
-			const totalRows = prefix === "dfp" ? Math.max(0, queue.length - currentIndex - 1) : queue.length;
+			const totalRows = queue.length;
 			const currentCount = Math.min(renderedQueueCount, totalRows);
-			const rowStart = prefix === "dfp" ? currentIndex + 1 : 0;
+			const rowStart = 0;
 			const nextCount = Math.min(queueWindowSize, totalRows - currentCount);
 			if (!nextCount) return;
 			renderedQueueCount += nextCount;
@@ -526,6 +566,7 @@ export const playerEvents = (
 				.map((track, offset) => renderQueueItem(track, rowStart + currentCount + offset, prefix, currentIndex, !!player().currentTrack))
 				.join("");
 			queueListEl.insertAdjacentHTML("beforeend", `${html}${renderQueueMoreButton(totalRows - renderedQueueCount)}`);
+			lastRenderedSignature = `${queue.map((track) => track.uuid).join("\u001f")}\u001e${player().queueSource ?? ""}\u001e${renderedQueueCount}`;
 			return;
 		}
 		const item = e.target.closest("[data-uuid]");
@@ -1350,6 +1391,11 @@ export const playerEvents = (
 	// ── Cleanup / unmount ─────────────────────────────────────
 	return () => {
 		stopProgressLoop();
+		queueListEl?.removeEventListener("wheel", markQueueUserScroll);
+		queueListEl?.removeEventListener("touchstart", markQueueUserScroll);
+		queueListEl?.removeEventListener("pointerdown", onQueuePointerDown);
+		queueListEl?.removeEventListener("pointerup", onQueuePointerEnd);
+		queueListEl?.removeEventListener("pointercancel", onQueuePointerEnd);
 		marquees.forEach((m) => m.destroy());
 		unsubs.forEach((unsub) => {
 			if (typeof unsub === "function") unsub();

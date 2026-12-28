@@ -682,6 +682,9 @@
 .player-is-playing .mfp-eq-bar {
 	animation-play-state: running;
 }
+.mfp-queue-view.is-paused .mfp-eq-bar {
+	animation-play-state: paused;
+}
 .mfp-ctrl-play[data-state="loading"] {
 	cursor: progress;
 }
