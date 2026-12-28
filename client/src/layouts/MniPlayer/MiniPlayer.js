@@ -199,8 +199,8 @@ const MiniPlayer = () => {
 		trackContent.style.opacity = "0.45";
 		await new Promise((resolve) => setTimeout(resolve, 170));
 		try {
-			if (direction < 0) await store.player.prevTrack();
-			else await store.player.nextTrack();
+			const trackChange = direction < 0 ? store.player.prevTrack() : store.player.nextTrack();
+			trackChange.catch((error) => console.error("[MiniPlayer]", error));
 			trackContent.style.transition = "none";
 			trackContent.style.transform = `translateX(${direction * width}px)`;
 			trackContent.style.opacity = "0.45";
