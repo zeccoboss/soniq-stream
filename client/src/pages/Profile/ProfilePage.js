@@ -33,6 +33,8 @@ export const ProfilePage = async (ctx) => {
 	let state = "skeleton";
 	let isMounted = true;
 	let controller = null;
+	let selectedTab = null;
+	let contentScrollTop = 0;
 
 	// ── Data container ───────────────────────────────────────
 	// Passed into Desktop/Mobile on every render.
@@ -61,7 +63,37 @@ export const ProfilePage = async (ctx) => {
 		syncTracks(root.__likedTracks, data.likedTracks ?? []);
 		root.__profileData = data;
 		const view = await UI({ state, ctx, data });
+		const activeTab = root.querySelector(
+			".profile-tab.active, .profile-mob-tab.active",
+		)?.dataset.tab;
+		if (activeTab) selectedTab = activeTab;
+		const scrollElement = root.querySelector(".profile-mob-scroll");
+		if (state === "content" && scrollElement) {
+			contentScrollTop = scrollElement.scrollTop;
+		}
 		root.replaceChildren(view);
+		if (selectedTab) {
+			const tabSelector = isMobile ? ".profile-mob-tab" : ".profile-tab";
+			const panelSelector = isMobile ? ".profile-mob-panel" : ".profile-panel";
+			const activePanelClass = isMobile
+				? "active-profile-mob-panel"
+				: "active-profile-panel";
+			const tabs = [...root.querySelectorAll(tabSelector)];
+			const matchingTab = tabs.find((tab) => tab.dataset.tab === selectedTab);
+			if (matchingTab) {
+				tabs.forEach((tab) => tab.classList.toggle("active", tab === matchingTab));
+				root.querySelectorAll(panelSelector).forEach((panel) => {
+					panel.classList.toggle(
+						activePanelClass,
+						panel.dataset.panel === selectedTab,
+					);
+				});
+			}
+		}
+		if (state === "content") {
+			const nextScrollElement = root.querySelector(".profile-mob-scroll");
+			if (nextScrollElement) nextScrollElement.scrollTop = contentScrollTop;
+		}
 		profileEvents(root, { state, data, setState, setData, refreshProfile: loadData });
 	};
 
@@ -83,12 +115,15 @@ export const ProfilePage = async (ctx) => {
 		await render();
 	};
 
-	const loadData = async () => {
+	const loadData = async ({ silent = false } = {}) => {
+		let requestSignal = null;
 		try {
 			if (!isMounted) return;
 
-			state = "skeleton";
-			await render();
+			if (!silent) {
+				state = "skeleton";
+				await render();
+			}
 
 			const currentUser = store?.auth.user;
 			const targetIdentifier =
@@ -103,14 +138,16 @@ export const ProfilePage = async (ctx) => {
 
 			controller?.abort();
 			controller = new AbortController();
+			requestSignal = controller.signal;
 
 			const res = await profileService.getProfile(targetIdentifier, {
-				signal: controller.signal,
+				signal: requestSignal,
 			});
-			if (!isMounted) return;
+			if (!isMounted || requestSignal.aborted) return;
 
 			const profile = res?.data?.data ?? res?.data;
 			if (!profile) {
+				if (silent) return;
 				state = "error";
 				await render();
 				return;
@@ -143,13 +180,14 @@ export const ProfilePage = async (ctx) => {
 				isFollowingViewer: viewer.isFollowing ?? false,
 				isViewMode, // NEW — drives back button, tells the sidebar (once patched) to leave nav alone
 				tracks: content.publicTracks ?? profile.tracks ?? [],
+				likedTracks: silent ? data.likedTracks ?? [] : [],
 				playlists: content.publicPlaylists ?? profile.playlists ?? [],
 			};
 
 			state = "content";
 			await render();
 			if (data.isOwner) {
-				const signal = controller.signal;
+				const signal = requestSignal;
 				void (async () => {
 					try {
 						const likedResponse = await libraryService.getSection(
@@ -177,11 +215,13 @@ export const ProfilePage = async (ctx) => {
 						await setData({ likedTracks });
 					} catch {
 						if (!isMounted || signal.aborted) return;
-						await setData({ likedTracks: [] });
+						if (!silent) await setData({ likedTracks: [] });
 					}
 				})();
 			}
 		} catch (err) {
+			if (requestSignal?.aborted) return;
+			if (silent) return;
 			if (err?.name !== "AbortError" && isMounted) {
 				console.error("[ProfilePage] Load error:", err);
 				state = "error";

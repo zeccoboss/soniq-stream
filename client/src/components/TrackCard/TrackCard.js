@@ -71,13 +71,6 @@ export const wireTrackCardClicks = (
 		const track = tracks.find((t) => t.uuid === uuid);
 		if (!track) return;
 
-		// Play — loadQueue keeps next/prev working across the whole list
-		if (e.target.closest("[data-track-play]")) {
-			const index = tracks.findIndex((t) => t.uuid === uuid);
-			store.player.loadQueue(tracks, index, source);
-			return;
-		}
-
 		// Like — optimistic UI, caller supplies the real API call
 		if (e.target.closest("[data-track-like]")) {
 			const btn = e.target.closest("[data-track-like]");
@@ -92,9 +85,13 @@ export const wireTrackCardClicks = (
 
 		// Artist name → their profile, as a view (doesn't move nav highlight)
 		if (e.target.closest("[data-track-artist]")) {
-			if (track.user?.uuid)
+			const profileIdentifier =
+				new URLSearchParams(location.search).get("identifier") ??
+				store.auth.user?.uuid;
+			if (track.user?.uuid && track.user.uuid !== profileIdentifier) {
 				viewNavigate("/profile", { identifier: track.user.uuid });
-			return;
+				return;
+			}
 		}
 
 		// Track menus use the shared track sheet on mobile and compact menu on desktop.
@@ -105,5 +102,9 @@ export const wireTrackCardClicks = (
 			});
 			return;
 		}
+
+		// Any other card click plays the track in the full list queue.
+		const index = tracks.findIndex((t) => t.uuid === uuid);
+		store.player.loadQueue(tracks, index, source);
 	});
 };

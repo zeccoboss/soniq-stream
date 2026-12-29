@@ -306,7 +306,7 @@ export const profileEvents = (
 					? await socialService.unfollow(currentData.user.uuid)
 					: await socialService.follow(currentData.user.uuid);
 
-				await refreshProfile?.();
+				await refreshProfile?.({ silent: true });
 
 				toast({
 					message: wasFollowing ? "Unfollowed user" : "Following user!",
