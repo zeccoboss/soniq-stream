@@ -75,6 +75,14 @@ export const hideMobPanel = () => {
 
 // ── Panel content factories for mobile ──
 export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
+	const buildOptions = (options, selectedValue) =>
+		options
+			.map(
+				([value, label]) =>
+					`<option value="${value}"${value === selectedValue ? " selected" : ""}>${label}</option>`,
+			)
+			.join("");
+	const selectedTheme = (settingsData?.theme ?? "system").toLowerCase();
 	const panels = {
 		profile: `
 			<form class="settings-form" id="settings-profile-form" novalidate>
@@ -180,13 +188,13 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 		appearance: `
 			<div class="settings-group-label">Theme</div>
 			<div class="settings-theme-btns-mobile">
-				<button class="settings-theme-btn" data-theme="Dark">
+				<button class="settings-theme-btn${selectedTheme === "dark" ? " theme-selected" : ""}" data-theme="Dark">
 					<i class="bi bi-moon-fill"></i> Dark
 				</button>
-				<button class="settings-theme-btn" data-theme="Light">
+				<button class="settings-theme-btn${selectedTheme === "light" ? " theme-selected" : ""}" data-theme="Light">
 					<i class="bi bi-sun-fill"></i> Light
 				</button>
-				<button class="settings-theme-btn" data-theme="System">
+				<button class="settings-theme-btn${selectedTheme === "system" ? " theme-selected" : ""}" data-theme="System">
 					<i class="bi bi-laptop"></i> System
 				</button>
 			</div>
@@ -229,10 +237,15 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 			<div class="settings-group-label">Streaming quality</div>
 			<div class="settings-select-wrap" style="margin-bottom: 16px">
 				<select class="settings-select" id="settings-track-quality">
-					<option value="auto">Auto (recommended)</option>
-					<option value="low">Low — 96 kbps</option>
-					<option value="normal">Normal — 160 kbps</option>
-					<option value="high">High — 320 kbps</option>
+					${buildOptions(
+						[
+							["auto", "Auto (recommended)"],
+							["low", "Low — 96 kbps"],
+							["normal", "Normal — 160 kbps"],
+							["high", "High — 320 kbps"],
+						],
+						settingsData?.preferredTrackQuality ?? "auto",
+					)}
 				</select>
 			</div>
 			<div class="settings-group-label">Equalizer</div>
@@ -251,22 +264,32 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 			<div class="settings-group-label">Language</div>
 			<div class="settings-select-wrap" style="margin-bottom:16px">
 				<select class="settings-select" id="settings-language">
-					<option value="en">English</option>
-					<option value="yo">Yoruba</option>
-					<option value="ig">Igbo</option>
-					<option value="ha">Hausa</option>
-					<option value="pcm">Pidgin</option>
+					${buildOptions(
+						[
+							["en", "English"],
+							["yo", "Yoruba"],
+							["ig", "Igbo"],
+							["ha", "Hausa"],
+							["pcm", "Pidgin"],
+						],
+						settingsData?.language ?? "en",
+					)}
 				</select>
 			</div>
 			<div class="settings-group-label">Region</div>
 			<div class="settings-select-wrap">
 				<select class="settings-select" id="settings-region">
-					<option value="NG">Nigeria</option>
-					<option value="GH">Ghana</option>
-					<option value="KE">Kenya</option>
-					<option value="ZA">South Africa</option>
-					<option value="GB">United Kingdom</option>
-					<option value="US">United States</option>
+					${buildOptions(
+						[
+							["NG", "Nigeria"],
+							["GH", "Ghana"],
+							["KE", "Kenya"],
+							["ZA", "South Africa"],
+							["GB", "United Kingdom"],
+							["US", "United States"],
+						],
+						settingsData?.region ?? "NG",
+					)}
 				</select>
 			</div>
 		`,
