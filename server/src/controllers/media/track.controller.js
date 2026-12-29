@@ -14,7 +14,10 @@ const Comment = require("../../models/comment.model");
 const User = require("../../models/user.model");
 const { createStreamPayload } = require("../../services/media.service");
 const { sanitizeTrackData } = require("../../services/dto.service");
-const { notifyFollowersOfUpload } = require("../../services/notification");
+const {
+	createNotification,
+	notifyFollowersOfUpload,
+} = require("../../services/notification");
 const { sanitizeTracksWithStream } = require("../../services/media.service");
 
 // ── GET /api/media/track ───────────────────────────────────────────────────────
@@ -386,6 +389,17 @@ const toggleLike = async (req, res) => {
 			await Track.updateOne(
 				{ _id: track._id },
 				{ $inc: { likeCount: isLiked ? -1 : 1 } },
+			);
+		}
+		if (!isLiked && result.modifiedCount) {
+			createNotification({
+				recipient: track.user,
+				actor: userId,
+				type: "like",
+				targetType: "Track",
+				targetId: track._id,
+			}).catch((error) =>
+				console.error("[Notification] like:", error.message),
 			);
 		}
 
