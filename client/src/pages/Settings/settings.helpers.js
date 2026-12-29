@@ -1,5 +1,7 @@
 /** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <Stop the error> */
 
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+
 export const filterSettingsPanels = (panel) => {
 	const navItems = document.querySelectorAll(".settings-nav-item");
 	const panels = document.querySelectorAll(".settings-panel");
@@ -88,22 +90,22 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 			<form class="settings-form" id="settings-profile-form" novalidate>
 				<div class="settings-field">
 					<label class="settings-field-label" for="settings-profile-username">Username</label>
-					<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username ?? ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
+					<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${escapeHtml(userData?.username ?? "")}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
 					<p class="settings-field-error" data-error-for="username" hidden></p>
 				</div>
 				<div class="settings-field">
 					<label class="settings-field-label" for="settings-profile-first-name">First name</label>
-					<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${userData?.firstName ?? ""}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
+					<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${escapeHtml(userData?.firstName ?? "")}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
 					<p class="settings-field-error" data-error-for="firstName" hidden></p>
 				</div>
 				<div class="settings-field">
 					<label class="settings-field-label" for="settings-profile-last-name">Last name</label>
-					<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${userData?.lastName ?? ""}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
+					<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${escapeHtml(userData?.lastName ?? "")}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
 					<p class="settings-field-error" data-error-for="lastName" hidden></p>
 				</div>
 				<div class="settings-field">
 					<label class="settings-field-label" for="settings-profile-bio">Bio</label>
-					<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${userData?.bio ?? ""}</textarea>
+					<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${escapeHtml(userData?.bio ?? "")}</textarea>
 					<p class="settings-field-error" data-error-for="bio" hidden></p><p class="settings-bio-counter">${(userData?.bio ?? "").length}/300</p>
 				</div>
 				<button type="submit" class="settings-btn-accent" id="settings-profile-submit" disabled>Save Profile</button>

@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Settings.styles.css";
 
@@ -88,16 +89,16 @@ export const SettingsMobile = async ({
 					<div class="settings-mob-profile-card" id="settings-mob-profile-card">
 						<div class="settings-mob-avatar-wrap">
 							<img
-				src="${userData?.avatar?.url || defaultAvatar}"
+								src="${escapeHtml(userData?.avatar?.url || defaultAvatar)}"
 								alt="Profile avatar"
 								class="settings-mob-avatar-img"
 								id="settings-mob-avatar-img"
 								onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 							/>
-							<div class="settings-mob-avatar-fallback" id="settings-mob-avatar-fallback">${userData?.username?.[0]?.toUpperCase() || "—"}</div>
+							<div class="settings-mob-avatar-fallback" id="settings-mob-avatar-fallback">${escapeHtml(userData?.username?.[0]?.toUpperCase() || "—")}</div>
 						</div>
 						<div class="settings-mob-profile-info">
-							<p class="settings-mob-profile-name" id="settings-mob-display-name">${userData?.username || "—"}</p>
+							<p class="settings-mob-profile-name" id="settings-mob-display-name">${escapeHtml(userData?.username || "—")}</p>
 			<p class="settings-mob-profile-plan" id="settings-mob-display-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 						</div>
 						<i class="bi bi-chevron-right settings-mob-chevron"></i>
