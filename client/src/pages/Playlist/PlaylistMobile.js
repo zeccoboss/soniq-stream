@@ -9,10 +9,11 @@ import {
 	getPlaylistTrackArtist,
 	getPlaylistCoverImages,
 	getPlaylistDuration,
-	buildPlaylistCoverHTML,
 } from "./playlist.helpers.js";
 import "./Playlist.styles.css";
 import { isTrackLiked } from "@zecco/helpers/track-like.js";
+import { buildCoverGridHTML } from "@zecco/helpers/cover-grid.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 
 /**
  * PlaylistMobile — same states/logic as Desktop, single-column stack.
@@ -25,18 +26,18 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 		.setId("playlist-section-mobile");
 
 	const trackRow = (t, i) => `
-		<div class="playlist-track-row" data-playlist-track-index="${i}" data-playlist-track-uuid="${t.uuid ?? ""}">
+		<div class="playlist-track-row" data-playlist-track-index="${i}" data-playlist-track-uuid="${escapeHTML(t.uuid)}">
 			<span class="playlist-track-num">${i + 1}</span>
 			<div class="playlist-track-cover">
-			<img src="${getPlaylistImageUrl(t.cover)}" alt="" onerror="this.style.display='none'" />
+			<img src="${escapeHTML(getPlaylistImageUrl(t.cover))}" alt="" onerror="this.style.display='none'" />
 				<i class="bi bi-music-note-beamed"></i>
 			</div>
 			<div class="playlist-track-info">
-				<p class="playlist-track-title">${getPlaylistTrackTitle(t)}</p>
-				<p class="playlist-track-artist">${getPlaylistTrackArtist(t)}</p>
+				<p class="playlist-track-title">${escapeHTML(getPlaylistTrackTitle(t))}</p>
+				<p class="playlist-track-artist">${escapeHTML(getPlaylistTrackArtist(t))}</p>
 			</div>
 			<button class="playlist-track-like" data-track-like type="button" aria-label="${isTrackLiked(t) ? "Unlike track" : "Like track"}" aria-pressed="${isTrackLiked(t)}"><i class="bi bi-heart${isTrackLiked(t) ? "-fill" : ""}"></i></button>
-			<button class="playlist-track-more" data-playlist-track-options type="button" aria-label="More options for ${getPlaylistTrackTitle(t)}">
+			<button class="playlist-track-more" data-playlist-track-options type="button" aria-label="More options for ${escapeHTML(getPlaylistTrackTitle(t))}">
 				<i class="bi bi-three-dots"></i>
 			</button>
 		</div>
@@ -48,8 +49,11 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 		const tracks = playlist.trackIds ?? [];
 		const ambientCover = getPlaylistCoverImages(playlist)[0] ?? "";
 		const ambientStyle = ambientCover
-			? `style="--playlist-ambient-image: url(&quot;${ambientCover}&quot;)"`
+			? `style="--playlist-ambient-image: url(&quot;${escapeHTML(ambientCover)}&quot;)"`
 			: "";
+		const playlistCoverHTML = buildCoverGridHTML(
+			getPlaylistCoverImages(playlist).map(escapeHTML),
+		).replace('class="cover-grid', 'class="playlist-cover-lg cover-grid');
 
 		return buildNode(`
 			<section class="playlist-mob-sub" id="playlist-mob-content" data-content="content">
@@ -61,7 +65,7 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 
 					<div class="playlist-mob-hero" ${ambientStyle}>
 						<div class="playlist-ambient" aria-hidden="true"></div>
-						${buildPlaylistCoverHTML(playlist)}
+						${playlistCoverHTML}
 						<div class="playlist-eyebrow-row">
 							<span class="playlist-kind-label">PLAYLIST</span>
 							<span class="playlist-visibility-badge">
@@ -69,12 +73,12 @@ export const PlaylistMobile = async ({ state, playlist, ctx }) => {
 								${playlist.visibility === "private" ? "Private" : "Public"}
 							</span>
 						</div>
-						<h1 class="playlist-name">${playlist.name}</h1>
-						${playlist.description ? `<p class="playlist-description">${playlist.description}</p>` : ""}
+						<h1 class="playlist-name">${escapeHTML(playlist.name)}</h1>
+						${playlist.description ? `<p class="playlist-description">${escapeHTML(playlist.description)}</p>` : ""}
 						<div class="playlist-meta-row" data-playlist-creator>
-							<img src="${getPlaylistImageUrl(playlist.user?.avatar)}" alt=""
+							<img src="${escapeHTML(getPlaylistImageUrl(playlist.user?.avatar))}" alt=""
 								class="playlist-creator-avatar" onerror="this.style.visibility='hidden'" />
-							<span class="playlist-creator-name">@${playlist.user?.username ?? "unknown"}</span>
+							<span class="playlist-creator-name">@${escapeHTML(playlist.user?.username ?? "unknown")}</span>
 							<span class="playlist-meta-dot"></span>
 							<span class="playlist-track-count">${formatTrackCount(tracks.length)}</span>
 							<span class="playlist-meta-dot"></span>
