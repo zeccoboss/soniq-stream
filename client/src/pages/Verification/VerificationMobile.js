@@ -59,13 +59,13 @@ export const VerificationMobile = async ({
 				<p class="verify-sub">
 					${
 						isReset
-							? "Redirecting you to set a new password. You can close this tab."
-							: "Your account is now active. Redirecting to the app. You can close this tab."
+							? "Redirecting you to set a new password."
+							: "Your account is now active. Redirecting to the app."
 					}
 				</p>
 				<div class="verify-close-note">
-					<i class="bi bi-x-circle"></i>
-					This tab will close automatically
+					<i class="bi bi-arrow-right-circle"></i>
+					Redirecting automatically...
 				</div>
 			</div>
 		`;
@@ -91,9 +91,7 @@ export const VerificationMobile = async ({
 								<i class="bi bi-box-arrow-in-right"></i> Go to Login
 							</a>`
 					}
-					<button class="verify-btn-ghost" id="verify-mob-close-btn" type="button">
-						Close Tab
-					</button>
+					<a href="/" class="verify-btn-ghost" data-replace>Go Home</a>
 				</div>
 			</div>
 		`;
