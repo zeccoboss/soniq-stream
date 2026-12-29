@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Admin.styles.css";
 
@@ -212,27 +213,27 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 						(u) => {
 							const avatarUrl = getMediaUrl(u.avatar);
 							return `
-					<div class="admin-user-row" data-uuid="${u.uuid ?? ""}">
+					<div class="admin-user-row" data-uuid="${escapeHTML(u.uuid ?? "")}">
 						<div class="admin-user-avatar">
-							<img src="${avatarUrl || defaultAvatar}" alt="${u.username}"
+							<img src="${escapeHTML(avatarUrl || defaultAvatar)}" alt="${escapeHTML(u.username)}"
 								class="admin-avatar-img"
 								onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-							<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${initials(u.displayName ?? u.username)}</div>
+							<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${escapeHTML(initials(u.displayName ?? u.username))}</div>
 						</div>
 						<div class="admin-user-info">
-							<span class="admin-user-name">${u.displayName ?? u.username}</span>
-							<span class="admin-user-handle">@${u.username} · ${timeAgo(u.joinedAt)}</span>
+							<span class="admin-user-name">${escapeHTML(u.displayName ?? u.username)}</span>
+							<span class="admin-user-handle">@${escapeHTML(u.username)} · ${timeAgo(u.joinedAt)}</span>
 						</div>
 						<div class="admin-row-actions">
-					<button class="admin-action-btn" data-action="open-row-menu" data-kind="user" data-uuid="${u.uuid ?? ""}" data-verified="${u.isVerified}" data-banned="${u.isBanned}"><i class="bi bi-three-dots"></i></button>
+					<button class="admin-action-btn" data-action="open-row-menu" data-kind="user" data-uuid="${escapeHTML(u.uuid ?? "")}" data-verified="${u.isVerified}" data-banned="${u.isBanned}"><i class="bi bi-three-dots"></i></button>
 							${
 								u.isBanned
 									? `<button class="admin-action-btn admin-action-btn--green"
-										data-action="unban" data-uuid="${u.uuid ?? ""}" title="Unban">
+										data-action="unban" data-uuid="${escapeHTML(u.uuid ?? "")}" title="Unban">
 										<i class="bi bi-check-circle"></i>
 									</button>`
 									: `<button class="admin-action-btn admin-action-btn--red"
-										data-action="ban" data-uuid="${u.uuid ?? ""}" title="Ban">
+										data-action="ban" data-uuid="${escapeHTML(u.uuid ?? "")}" title="Ban">
 										<i class="bi bi-slash-circle"></i>
 									</button>`
 							}
@@ -260,24 +261,24 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 						.map((u) => {
 							const avatarUrl = getMediaUrl(u.avatar);
 							return `
-						<div class="admin-user-row" data-uuid="${u.uuid ?? ""}">
+						<div class="admin-user-row" data-uuid="${escapeHTML(u.uuid ?? "")}">
 							<div class="admin-user-avatar">
-								<img src="${avatarUrl || defaultAvatar}" alt="${u.username}"
+								<img src="${escapeHTML(avatarUrl || defaultAvatar)}" alt="${escapeHTML(u.username)}"
 									class="admin-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${initials(u.displayName ?? u.username)}</div>
+								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${escapeHTML(initials(u.displayName ?? u.username))}</div>
 							</div>
 							<div class="admin-user-info">
 								<span class="admin-user-name">
-									${u.displayName ?? u.username}
+									${escapeHTML(u.displayName ?? u.username)}
 									${u.isVerified ? `<i class="bi bi-patch-check-fill admin-verified-icon"></i>` : ""}
 									${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}
 									${u.isBanned ? `<span class="admin-badge-pill admin-badge-pill--red">Banned</span>` : ""}
 								</span>
-								<span class="admin-user-handle">@${u.username} · ${timeAgo(u.joinedAt)}</span>
+								<span class="admin-user-handle">@${escapeHTML(u.username)} · ${timeAgo(u.joinedAt)}</span>
 							</div>
 							<div class="admin-row-actions">
-				<button class="admin-action-btn" data-action="open-row-menu" data-kind="user" data-uuid="${u.uuid ?? ""}" data-verified="${u.isVerified}" data-banned="${u.isBanned}">
+				<button class="admin-action-btn" data-action="open-row-menu" data-kind="user" data-uuid="${escapeHTML(u.uuid ?? "")}" data-verified="${u.isVerified}" data-banned="${u.isBanned}">
 					<i class="bi bi-three-dots"></i>
 								</button>
 							</div>
@@ -306,26 +307,26 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 							const coverUrl = getMediaUrl(t.cover);
 							return `
 						<div class="admin-track-row ${t.flagged ? "admin-track-row--flagged" : ""}"
-							data-uuid="${t.uuid ?? ""}">
+							data-uuid="${escapeHTML(t.uuid ?? "")}">
 							<div class="admin-track-cover">
-								<img src="${coverUrl || defaultAvatar}" alt="${t.title}"
+								<img src="${escapeHTML(coverUrl || defaultAvatar)}" alt="${escapeHTML(t.title)}"
 									class="admin-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-								<div class="admin-avatar-fallback" style="${coverUrl ? "" : "display:grid"}">${initials(t.title)}</div>
+								<div class="admin-avatar-fallback" style="${coverUrl ? "" : "display:grid"}">${escapeHTML(initials(t.title))}</div>
 							</div>
 							<div class="admin-track-info">
 								<span class="admin-track-title">
-									${t.title}
+									${escapeHTML(t.title)}
 									${t.flagged ? `<i class="bi bi-flag-fill admin-flag-icon"></i>` : ""}
 								</span>
 								<span class="admin-track-artist">
-									${t.artist ?? "—"} ·
+									${escapeHTML(t.artist ?? "—")} ·
 									<i class="bi bi-play-fill"></i> ${fmt(t.plays)} ·
 									${timeAgo(t.uploadedAt)}
 								</span>
 							</div>
 			<div class="admin-row-actions">
-				<button class="admin-action-btn" data-action="open-row-menu" data-kind="track" data-uuid="${t.uuid ?? ""}">
+				<button class="admin-action-btn" data-action="open-row-menu" data-kind="track" data-uuid="${escapeHTML(t.uuid ?? "")}">
 					<i class="bi bi-three-dots"></i>
 								</button>
 							</div>
@@ -358,24 +359,24 @@ export const AdminMobile = async ({ state, ctx, data = {} }) => {
 								const targetType = String(r.targetType ?? r.type ?? "").toLowerCase();
 								const targetRef = r.targetUuid ?? r.targetId?.uuid ?? "";
 								return `
-							<div class="admin-report-row" data-uuid="${r.uuid ?? ""}">
+							<div class="admin-report-row" data-uuid="${escapeHTML(r.uuid ?? "")}">
 								<div class="admin-report-icon">
-									<i class="bi bi-${targetType === "track" ? "music-note" : "person"}"></i>
+									<i class="bi bi-${escapeHTML(targetType === "track" ? "music-note" : "person")}"></i>
 								</div>
 								<div class="admin-report-info">
-									<span class="admin-report-title">${targetRef ? (r.targetTitle ?? "—") : "Removed content"}</span>
-									<span class="admin-report-reason">${r.reason ?? "—"}</span>
+									<span class="admin-report-title">${escapeHTML(targetRef ? (r.targetTitle ?? "—") : "Removed content")}</span>
+									<span class="admin-report-reason">${escapeHTML(r.reason ?? "—")}</span>
 									<span class="admin-report-meta">
-										@${r.reportedBy ?? "Deleted user"} · ${timeAgo(r.createdAt)}
+										@${escapeHTML(r.reportedBy ?? "Deleted user")} · ${timeAgo(r.createdAt)}
 									</span>
 								</div>
 								<div class="admin-row-actions">
 									<button class="admin-action-btn admin-action-btn--green"
-										data-action="dismiss-report" data-uuid="${r.uuid ?? ""}" title="Dismiss">
+										data-action="dismiss-report" data-uuid="${escapeHTML(r.uuid ?? "")}" title="Dismiss">
 										<i class="bi bi-check-lg"></i>
 									</button>
 									${targetRef ? `<button class="admin-action-btn admin-action-btn--red"
-										data-action="remove-reported" data-uuid="${targetRef}" data-report-uuid="${r.uuid ?? ""}" data-target-type="${targetType}" title="Remove">
+										data-action="remove-reported" data-uuid="${escapeHTML(targetRef)}" data-report-uuid="${escapeHTML(r.uuid ?? "")}" data-target-type="${escapeHTML(targetType)}" title="Remove">
 										<i class="bi bi-trash"></i>
 									</button>` : ""}
 								</div>
