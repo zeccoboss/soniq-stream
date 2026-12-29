@@ -77,7 +77,10 @@ const handleResetPassword = async (req, res) => {
 		});
 
 		if (!user)
-			return res.status(400).json({ error: "Invalid or expired token" });
+			return res.status(400).json({
+				success: false,
+				message: "Invalid or expired token",
+			});
 		if (!user.verified)
 			return res.status(400).json({
 				error: "Unverified account, complete registration process",
@@ -93,6 +96,32 @@ const handleResetPassword = async (req, res) => {
 	} catch (err) {
 		console.error(err);
 		res.status(500).json({ error: "Password reset failed" });
+	}
+};
+
+const handleVerifyResetToken = async (req, res) => {
+	try {
+		const hashedToken = crypto
+			.createHash("sha256")
+			.update(req.params.token)
+			.digest("hex");
+
+		const user = await UserModel.findOne({
+			passwordVerificationToken: hashedToken,
+			passwordVerificationTokenExpiry: { $gt: Date.now() },
+		});
+
+		if (!user)
+			return res
+				.status(400)
+				.json({ success: false, message: "Invalid or expired token" });
+
+		return res.status(200).json({ success: true });
+	} catch (err) {
+		console.error(err);
+		return res
+			.status(500)
+			.json({ success: false, message: "Token verification failed" });
 	}
 };
 
@@ -150,6 +179,7 @@ const handleChangePassword = async (req, res) => {
 
 module.exports = {
 	handleResetPassword,
+	handleVerifyResetToken,
 	handleForgotPassword,
 	handleChangePassword,
 };

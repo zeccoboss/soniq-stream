@@ -13,21 +13,12 @@ export const VerificationPage = async (ctx) => {
 
 	const token = ctx?.query?.token ?? null;
 	const type = ctx?.query?.type === "reset" ? "reset" : "register";
-	const channel = new BroadcastChannel("soniqstream_verify");
 
 	const setState = async (newState, msg = "") => {
 		if (!isMounted) return;
 		state = newState;
 		errorMsg = msg;
 		await render();
-	};
-
-	const closeTab = () => {
-		try {
-			window.close();
-		} catch {
-			document.title = "You can close this tab";
-		}
 	};
 
 	const render = async () => {
@@ -41,11 +32,10 @@ export const VerificationPage = async (ctx) => {
 
 	// ── Boot ──
 	await render();
-	verificationEvents(root, { token, type, channel, setState, closeTab });
+	verificationEvents({ token, type, setState });
 
 	root.__onUnmount = () => {
 		isMounted = false;
-		channel.close();
 	};
 
 	return root;

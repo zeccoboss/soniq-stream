@@ -10,6 +10,7 @@ const {
 const {
 	handleForgotPassword,
 	handleResetPassword,
+	handleVerifyResetToken,
 	handleChangePassword,
 } = require("../../controllers/verification/password.controller");
 const { changePasswordSchema } = require("../../validators/user.validator");
@@ -86,7 +87,7 @@ router.post(
 
 // Verify email
 router.get("/verify/register/:token", handleVerifyEmail);
-router.get("/verify/reset/:token", handleVerifyEmail);
+router.get("/verify/reset/:token", handleVerifyResetToken);
 
 // Resend verification email
 router.post(
