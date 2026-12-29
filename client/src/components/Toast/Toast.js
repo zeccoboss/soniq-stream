@@ -52,12 +52,19 @@ const getContainer = () => {
 // ── Active toasts map ─────────────────────────────────────────
 // Keyed by id so programmatic dismiss works
 const activeToasts = new Map();
+const activeTimers = new Map();
 
 // ── Dismiss a single toast ────────────────────────────────────
 const dismiss = (id) => {
 	const el = activeToasts.get(id);
 	if (!el) return;
+	if (el.classList.contains("toast--out")) return;
 
+	const timer = activeTimers.get(id);
+	if (timer) clearTimeout(timer);
+	activeTimers.delete(id);
+	el.style.animation = "";
+	el.style.transition = "";
 	el.classList.add("toast--out");
 
 	// Remove after exit animation
@@ -66,6 +73,7 @@ const dismiss = (id) => {
 		() => {
 			el.remove();
 			activeToasts.delete(id);
+			activeTimers.delete(id);
 		},
 		{ once: true },
 	);
@@ -130,6 +138,7 @@ const toast = ({
 	let swipeStart = null;
 	el.addEventListener("pointerdown", (event) => {
 		if (event.button !== 0 || event.target.closest("button")) return;
+		stopTimer();
 		swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
 		el.setPointerCapture(event.pointerId);
 	});
@@ -152,16 +161,27 @@ const toast = ({
 		const swipeUp = dy <= -60 && -dy > Math.abs(dx);
 		swipeStart = null;
 		if (!cancelled && (swipeRight || swipeUp)) {
-			el.style.animation = "";
-			el.style.transform = "";
-			el.style.opacity = "";
-			dismiss(id);
+			el.style.transition = "transform 180ms ease, opacity 180ms ease";
+			el.style.transform = swipeRight
+				? `translate(${dx + window.innerWidth}px, ${dy}px)`
+				: `translate(${dx}px, ${dy - window.innerHeight}px)`;
+			el.style.opacity = "0";
+			const remove = () => {
+				el.remove();
+				activeToasts.delete(id);
+				stopTimer();
+			};
+			el.addEventListener("transitionend", remove, { once: true });
+			setTimeout(remove, 220);
 			return;
 		}
 		el.style.transition = "transform 160ms ease, opacity 160ms ease";
 		el.style.transform = "";
 		el.style.opacity = "";
-		setTimeout(() => { el.style.transition = ""; }, 180);
+		setTimeout(() => {
+			el.style.transition = "";
+			startTimer(1500);
+		}, 180);
 	};
 	el.addEventListener("pointerup", (event) => finishSwipe(event));
 	el.addEventListener("pointercancel", (event) => finishSwipe(event, true));
@@ -176,12 +196,25 @@ const toast = ({
 	activeToasts.set(id, el);
 
 	// Auto-dismiss
-	const timer = setTimeout(() => dismiss(id), duration);
+	let timer = null;
+	const stopTimer = () => {
+		if (timer) clearTimeout(timer);
+		timer = null;
+		activeTimers.delete(id);
+	};
+	const startTimer = (ms) => {
+		stopTimer();
+		timer = setTimeout(() => dismiss(id), ms);
+		activeTimers.set(id, timer);
+	};
+	startTimer(duration);
 
 	// Cancel auto-dismiss on hover — gives user time to read
-	el.addEventListener("mouseenter", () => clearTimeout(timer));
-	el.addEventListener("mouseleave", () => {
-		setTimeout(() => dismiss(id), 1500);
+	el.addEventListener("pointerenter", (event) => {
+		if (event.pointerType === "mouse") stopTimer();
+	});
+	el.addEventListener("pointerleave", (event) => {
+		if (event.pointerType === "mouse") startTimer(1500);
 	});
 
 	return id;
