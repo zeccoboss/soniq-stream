@@ -10,6 +10,7 @@ import { applyMiddleware } from "./middlewares";
 import { store } from "./store";
 import { themeManager } from "./core/theme-manager";
 import { logger } from "@zecco/core/logger.js";
+import { flushPendingTheme } from "@zecco/services/theme-sync.js";
 
 // ── Styles ─────────────────────────────────────────────────────────────────────────
 import "bootstrap-icons/font/bootstrap-icons.css";
@@ -39,6 +40,7 @@ const bootstrap = async () => {
 
 	// ── Initialize the application state store ───────────────────────────────────
 	store.init();
+	flushPendingTheme();
 	if (store.ui.deepLinkTrackId) {
 		const handleInitialRoute = () => {
 			window.removeEventListener("router:navigate", handleInitialRoute);

@@ -6,6 +6,7 @@ import { settingsEvents } from "@zecco/pages/Settings/settings.events.js";
 import { store } from "@zecco/store/index.js";
 import meService from "@zecco/services/api/me.service.js";
 import { filterSettingsPanels, showMobPanel } from "./settings.helpers.js";
+import { getPendingTheme } from "@zecco/services/theme-sync.js";
 
 /**
  * SettingsPage — Main settings orchestrator
@@ -91,6 +92,8 @@ export const SettingsPage = async (ctx) => {
 				controller = new AbortController();
 				const response = await meService.getSettings(controller.signal);
 				settingsData = response?.data;
+				const pendingTheme = getPendingTheme();
+				if (pendingTheme && settingsData) settingsData.theme = pendingTheme;
 
 				// Update store preferences with fetched settings
 				if (settingsData && typeof settingsData === "object") {

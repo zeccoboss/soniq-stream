@@ -1,5 +1,4 @@
 // @zecco/features/settings/settings.events.js
-import { themeManager } from "@zecco/core/theme-manager.js";
 import { networkHandler } from "@zecco/core/network-handler.js";
 import { store } from "@zecco/store/index.js";
 import { authService } from "@zecco/services/api/auth.service.js";
@@ -14,6 +13,7 @@ import {
 } from "./settings.helpers.js";
 import { getField } from "./settings.fields.js";
 import { buildPatch, getPath } from "@zecco/utils/object-path.js";
+import { saveTheme } from "@zecco/services/theme-sync.js";
 
 export const settingsEvents = (
 	root,
@@ -258,33 +258,14 @@ export const settingsEvents = (
 
 	// ── Theme changes ──
 	const handleThemeChange = async (theme) => {
-		try {
-			const formattedTheme =
-				theme.charAt(0).toUpperCase() + theme.slice(1).toLowerCase();
-			const themeMethod = `set${formattedTheme}`;
-
-			const ok = await saveSettingValue(
-				"theme",
-				theme.toLowerCase(),
-				"Theme",
-			);
-			if (!ok) return;
-			if (themeManager[themeMethod]) themeManager[themeMethod]();
-			updateVisualSelection(root, theme);
-
-			const themePlaceholder = root.querySelector(
-				"[data-theme-placeholder]",
-			);
-			if (themePlaceholder) themePlaceholder.textContent = formattedTheme;
-
-			toast({
-				message: `Theme changed to ${formattedTheme}`,
-				type: "success",
-			});
-		} catch (err) {
-			console.error("Theme change error:", err);
-			toast({ message: "Failed to change theme.", type: "error" });
-		}
+		const normalizedTheme = theme.toLowerCase();
+		const formattedTheme =
+			normalizedTheme[0].toUpperCase() + normalizedTheme.slice(1);
+		saveTheme(normalizedTheme);
+		updateVisualSelection(root, normalizedTheme);
+		const themePlaceholder = root.querySelector("[data-theme-placeholder]");
+		if (themePlaceholder) themePlaceholder.textContent = formattedTheme;
+		if (root.__settingsData) root.__settingsData.theme = normalizedTheme;
 	};
 
 	// ── Settings save handlers (Strict Network Check) ──
@@ -306,10 +287,6 @@ export const settingsEvents = (
 			const saved = response.data;
 			store.auth.updateSettings(saved ?? patch);
 			root.__settingsData = store.auth.settings;
-			toast({
-				message: `${friendlyName} updated successfully.`,
-				type: "success",
-			});
 			return true;
 		} catch (err) {
 			console.error(`Save ${key} error:`, err);
