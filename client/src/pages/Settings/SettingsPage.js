@@ -6,7 +6,8 @@ import { settingsEvents } from "@zecco/pages/Settings/settings.events.js";
 import { store } from "@zecco/store/index.js";
 import meService from "@zecco/services/api/me.service.js";
 import { filterSettingsPanels, showMobPanel } from "./settings.helpers.js";
-import { getPendingTheme } from "@zecco/services/theme-sync.js";
+import { deepMerge } from "@zecco/utils/object-path.js";
+import { getPendingSettings } from "@zecco/services/settings-sync.js";
 
 /**
  * SettingsPage — Main settings orchestrator
@@ -91,9 +92,7 @@ export const SettingsPage = async (ctx) => {
 			try {
 				controller = new AbortController();
 				const response = await meService.getSettings(controller.signal);
-				settingsData = response?.data;
-				const pendingTheme = getPendingTheme();
-				if (pendingTheme && settingsData) settingsData.theme = pendingTheme;
+				settingsData = deepMerge(response?.data ?? {}, getPendingSettings() ?? {});
 
 				// Update store preferences with fetched settings
 				if (settingsData && typeof settingsData === "object") {
@@ -108,7 +107,10 @@ export const SettingsPage = async (ctx) => {
 					settingsErr,
 				);
 				// Use default preferences from store if fetch fails
-				settingsData = store.auth.settings ?? store.auth.user?.settings ?? null;
+				settingsData = deepMerge(
+					store.auth.settings ?? store.auth.user?.settings ?? {},
+					getPendingSettings() ?? {},
+				);
 			}
 
 			if (!isMounted) return;

@@ -12,8 +12,8 @@ import {
 	hideMobPanel,
 } from "./settings.helpers.js";
 import { getField } from "./settings.fields.js";
-import { buildPatch, getPath } from "@zecco/utils/object-path.js";
-import { saveTheme } from "@zecco/services/theme-sync.js";
+import { buildPatch, deepMerge } from "@zecco/utils/object-path.js";
+import { saveSetting, saveTheme } from "@zecco/services/settings-sync.js";
 
 export const settingsEvents = (
 	root,
@@ -268,31 +268,12 @@ export const settingsEvents = (
 		if (root.__settingsData) root.__settingsData.theme = normalizedTheme;
 	};
 
-	// ── Settings save handlers (Strict Network Check) ──
-	const saveSettingValue = async (key, value, friendlyName = "Setting") => {
-		if (networkHandler.getStatus() === "offline") {
-			toast({
-				message: `Cannot update ${friendlyName} while offline.`,
-				type: "error",
-				duration: 3000,
-			});
-			return false; // Return false to indicate failure so UI can revert if necessary
-		}
-
-		try {
-			const patch = buildPatch(key, value);
-			const response = await meService.updateSettings(patch);
-			if (!response?.success)
-				throw new Error(response?.message || "Setting update failed");
-			const saved = response.data;
-			store.auth.updateSettings(saved ?? patch);
-			root.__settingsData = store.auth.settings;
-			return true;
-		} catch (err) {
-			console.error(`Save ${key} error:`, err);
-			toast({ message: `Failed to update ${friendlyName}.`, type: "error" });
-			return false;
-		}
+	// ── Settings save handlers ──
+	const saveSettingValue = async (key, value) => {
+		const patch = buildPatch(key, value);
+		await saveSetting(patch);
+		root.__settingsData = deepMerge(root.__settingsData ?? {}, patch);
+		return true;
 	};
 
 	let settingsSearchTimer;
@@ -464,15 +445,6 @@ export const settingsEvents = (
 		// 6. Toggles
 		const toggle = e.target.closest(".settings-toggle");
 		if (toggle) {
-			// Strict network check before allowing visual state change
-			if (networkHandler.getStatus() === "offline") {
-				toast({
-					message: "Cannot change settings while offline.",
-					type: "error",
-				});
-				return;
-			}
-
 			const isNow = !toggle.classList.contains("on");
 
 			const settingData = getField(toggle.id);
@@ -481,17 +453,8 @@ export const settingsEvents = (
 				toggle.classList.toggle("on");
 				toggle.setAttribute("aria-checked", isNow ? "true" : "false");
 
-				const success = await saveSettingValue(
-					settingData.path,
-					isNow,
-					settingData.label,
-				);
+				await saveSettingValue(settingData.path, isNow);
 
-				// Revert UI if the network request failed
-				if (!success && networkHandler.getStatus() === "online") {
-					toggle.classList.toggle("on");
-					toggle.setAttribute("aria-checked", !isNow ? "true" : "false");
-				}
 			}
 			return;
 		}
@@ -548,20 +511,9 @@ export const settingsEvents = (
 		const targetId = e.target.id;
 		const val = e.target.value;
 
-		// If offline, block the change and revert the select to its previous state (or warn user)
-		if (networkHandler.getStatus() === "offline") {
-			toast({
-				message: "Cannot update preferences while offline.",
-				type: "error",
-			});
-			return;
-		}
-
 		const field = getField(targetId);
 		if (!field) return;
-		const previous = getPath(root.__settingsData ?? {}, field.path);
-		const saved = await saveSettingValue(field.path, val, field.label);
-		if (!saved && previous !== undefined) e.target.value = previous;
+		await saveSettingValue(field.path, val);
 	});
 
 };

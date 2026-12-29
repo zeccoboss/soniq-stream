@@ -378,7 +378,11 @@
 	border-color: var(--glass-border-strong);
 }
 .settings-select option {
-	background: hsl(228, 22%, 12%);
+	background: var(--bg-surface-solid);
+	color: var(--text-1);
+}
+.settings-inline-select option {
+	background: var(--bg-surface-solid);
 	color: var(--text-1);
 }
 
