@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Dashboard.styles.css";
 
@@ -115,21 +116,21 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 				<div class="dash-mob-artist-card">
 					<div class="dash-artist-avatar dash-artist-avatar--mob">
 						<img
-							src="${user.avatar || defaultAvatar}"
-							alt="${user.displayName ?? user.username}"
+							src="${escapeHTML(user.avatar || defaultAvatar)}"
+							alt="${escapeHTML(user.displayName ?? user.username)}"
 							class="dash-artist-img"
 							onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 						/>
 						<div class="dash-artist-fallback">
-							${initials(user.displayName ?? user.username ?? "?")}
+							${escapeHTML(initials(user.displayName ?? user.username ?? "?"))}
 						</div>
 					</div>
 					<div class="dash-artist-info">
-						<h2 class="dash-artist-name">${user.displayName ?? user.username ?? "—"}</h2>
-						<p class="dash-artist-handle">@${user.username ?? "—"}</p>
-						<span class="dash-artist-plan dash-plan--${(user.plan ?? "free").toLowerCase()}">
-							<i class="bi bi-${user.plan === "Pro" ? "lightning-fill" : "person-fill"}"></i>
-							${user.plan ?? "Free"}
+						<h2 class="dash-artist-name">${escapeHTML(user.displayName ?? user.username ?? "—")}</h2>
+						<p class="dash-artist-handle">@${escapeHTML(user.username ?? "—")}</p>
+						<span class="dash-artist-plan dash-plan--${escapeHTML((user.plan ?? "free").toLowerCase())}">
+							<i class="bi bi-${escapeHTML(user.plan === "Pro" ? "lightning-fill" : "person-fill")}"></i>
+							${escapeHTML(user.plan ?? "Free")}
 						</span>
 					</div>
 					<a href="/profile" class="dash-mob-profile-link" aria-label="View profile">
@@ -190,15 +191,15 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 						<div class="dash-mob-top-card">
 							<div class="dash-track-cover dash-track-cover--lg">
 								<img
-									src="${topTrack.cover || defaultAvatar}"
-									alt="${topTrack.title}"
+									src="${escapeHTML(topTrack.cover || defaultAvatar)}"
+								alt="${escapeHTML(topTrack.title)}"
 									class="dash-track-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 								/>
-								<div class="dash-track-fallback">${initials(topTrack.title)}</div>
+							<div class="dash-track-fallback">${escapeHTML(initials(topTrack.title))}</div>
 							</div>
 							<div class="dash-top-info">
-								<h3 class="dash-top-title">${topTrack.title}</h3>
+							<h3 class="dash-top-title">${escapeHTML(topTrack.title)}</h3>
 								<div class="dash-top-metas">
 									<span class="dash-top-meta">
 										<i class="bi bi-play-fill"></i> ${fmt(topTrack.plays)}
@@ -208,7 +209,7 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 									</span>
 								</div>
 							</div>
-							<a href="/player?track=${topTrack.uuid}" class="dash-top-play">
+							<a href="/player?track=${escapeHTML(topTrack.uuid)}" class="dash-top-play">
 								<i class="bi bi-play-fill"></i>
 							</a>
 						</div>
@@ -243,27 +244,27 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 							${recentUploads
 								.map(
 									(t) => `
-								<div class="dash-track-row" data-uuid="${t.uuid ?? ""}">
+								<div class="dash-track-row" data-uuid="${escapeHTML(t.uuid ?? "")}">
 									<div class="dash-track-cover">
 										<img
-											src="${t.cover || defaultAvatar}"
-											alt="${t.title}"
+											src="${escapeHTML(t.cover || defaultAvatar)}"
+										alt="${escapeHTML(t.title)}"
 											class="dash-track-img"
 											onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 										/>
-										<div class="dash-track-fallback">${initials(t.title)}</div>
+										<div class="dash-track-fallback">${escapeHTML(initials(t.title))}</div>
 									</div>
 									<div class="dash-track-meta">
-										<span class="dash-track-title">${t.title}</span>
+										<span class="dash-track-title">${escapeHTML(t.title)}</span>
 										<div class="dash-track-stats">
 											<span class="dash-track-stat">
 												<i class="bi bi-play-fill"></i> ${fmt(t.plays)}
 											</span>
 											${t.likes == null ? "" : `<span class="dash-track-stat"><i class="bi bi-heart-fill"></i> ${fmt(t.likes)}</span>`}
-											<span class="dash-genre-badge">${t.genre ?? "—"}</span>
+											<span class="dash-genre-badge">${escapeHTML(t.genre ?? "—")}</span>
 										</div>
 									</div>
-									<button class="dash-row-more" data-uuid="${t.uuid ?? ""}"
+								<button class="dash-row-more" data-uuid="${escapeHTML(t.uuid ?? "")}"
 										aria-label="More options">
 										<i class="bi bi-three-dots-vertical"></i>
 									</button>

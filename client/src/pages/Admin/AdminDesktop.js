@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Admin.styles.css";
 import { fmt, initials, getMediaUrl, timeAgo } from "./admin.helpers.js";
@@ -222,16 +223,16 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 						.map((u) => {
 							const avatarUrl = getMediaUrl(u.avatar);
 							return `
-						<div class="admin-user-row" data-uuid="${u.uuid ?? ""}">
+						<div class="admin-user-row" data-uuid="${escapeHTML(u.uuid ?? "")}">
 							<div class="admin-user-avatar">
-								<img src="${avatarUrl || defaultAvatar}" alt="${u.username}"
+								<img src="${escapeHTML(avatarUrl || defaultAvatar)}" alt="${escapeHTML(u.username)}"
 									class="admin-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${initials(u.displayName ?? u.username)}</div>
+								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${escapeHTML(initials(u.displayName ?? u.username))}</div>
 							</div>
 							<div class="admin-user-info">
-								<span class="admin-user-name">${u.displayName ?? u.username} ${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}</span>
-								<span class="admin-user-handle">@${u.username}</span>
+								<span class="admin-user-name">${escapeHTML(u.displayName ?? u.username)} ${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}</span>
+								<span class="admin-user-handle">@${escapeHTML(u.username)}</span>
 							</div>
 							<div class="admin-user-badges">
 								${u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--blue"><i class="bi bi-patch-check-fill"></i> Verified</span>` : ""}
@@ -239,13 +240,13 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 							</div>
 							<span class="admin-user-date">${timeAgo(u.joinedAt)}</span>
 							<div class="admin-row-actions">
-								${!u.isVerified ? `<button class="admin-action-btn admin-action-btn--green" data-action="verify-user" data-uuid="${u.uuid ?? ""}" title="Verify email"><i class="bi bi-patch-check"></i></button>` : ""}
-								<button class="admin-action-btn" data-action="view-user" data-uuid="${u.uuid ?? ""}"
+								${!u.isVerified ? `<button class="admin-action-btn admin-action-btn--green" data-action="verify-user" data-uuid="${escapeHTML(u.uuid ?? "")}" title="Verify email"><i class="bi bi-patch-check"></i></button>` : ""}
+								<button class="admin-action-btn" data-action="view-user" data-uuid="${escapeHTML(u.uuid ?? "")}"
 									title="View profile">
 									<i class="bi bi-eye"></i>
 								</button>
 								<button class="admin-action-btn ${u.isBanned ? "admin-action-btn--green" : "admin-action-btn--red"}"
-									data-action="${u.isBanned ? "unban" : "ban"}" data-uuid="${u.uuid ?? ""}"
+									data-action="${u.isBanned ? "unban" : "ban"}" data-uuid="${escapeHTML(u.uuid ?? "")}"
 									title="${u.isBanned ? "Unban user" : "Ban user"}">
 									<i class="bi bi-${u.isBanned ? "check-circle" : "slash-circle"}"></i>
 								</button>
@@ -282,16 +283,16 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 						.map((u) => {
 							const avatarUrl = getMediaUrl(u.avatar);
 							return `
-						<div class="admin-user-row" data-uuid="${u.uuid ?? ""}">
+									<div class="admin-user-row" data-uuid="${escapeHTML(u.uuid ?? "")}">
 							<div class="admin-user-avatar">
-								<img src="${avatarUrl || defaultAvatar}" alt="${u.username}"
+										<img src="${escapeHTML(avatarUrl || defaultAvatar)}" alt="${escapeHTML(u.username)}"
 									class="admin-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-								<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${initials(u.displayName ?? u.username)}</div>
+										<div class="admin-avatar-fallback" style="${avatarUrl ? "" : "display:grid"}">${escapeHTML(initials(u.displayName ?? u.username))}</div>
 							</div>
 							<div class="admin-user-info">
-								<span class="admin-user-name">${u.displayName ?? u.username} ${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}</span>
-								<span class="admin-user-handle">@${u.username}</span>
+									<span class="admin-user-name">${escapeHTML(u.displayName ?? u.username)} ${!u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--amber">Unverified</span>` : ""}</span>
+									<span class="admin-user-handle">@${escapeHTML(u.username)}</span>
 							</div>
 							<div class="admin-user-badges">
 								${u.isVerified ? `<span class="admin-badge-pill admin-badge-pill--blue"><i class="bi bi-patch-check-fill"></i></span>` : ""}
@@ -299,17 +300,17 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 							</div>
 							<span class="admin-user-date">${timeAgo(u.joinedAt)}</span>
 							<div class="admin-row-actions">
-								${!u.isVerified ? `<button class="admin-action-btn admin-action-btn--green" data-action="verify-user" data-uuid="${u.uuid ?? ""}" title="Verify email"><i class="bi bi-patch-check"></i></button>` : ""}
-								<button class="admin-action-btn" data-action="view-user" data-uuid="${u.uuid ?? ""}" title="View">
+									${!u.isVerified ? `<button class="admin-action-btn admin-action-btn--green" data-action="verify-user" data-uuid="${escapeHTML(u.uuid ?? "")}" title="Verify email"><i class="bi bi-patch-check"></i></button>` : ""}
+									<button class="admin-action-btn" data-action="view-user" data-uuid="${escapeHTML(u.uuid ?? "")}" title="View">
 									<i class="bi bi-eye"></i>
 								</button>
 								<button class="admin-action-btn ${u.isBanned ? "admin-action-btn--green" : "admin-action-btn--red"}"
-									data-action="${u.isBanned ? "unban" : "ban"}" data-uuid="${u.uuid ?? ""}"
+										data-action="${u.isBanned ? "unban" : "ban"}" data-uuid="${escapeHTML(u.uuid ?? "")}"
 									title="${u.isBanned ? "Unban" : "Ban"}">
 									<i class="bi bi-${u.isBanned ? "check-circle" : "slash-circle"}"></i>
 								</button>
 								<button class="admin-action-btn admin-action-btn--red"
-									data-action="delete-user" data-uuid="${u.uuid ?? ""}" title="Delete">
+									data-action="delete-user" data-uuid="${escapeHTML(u.uuid ?? "")}" title="Delete">
 									<i class="bi bi-trash"></i>
 								</button>
 							</div>
@@ -345,29 +346,29 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 							const coverUrl = getMediaUrl(t.cover);
 							return `
 						<div class="admin-track-row ${t.flagged ? "admin-track-row--flagged" : ""}"
-							data-uuid="${t.uuid ?? ""}">
+							data-uuid="${escapeHTML(t.uuid ?? "")}">
 							<div class="admin-track-cover">
-								<img src="${coverUrl || defaultAvatar}" alt="${t.title}"
+								<img src="${escapeHTML(coverUrl || defaultAvatar)}" alt="${escapeHTML(t.title)}"
 									class="admin-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-								<div class="admin-avatar-fallback" style="${coverUrl ? "" : "display:grid"}">${initials(t.title)}</div>
+								<div class="admin-avatar-fallback" style="${coverUrl ? "" : "display:grid"}">${escapeHTML(initials(t.title))}</div>
 							</div>
 							<div class="admin-track-info">
-								<span class="admin-track-title">${t.title}</span>
-								<span class="admin-track-artist">${t.artist ?? "—"}</span>
+								<span class="admin-track-title">${escapeHTML(t.title)}</span>
+								<span class="admin-track-artist">${escapeHTML(t.artist ?? "—")}</span>
 							</div>
-							<span class="admin-genre-badge">${t.genre ?? "—"}</span>
+							<span class="admin-genre-badge">${escapeHTML(t.genre ?? "—")}</span>
 							<span class="admin-track-plays">
 								<i class="bi bi-play-fill"></i> ${fmt(t.plays)}
 							</span>
 							${t.flagged ? `<span class="admin-flag-badge"><i class="bi bi-flag-fill"></i> Flagged</span>` : ""}
 							<span class="admin-user-date">${timeAgo(t.uploadedAt)}</span>
 							<div class="admin-row-actions">
-								<button class="admin-action-btn" data-action="play-track" data-uuid="${t.uuid ?? ""}" title="Play">
+								<button class="admin-action-btn" data-action="play-track" data-uuid="${escapeHTML(t.uuid ?? "")}" title="Play">
 									<i class="bi bi-play"></i>
 								</button>
 								<button class="admin-action-btn admin-action-btn--red"
-									data-action="remove-track" data-uuid="${t.uuid ?? ""}" title="Remove">
+									data-action="remove-track" data-uuid="${escapeHTML(t.uuid ?? "")}" title="Remove">
 									<i class="bi bi-trash"></i>
 								</button>
 							</div>
@@ -412,27 +413,27 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 								const targetRef =
 									r.targetUuid ?? r.targetId?.uuid ?? "";
 								return `
-							<div class="admin-report-row" data-uuid="${r.uuid ?? ""}">
+							<div class="admin-report-row" data-uuid="${escapeHTML(r.uuid ?? "")}">
 								<div class="admin-report-icon">
-									<i class="bi bi-${targetType === "track" ? "music-note" : "person"}"></i>
+								<i class="bi bi-${escapeHTML(targetType === "track" ? "music-note" : "person")}"></i>
 								</div>
 								<div class="admin-report-info">
-									<span class="admin-report-title">${targetRef ? (r.targetTitle ?? "—") : "Removed content"}</span>
-									<span class="admin-report-reason">${r.reason ?? "—"}</span>
+									<span class="admin-report-title">${escapeHTML(targetRef ? (r.targetTitle ?? "—") : "Removed content")}</span>
+									<span class="admin-report-reason">${escapeHTML(r.reason ?? "—")}</span>
 									<span class="admin-report-meta">
-										Reported by @${r.reportedBy ?? "Deleted user"} · ${timeAgo(r.createdAt)}
+										Reported by @${escapeHTML(r.reportedBy ?? "Deleted user")} · ${timeAgo(r.createdAt)}
 									</span>
 								</div>
 								<div class="admin-row-actions">
-									<button class="admin-action-btn" data-action="view-report" data-uuid="${r.uuid ?? ""}" title="View">
+									<button class="admin-action-btn" data-action="view-report" data-uuid="${escapeHTML(r.uuid ?? "")}" title="View">
 										<i class="bi bi-eye"></i>
 									</button>
 									<button class="admin-action-btn admin-action-btn--green"
-										data-action="dismiss-report" data-uuid="${r.uuid ?? ""}" title="Dismiss">
+										data-action="dismiss-report" data-uuid="${escapeHTML(r.uuid ?? "")}" title="Dismiss">
 										<i class="bi bi-check-lg"></i>
 									</button>
 									${targetRef ? `<button class="admin-action-btn admin-action-btn--red"
-										data-action="remove-reported" data-uuid="${targetRef}" data-report-uuid="${r.uuid ?? ""}" data-target-type="${targetType}" title="Remove content">
+										data-action="remove-reported" data-uuid="${escapeHTML(targetRef)}" data-report-uuid="${escapeHTML(r.uuid ?? "")}" data-target-type="${escapeHTML(targetType)}" title="Remove content">
 										<i class="bi bi-trash"></i>
 									</button>` : ""}
 								</div>
