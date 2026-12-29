@@ -102,8 +102,8 @@ export const PasswordMobile = async ({
 			</div>
 			<h2 class="pwd-heading">Check your inbox</h2>
 			<p class="pwd-sub">
-				We sent a reset link to
-				<strong class="pwd-email-highlight">${draft.email ?? "your email"}</strong>.
+				If an account exists for
+				<strong class="pwd-email-highlight">${draft.email ?? "your email"}</strong>, we sent a reset link.
 				It expires in 15 minutes.
 			</p>
 

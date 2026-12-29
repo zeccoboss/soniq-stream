@@ -4,27 +4,24 @@ const UserModel = require("../../models/user.model");
 const { sendPasswordResetMail } = require("../../helpers/mailer.helper");
 
 const handleForgotPassword = async (req, res) => {
+	const genericResponse = () =>
+		res.status(200).json({
+			success: true,
+			message: "If that email has an account, we sent a reset link.",
+		});
 	try {
 		const { email } = req.body;
 
 		const user = await UserModel.findOne({ email });
-		if (!user) return res.status(404).json({ error: "User not found" });
-		if (!user.verified)
-			return res.status(400).json({ error: "User not verified" });
+		if (!user || !user.verified) return genericResponse();
 
 		// ── Rate limit check ───────────────────────────────────────────────────
 		if (user.lastPasswordVerificationSentAt) {
 			const diff =
 				Date.now() -
 				new Date(user.lastPasswordVerificationSentAt).getTime();
-			const tenMinutes = 10 * 60 * 1000;
-			if (diff < tenMinutes) {
-				const retryAfter = Math.ceil((tenMinutes - diff) / 60000);
-				return res.status(429).json({
-					success: false,
-					message: `Please wait ${retryAfter} minute(s) before requesting another reset email`,
-				});
-			}
+			const oneMinute = 60 * 1000;
+			if (diff < oneMinute) return genericResponse();
 		}
 
 		// ── Generate token ─────────────────────────────────────────────────────
@@ -35,24 +32,16 @@ const handleForgotPassword = async (req, res) => {
 			.digest("hex");
 
 		user.passwordVerificationToken = hashedToken;
-		user.passwordVerificationTokenExpiry = Date.now() + 5 * 60 * 1000;
+		user.passwordVerificationTokenExpiry = Date.now() + 15 * 60 * 1000;
 		user.lastPasswordVerificationSentAt = Date.now();
 		await user.save();
 
 		// ── Send email ─────────────────────────────────────────────────────────
-		try {
-			sendPasswordResetMail(email, token);
-		} catch (err) {
-			console.error("[ForgotPassword] Email send failed:", err);
-			return res
-				.status(500)
-				.json({ success: false, message: "Failed to send reset email" });
-		}
+		sendPasswordResetMail(email, token).catch((err) =>
+			console.error("[ForgotPassword] Email send failed:", err),
+		);
 
-		res.status(200).json({
-			success: true,
-			message: "Password reset email sent",
-		});
+		return genericResponse();
 	} catch (err) {
 		console.error(err);
 		res.status(500).json({ error: "Password reset failed" });

@@ -95,7 +95,7 @@ function sendPasswordResetMail(email, token) {
 		html: layout(`
             <p>Hi there,</p>
             <p>We received a request to reset your password. Click the button below to proceed.</p>
-            <p>This link will expire in <strong>1 hour</strong> for your security.</p>
+            <p>This link will expire in <strong>15 minutes</strong> for your security.</p>
             <a href="${resetUrl}" class="btn">Reset My Password</a>
             <p>If the button doesn't work, copy and paste this link into your browser:</p>
             <p style="word-break: break-all; font-size: 13px; color: #666;">${resetUrl}</p>
@@ -114,7 +114,7 @@ function resendPasswordResetMail(email, token) {
 		html: layout(`
 				<p>Hi there,</p>
 				<p>You requested a new password reset link. Here it is!</p>
-				<p>This link will expire in <strong>1 hour</strong> for your security.</p>
+				<p>This link will expire in <strong>15 minutes</strong> for your security.</p>
 				<a href="${resetUrl}" class="btn">Reset My Password</a>
 				<p>If the button doesn't work, copy and paste this link into your browser:</p>
 				<p style="word-break: break-all; font-size: 13px; color: #666;">${resetUrl}</p>
