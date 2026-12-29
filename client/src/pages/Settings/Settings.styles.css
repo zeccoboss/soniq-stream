@@ -1193,6 +1193,10 @@
 	transform: translateY(-100%);
 }
 
+.settings-section-mobile.is-detail-open > .settings-mob-header {
+	display: none;
+}
+
 .settings-section-mobile.is-detail-open .settings-mob-stage {
 	/* Ensure content moves up once header is removed from flow */
 	padding-top: 0;
