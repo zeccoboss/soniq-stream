@@ -1,5 +1,6 @@
 import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Settings.styles.css";
 
@@ -109,20 +110,20 @@ export const SettingsDesktop = async ({
 						<div class="settings-avatar-row">
 							<div class="settings-avatar-wrap">
 								<img
-									src="${userData?.avatar?.url || defaultAvatar}"
+									src="${escapeHtml(userData?.avatar?.url || defaultAvatar)}"
 									alt="Profile avatar"
 									class="settings-avatar-img"
 									id="settings-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 								/>
-								<div class="settings-avatar-fallback" id="settings-avatar-fallback">${userData?.username?.[0]?.toUpperCase() || "—"}</div>
+								<div class="settings-avatar-fallback" id="settings-avatar-fallback">${escapeHtml(userData?.username?.[0]?.toUpperCase() || "—")}</div>
 								<button class="settings-avatar-edit" id="settings-avatar-edit-btn" title="Change avatar">
 									<i class="bi bi-pencil-fill"></i>
 								</button>
 								<input type="file" id="settings-avatar-input" accept="image/*" hidden />
 							</div>
 							<div class="settings-avatar-info">
-								<p class="settings-avatar-name" id="settings-display-name">${userData?.username || "—"}</p>
+								<p class="settings-avatar-name" id="settings-display-name">${escapeHtml(userData?.username || "—")}</p>
 				<p class="settings-avatar-plan" id="settings-display-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 							</div>
 						</div>
@@ -140,22 +141,22 @@ export const SettingsDesktop = async ({
 						<form class="settings-form" id="settings-profile-form" novalidate>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-username">Username</label>
-								<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${userData?.username || ""}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
+								<input type="text" class="settings-input" id="settings-profile-username" name="username" value="${escapeHtml(userData?.username || "")}" placeholder="Choose a username" minlength="3" maxlength="30" autocomplete="username" required />
 								<p class="settings-field-error" data-error-for="username" hidden></p>
 							</div>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-first-name">First name</label>
-								<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${userData?.firstName || ""}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
+								<input type="text" class="settings-input" id="settings-profile-first-name" name="firstName" value="${escapeHtml(userData?.firstName || "")}" placeholder="Enter your first name" maxlength="50" autocomplete="given-name" />
 								<p class="settings-field-error" data-error-for="firstName" hidden></p>
 							</div>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-last-name">Last name</label>
-								<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${userData?.lastName || ""}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
+								<input type="text" class="settings-input" id="settings-profile-last-name" name="lastName" value="${escapeHtml(userData?.lastName || "")}" placeholder="Enter your last name" maxlength="50" autocomplete="family-name" />
 								<p class="settings-field-error" data-error-for="lastName" hidden></p>
 							</div>
 							<div class="settings-field">
 								<label class="settings-field-label" for="settings-profile-bio">Bio</label>
-								<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${userData?.bio || ""}</textarea>
+								<textarea class="settings-input settings-profile-bio-input" id="settings-profile-bio" name="bio" placeholder="Tell people a little about yourself" maxlength="300" rows="4">${escapeHtml(userData?.bio || "")}</textarea>
 								<p class="settings-field-error" data-error-for="bio" hidden></p><p class="settings-bio-counter">${(userData?.bio || "").length}/300</p>
 							</div>
 							<button type="submit" class="settings-btn-accent" id="settings-profile-submit" disabled>Save Profile</button>
@@ -360,17 +361,17 @@ export const SettingsDesktop = async ({
 						<div class="settings-logout-card">
 							<div class="settings-logout-avatar">
 								<img
-					src="${userData?.avatar?.url || defaultAvatar}"
+									src="${escapeHtml(userData?.avatar?.url || defaultAvatar)}"
 									alt="Profile avatar"
 									class="settings-logout-avatar-img"
 									id="settings-logout-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 								/>
-								<div class="settings-logout-avatar-fallback" id="settings-logout-fallback">${userData?.username?.[0]?.toUpperCase() || "—"}</div>
+								<div class="settings-logout-avatar-fallback" id="settings-logout-fallback">${escapeHtml(userData?.username?.[0]?.toUpperCase() || "—")}</div>
 							</div>
 							<div class="settings-logout-info">
-								<p class="settings-logout-name" id="settings-logout-name">${userData?.username || "—"}</p>
-								<p class="settings-logout-email" id="settings-logout-email">${userData?.email || "—"}</p>
+								<p class="settings-logout-name" id="settings-logout-name">${escapeHtml(userData?.username || "—")}</p>
+								<p class="settings-logout-email" id="settings-logout-email">${escapeHtml(userData?.email || "—")}</p>
 				<p class="settings-logout-plan" id="settings-logout-plan">${userData?.roles?.includes("Admin") ? "Admin" : "Free plan"}</p>
 							</div>
 						</div>
