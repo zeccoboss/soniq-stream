@@ -1,16 +1,28 @@
 const { createStreamPayload } = require("../services/media.service");
 
+// Cloudinary resizes on the fly: cards want ~600px in a modern format,
+// not the original upload. Skips URLs that already carry a transformation.
+const CLOUDINARY_FEED_TRANSFORM = "f_auto,q_auto,w_600,c_limit";
+
+const optimizeCloudinary = (url) => {
+	if (typeof url !== "string") return url;
+	if (!url.includes("res.cloudinary.com") || !url.includes("/upload/"))
+		return url;
+	if (/\/upload\/(?:[a-z]{1,3}_[^/]*\/)/.test(url)) return url;
+	return url.replace("/upload/", `/upload/${CLOUDINARY_FEED_TRANSFORM}/`);
+};
+
 const getImageUrl = (image) => {
 	if (!image?.storage) return null;
 	if (image.storage.type === "cloudinary" && image.storage.baseUrl) {
-		return image.storage.baseUrl;
+		return optimizeCloudinary(image.storage.baseUrl);
 	}
 	if (
 		typeof image.storage.baseUrl === "string" &&
 		(image.storage.baseUrl.includes("/upload/") ||
 			image.storage.baseUrl.includes("res.cloudinary.com"))
 	) {
-		return image.storage.baseUrl;
+		return optimizeCloudinary(image.storage.baseUrl);
 	}
 
 	return new URL(image.storage.key, image.storage.baseUrl).href;
