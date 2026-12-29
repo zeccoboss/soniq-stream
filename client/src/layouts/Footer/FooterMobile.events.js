@@ -6,10 +6,10 @@ import { playlistService } from "@zecco/services/api/playlist.service.js";
 import { toast } from "@zecco/components/Toast/Toast.js";
 import { store } from "@zecco/store/index.js";
 
-const promptLogin = () =>
+const promptLogin = (message = "Sign in to upload tracks or create playlists.") =>
 	showModal({
 		title: "Sign in to continue",
-		message: "Sign in to upload tracks or create playlists.",
+		message,
 		type: "info",
 		icon: "bi-box-arrow-in-right",
 		confirmLabel: "Go to Login",
@@ -71,6 +71,13 @@ const updateActiveLink = (footer, path) => {
 
 export const footerMobileEvents = (footerElement) => {
 	const createButton = footerElement.querySelector("#mob-new-btn");
+	const libraryLink = footerElement.querySelector("#lib-nav-link");
+	libraryLink?.addEventListener("click", (event) => {
+		if (store.auth.user) return;
+		event.preventDefault();
+		event.stopPropagation();
+		promptLogin("Sign in to see your library, liked songs and playlists.");
+	});
 	const initialPath = location.pathname;
 	updateActiveLink(footerElement, initialPath);
 
