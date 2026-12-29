@@ -4,6 +4,7 @@ import { libraryService } from "@zecco/services/api/library.service";
 import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
+import { SleepTimer } from "./player/sleep-timer.js";
 import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 
 // Every track entering the player gets a ready-to-use coverUrl,
@@ -121,8 +122,7 @@ class PlayerStore extends BaseStore {
 	#playRecordedFor = null; // uuid already reported to the server
 
 	// ── Sleep timer ───────────────────────────────────────────
-	#sleepTimeoutId = null;
-	#sleepEndsAt = 0;
+	#sleep = new SleepTimer({ onFire: () => this.pause(), emit: (event, payload) => this.emit(event, payload) });
 
 	// ── DB sync ───────────────────────────────────────────────
 	#syncTimerId = null;
@@ -208,9 +208,7 @@ class PlayerStore extends BaseStore {
 			this.#updatePositionState();
 			// Backup for the sleep timer: setTimeout can be throttled in
 			// background tabs, timeupdate keeps firing while audio plays.
-			if (this.#sleepEndsAt && Date.now() >= this.#sleepEndsAt) {
-				this.#fireSleep();
-			}
+			this.#sleep.checkExpired();
 		});
 
 		audio.addEventListener("loadedmetadata", () =>
@@ -558,9 +556,7 @@ class PlayerStore extends BaseStore {
 		return Number.isFinite(d) ? d : 0;
 	}
 	get sleepTimeRemaining() {
-		return this.#sleepEndsAt
-			? Math.max(0, this.#sleepEndsAt - Date.now())
-			: 0;
+		return this.#sleep.remaining;
 	}
 
 	set volume(value) {
@@ -1343,27 +1339,11 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	setSleep(ms) {
-		if (!Number.isFinite(ms) || ms <= 0) return;
-		if (this.#sleepTimeoutId) clearTimeout(this.#sleepTimeoutId);
-
-		this.#sleepEndsAt = Date.now() + ms;
-		this.#sleepTimeoutId = setTimeout(() => this.#fireSleep(), ms);
-		this.emit("player_store:sleep_started", ms);
-	}
-
-	#fireSleep() {
-		if (this.#sleepTimeoutId) clearTimeout(this.#sleepTimeoutId);
-		this.#sleepTimeoutId = null;
-		this.#sleepEndsAt = 0;
-		this.pause();
-		this.emit("player_store:sleep_ended");
+		this.#sleep.start(ms);
 	}
 
 	clearSleep() {
-		if (this.#sleepTimeoutId) clearTimeout(this.#sleepTimeoutId);
-		this.#sleepTimeoutId = null;
-		this.#sleepEndsAt = 0;
-		this.emit("player_store:sleep_cleared");
+		this.#sleep.clear();
 	}
 
 	// ═══════════════════════════════════════════════════════════
