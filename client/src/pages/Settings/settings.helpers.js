@@ -1,6 +1,30 @@
 /** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <Stop the error> */
 
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+import {
+	closeOverlay,
+	forgetOverlay,
+	pushOverlay,
+} from "@zecco/core/overlay-history.js";
+
+let panelPushed = false;
+
+const closeDetailVisual = () => {
+	const root = document.querySelector(".settings-section-mobile");
+	const mainContent = document.getElementById("settings-mob-content");
+	const detailView = document.getElementById("settings-mob-detail");
+
+	if (mainContent && detailView) {
+		root?.classList.remove("is-detail-open");
+		mainContent?.classList.add("is-active");
+		detailView?.classList.remove("is-active");
+	}
+};
+
+const onPanelPop = () => {
+	panelPushed = false;
+	closeDetailVisual();
+};
 
 export const filterSettingsPanels = (panel) => {
 	const navItems = document.querySelectorAll(".settings-nav-item");
@@ -61,17 +85,24 @@ export const showMobPanel = (panelId, settingsData, userData) => {
 	root?.classList.add("is-detail-open");
 	mainContent?.classList.remove("is-active");
 	detailView?.classList.add("is-active");
+	if (!panelPushed) {
+		panelPushed = true;
+		pushOverlay(onPanelPop);
+	}
 };
 
 export const hideMobPanel = () => {
-	const root = document.querySelector(".settings-section-mobile");
-	const mainContent = document.getElementById("settings-mob-content");
-	const detailView = document.getElementById("settings-mob-detail");
+	closeDetailVisual();
+	if (panelPushed) {
+		panelPushed = false;
+		closeOverlay(onPanelPop);
+	}
+};
 
-	if (mainContent && detailView) {
-		root?.classList.remove("is-detail-open");
-		mainContent?.classList.add("is-active");
-		detailView?.classList.remove("is-active");
+export const releaseMobPanel = () => {
+	if (panelPushed) {
+		panelPushed = false;
+		forgetOverlay(onPanelPop);
 	}
 };
 

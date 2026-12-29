@@ -5,7 +5,11 @@ import { SettingsMobile } from "./SettingsMobile.js";
 import { settingsEvents } from "@zecco/pages/Settings/settings.events.js";
 import { store } from "@zecco/store/index.js";
 import meService from "@zecco/services/api/me.service.js";
-import { filterSettingsPanels, showMobPanel } from "./settings.helpers.js";
+import {
+	filterSettingsPanels,
+	showMobPanel,
+	releaseMobPanel,
+} from "./settings.helpers.js";
 import { deepMerge } from "@zecco/utils/object-path.js";
 import { getPendingSettings } from "@zecco/services/settings-sync.js";
 
@@ -41,6 +45,7 @@ export const SettingsPage = async (ctx) => {
 		root.__settingsData = settingsData;
 		root.__settingsUserData = userData;
 		const view = await UI({ state, ctx, userData, settingsData });
+		releaseMobPanel();
 		root.replaceChildren(view);
 		try {
 			const lastLogout = localStorage.getItem("lastLogout");
@@ -149,6 +154,7 @@ export const SettingsPage = async (ctx) => {
 
 	// ── Lifecycle ────────────────────────────────────────────
 	root.__onUnmount = () => {
+		releaseMobPanel();
 		isMounted = false;
 		controller?.abort();
 	};
