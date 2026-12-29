@@ -157,6 +157,12 @@ class AppRouter {
 
 	// ── Public API ─────────────────────────────────────────
 	navigate(path) {
+		const targetUrl = new URL(path, location.origin);
+		if (
+			targetUrl.pathname + targetUrl.search ===
+			location.pathname + location.search
+		)
+			return;
 		if (this.isNavigating) return;
 		this.isNavigating = true;
 		this.#navigate(path, "push");
