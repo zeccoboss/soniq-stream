@@ -168,7 +168,8 @@ class PlayerStore extends BaseStore {
 		audio.addEventListener("play", () => {
 			this.#isPlaying = true;
 			this.emit("player_store:play_state_changed", { isPlaying: true });
-			this.#setupMediaSessionControls(); // iOS: handlers must be set after audio starts			this.#broadcastChannel?.postMessage({ type: "PLAYING" });
+			this.#setupMediaSessionControls(); // iOS: handlers must be set after audio starts
+			this.#broadcastChannel?.postMessage({ type: "PLAYING" });
 			this.#startHeartbeat();
 			this.#updatePlaybackState();
 			this.#updatePositionState();
@@ -354,7 +355,8 @@ class PlayerStore extends BaseStore {
 		this.#broadcastChannel.onmessage = (event) => {
 			if (event.data?.type === "PLAYING" && this.#isPlaying) {
 				this.#remotePause = true;
-				this.pause();
+				this.#wasPlayingBeforeOffline = false;
+				this.#audio.pause();
 			}
 		};
 	}
