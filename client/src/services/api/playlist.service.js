@@ -24,6 +24,14 @@ class PlaylistService extends BaseService {
 		return this.delete(ENDPOINTS.PLAYLIST.BY_ID(encodeURIComponent(uuid)));
 	}
 
+	update(uuid, { name, description, visibility } = {}) {
+		return this.patch(ENDPOINTS.PLAYLIST.BY_ID(encodeURIComponent(uuid)), {
+			name,
+			description,
+			visibility,
+		});
+	}
+
 	toggleSave(uuid) {
 		return this.patch(
 			`${ENDPOINTS.PLAYLIST.BY_ID(encodeURIComponent(uuid))}/save`,

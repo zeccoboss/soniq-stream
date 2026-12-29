@@ -8,6 +8,8 @@ import { sharePlaylist } from "@zecco/helpers/share.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { toPlayerTrack } from "@zecco/pages/Library/library.helpers.js";
 import { toggleTrackLiked } from "@zecco/helpers/track-like.js";
+import { router } from "@zecco/routes/router.js";
+import { showPlaylistEditModal } from "@zecco/components/PlaylistEditModal/PlaylistEditModal.js";
 
 export const playlistEvents = (root, { playlist, setPlaylist }) => {
 	// ── Save / unsave (hidden entirely for the owner — see template) ──
@@ -98,6 +100,34 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 			visibility: playlist.visibility,
 		});
 	root.querySelector("[data-playlist-share]")?.addEventListener("click", share);
+	root.querySelector("[data-playlist-edit]")?.addEventListener("click", () => {
+		showPlaylistEditModal({
+			playlist,
+			onSave: async ({ name, description, visibility }) => {
+				const response = await playlistService.update(playlist.uuid, {
+					name,
+					description,
+					visibility,
+				});
+				if (response?.success === false) {
+					throw new Error(response.message || "Couldn't update this playlist.");
+				}
+				const updated = response?.data ?? {};
+				setPlaylist({
+					name: updated.name ?? name,
+					description: updated.description ?? description,
+					visibility: updated.visibility ?? visibility,
+				});
+			},
+			onDelete: async () => {
+				const response = await playlistService.deletePlaylist(playlist.uuid);
+				if (response?.success === false) {
+					throw new Error(response.message || "Couldn't delete this playlist.");
+				}
+				router.navigate("/library");
+			},
+		});
+	});
 	root.querySelector("[data-playlist-more]")?.addEventListener("click", (event) => {
 		showOptionsMenu(event.currentTarget, {
 			title: playlist.name,

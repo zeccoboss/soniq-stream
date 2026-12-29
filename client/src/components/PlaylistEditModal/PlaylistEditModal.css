@@ -1,0 +1,53 @@
+.playlist-edit-modal .modal-body {
+	width: 100%;
+}
+
+.playlist-edit-modal .playlist-modal-field + .playlist-modal-field {
+	margin-top: 10px;
+}
+
+.playlist-edit-delete-btn {
+	padding: 10px 16px;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	border: 1px solid var(--error);
+	color: var(--error);
+	font-family: var(--font-body);
+	font-size: 0.65rem;
+	cursor: pointer;
+}
+
+.playlist-edit-delete-btn:hover {
+	background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+
+.playlist-edit-delete-confirm {
+	width: 100%;
+	margin-top: 14px;
+	padding: 12px;
+	box-sizing: border-box;
+	border: 1px solid var(--glass-border);
+	border-radius: var(--radius-sm);
+	background: var(--glass);
+}
+
+.playlist-edit-delete-confirm[hidden] {
+	display: none;
+}
+
+.playlist-edit-delete-confirm p {
+	margin: 0 0 10px;
+	color: var(--text-2);
+	font-size: 0.65rem;
+}
+
+.playlist-edit-delete-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.playlist-edit-modal button:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
