@@ -51,6 +51,13 @@ class MeService extends BaseService {
 		return this.patch(ENDPOINTS.ME.PLAYER, state, { signal });
 	}
 
+	savePlayerStateOnExit(state) {
+		return this.patch(ENDPOINTS.ME.PLAYER, state, {
+			adapter: "fetch",
+			fetchOptions: { keepalive: true },
+		});
+	}
+
 	/** @param {"avatar"|"banner"} type @param {File} file */
 	updateImage(type, file, signal = null) {
 		const formData = new FormData();
