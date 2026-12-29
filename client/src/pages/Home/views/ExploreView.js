@@ -1,5 +1,6 @@
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import { coverImg, initials, sectionHead } from "./home-parts.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 
 /**
  * ExploreView — Explore tab content
@@ -45,9 +46,9 @@ const genreGrid = (genres = []) => {
 				${genres
 					.map(
 						(g) => `
-					<button class="home-genre-card ${g.colorClass ?? ""}" data-genre="${g.name}">
-						<i class="bi ${g.icon ?? "bi-music-note"} home-genre-icon"></i>
-						<span class="home-genre-label">${g.name}</span>
+					<button class="home-genre-card ${escapeHTML(g.colorClass ?? "")}" data-genre="${escapeHTML(g.name)}">
+						<i class="bi ${escapeHTML(g.icon ?? "bi-music-note")} home-genre-icon"></i>
+						<span class="home-genre-label">${escapeHTML(g.name)}</span>
 					</button>`,
 					)
 					.join("")}
@@ -64,16 +65,17 @@ const trendingArtistsSection = (artists = []) => {
 			<div class="home-artist-scroll">
 				${artists
 					.map((a) => {
+						const uploadsCount = Number(a.uploadsCount ?? 0);
 						return `
-					<div class="home-artist-card" data-username="${a.username ?? ""}" data-uuid="${a.uuid ?? ""}">
+					<div class="home-artist-card" data-username="${escapeHTML(a.username ?? "")}" data-uuid="${escapeHTML(a.uuid ?? "")}">
 						<div class="home-artist-avatar">
-							<img src="${a.avatar || "/src/assets/images/default-profile.png"}"
-								alt="${a.username}" class="home-artist-img" loading="lazy"
+							<img src="${escapeHTML(a.avatar || "/src/assets/images/default-profile.png")}"
+								alt="${escapeHTML(a.username)}" class="home-artist-img" loading="lazy"
 								onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
-							<div class="home-artist-fallback">${initials(a.username)}</div>
+							<div class="home-artist-fallback">${escapeHTML(initials(a.username))}</div>
 						</div>
-						<span class="home-artist-name">${a.username}</span>
-						<span class="home-artist-meta">${a.uploadsCount ?? 0} track${(a.uploadsCount ?? 0) !== 1 ? "s" : ""}</span>
+						<span class="home-artist-name">${escapeHTML(a.username)}</span>
+						<span class="home-artist-meta">${escapeHTML(uploadsCount)} track${uploadsCount !== 1 ? "s" : ""}</span>
 					</div>`;
 					})
 					.join("")}
@@ -91,16 +93,16 @@ const trendingTracksSection = (tracks = []) => {
 				${tracks
 					.map(
 						(t) => `
-					<div class="home-track-card" data-uuid="${t.uuid ?? ""}">
+					<div class="home-track-card" data-uuid="${escapeHTML(t.uuid ?? "")}">
 						<div class="home-track-card-cover">
 							${coverImg(t.cover, t.title)}
-							<button class="home-card-play" aria-label="Play ${t.title}">
+							<button class="home-card-play" aria-label="Play ${escapeHTML(t.title)}">
 								<i class="bi bi-play-fill"></i>
 							</button>
 						</div>
-						<span class="home-card-title">${t.title}</span>
-						<span class="home-card-artist">${t.artist}</span>
-						${t.plays != null ? `<span class="home-card-plays"><i class="bi bi-play"></i> ${Number(t.plays).toLocaleString()}</span>` : ""}
+						<span class="home-card-title">${escapeHTML(t.title)}</span>
+						<span class="home-card-artist">${escapeHTML(t.artist)}</span>
+						${t.plays != null ? `<span class="home-card-plays"><i class="bi bi-play"></i> ${escapeHTML(Number(t.plays).toLocaleString())}</span>` : ""}
 					</div>`,
 					)
 					.join("")}
@@ -118,15 +120,15 @@ const newThisWeekSection = (tracks = []) => {
 				${tracks
 					.map(
 						(t) => `
-					<div class="home-track-card" data-uuid="${t.uuid ?? ""}">
+					<div class="home-track-card" data-uuid="${escapeHTML(t.uuid ?? "")}">
 						<div class="home-track-card-cover">
 							${coverImg(t.cover, t.title)}
-							<button class="home-card-play" aria-label="Play ${t.title}">
+							<button class="home-card-play" aria-label="Play ${escapeHTML(t.title)}">
 								<i class="bi bi-play-fill"></i>
 							</button>
 						</div>
-						<span class="home-card-title">${t.title}</span>
-						<span class="home-card-artist">${t.artist}</span>
+						<span class="home-card-title">${escapeHTML(t.title)}</span>
+						<span class="home-card-artist">${escapeHTML(t.artist)}</span>
 					</div>`,
 					)
 					.join("")}

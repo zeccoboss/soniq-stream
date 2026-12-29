@@ -1,5 +1,6 @@
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import { sectionHead, trackCard, trackPager } from "./home-parts.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 
 /**
  * DiscoverView — Discover tab content
@@ -40,7 +41,7 @@ const genreChips = (genres = [], activeGenre = "all") => `
 			.map(
 				(g) => `
 			<button class="home-chip ${activeGenre === g.name ? "active" : ""}"
-				data-genre="${g.name}">${g.name}</button>
+				data-genre="${escapeHTML(g.name)}">${escapeHTML(g.name)}</button>
 		`,
 			)
 			.join("")}
@@ -53,9 +54,9 @@ const genreCardRow = (genres = []) => `
 		${genres
 			.map(
 				(g) => `
-			<button class="home-genre-card ${g.colorClass ?? ""}" data-genre="${g.name}">
-				<i class="bi ${g.icon ?? "bi-music-note"} home-genre-icon"></i>
-				<span class="home-genre-label">${g.name}</span>
+			<button class="home-genre-card ${escapeHTML(g.colorClass ?? "")}" data-genre="${escapeHTML(g.name)}">
+				<i class="bi ${escapeHTML(g.icon ?? "bi-music-note")} home-genre-icon"></i>
+				<span class="home-genre-label">${escapeHTML(g.name)}</span>
 			</button>
 		`,
 			)
@@ -65,7 +66,7 @@ const genreCardRow = (genres = []) => `
 
 // ── New upload section ──────────────────────────────────────
 const sectionEmptyState = (genre) =>
-	`<p class="home-genre-section-empty">No ${genre} tracks yet</p>`;
+	`<p class="home-genre-section-empty">No ${escapeHTML(genre)} tracks yet</p>`;
 
 const newUploadsSection = (tracks = [], activeGenre = "all") => {
 	if (!tracks.length && activeGenre === "all") return "";
