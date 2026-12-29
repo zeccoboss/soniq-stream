@@ -742,11 +742,12 @@ class PlayerStore extends BaseStore {
 		const state = { ...this.#snapshot(), isPlaying: false };
 		this.storageSet("play_state", state);
 
-		if (this.#isAuthenticated()) {
-			const blob = new Blob([JSON.stringify(state)], {
-				type: "application/json",
-			});
-			navigator.sendBeacon("/api/v1/me/player", blob);
+		if (
+			this.#isAuthenticated() &&
+			state.trackUuid &&
+			(this.#isPlaying || this.#syncTimerId)
+		) {
+			meService.savePlayerStateOnExit(state).catch(() => {});
 		}
 	}
 
