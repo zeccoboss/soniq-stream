@@ -125,7 +125,7 @@ export const passwordEvents = (
 				cooldownSeconds = 60;
 				updateCountdown();
 				toast({
-					message: "Email resent! Check your inbox.",
+					message: "If that account exists, a new link is on the way.",
 					type: "success",
 				});
 			} catch (err) {
