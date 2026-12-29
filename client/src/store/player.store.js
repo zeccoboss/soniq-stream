@@ -618,6 +618,8 @@ class PlayerStore extends BaseStore {
 				}
 			}
 			if (!track?.uuid) return;
+			// The user's choice wins over restore.
+			if (this.#currentTrack) return;
 
 			try {
 				const savedQueue = this.storageGet("play_queue");
