@@ -274,7 +274,7 @@ export const SettingsMobile = async ({
 				return skeletonState();
 		}
 	};
-	const stage = buildNode(`<div class="settings-mob-stage"></div>`);
+	const stage = buildView(`<div class="settings-mob-stage"></div>`);
 	const currentView = getStateView(state);
 	currentView.classList.add(
 		"settings-mob-panel",
