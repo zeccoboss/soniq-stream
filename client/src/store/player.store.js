@@ -5,6 +5,7 @@ import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
 import { SleepTimer } from "./player/sleep-timer.js";
+import { removeByUuid, shuffleWithPivot, buildQueue, insertAfterCurrent } from "./player/queue-utils.js";
 import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 
 // Every track entering the player gets a ready-to-use coverUrl,
@@ -809,62 +810,13 @@ class PlayerStore extends BaseStore {
 		this.#queuePersistTimerId = setTimeout(save, SYNC_DEBOUNCE_MS);
 	}
 
-	#removeByUuid(list, uuid) {
-		const i = list.findIndex((t) => t.uuid === uuid);
-		if (i !== -1) list.splice(i, 1);
-		return i;
-	}
-
-	// Put `track` directly after the playing song, in both queues.
-	// Works whether the track is new or already somewhere in the queue.
-	#insertAfterCurrent(track) {
-		const curUuid = this.#currentTrack.uuid;
-
-		// live queue
-		const removedAt = this.#removeByUuid(this.#queue, track.uuid);
-		if (removedAt !== -1 && removedAt < this.#queueIndex) {
-			this.#queueIndex--; // finger stays on the same song
-		}
-		this.#queue.splice(this.#queueIndex + 1, 0, track);
-
-		// un-shuffled queue, so turning shuffle off doesn't lose/misplace it
-		this.#removeByUuid(this.#originalQueue, track.uuid);
-		const oCur = this.#originalQueue.findIndex((t) => t.uuid === curUuid);
-		this.#originalQueue.splice(
-			oCur === -1 ? this.#originalQueue.length : oCur + 1,
-			0,
-			track,
-		);
-	}
-
-	#shuffleWithPivot(list, pivotUuid) {
-		const pivot = pivotUuid ? list.find((t) => t.uuid === pivotUuid) : null;
-		const rest = list.filter((t) => t !== pivot);
-		for (let i = rest.length - 1; i > 0; i--) {
-			const j = Math.floor(Math.random() * (i + 1));
-			[rest[i], rest[j]] = [rest[j], rest[i]];
-		}
-		return pivot ? [pivot, ...rest] : rest;
-	}
-
 	// Replace the whole queue (load* only). Respects the shuffle toggle so
 	// the flag never lies about the actual order.
 	#setQueue(tracks, startIndex) {
-		const valid = tracks.filter((t) => t?.uuid);
-		const unique = [...new Map(valid.map((t) => [t.uuid, t])).values()];
-		const startUuid = tracks[startIndex]?.uuid;
-		let start = unique.findIndex((t) => t.uuid === startUuid);
-		if (start === -1) start = 0;
-
-		this.#originalQueue = [...unique];
-
-		if (this.#isShuffle) {
-			this.#queue = this.#shuffleWithPivot(unique, unique[start]?.uuid);
-			this.#queueIndex = 0;
-		} else {
-			this.#queue = [...unique];
-			this.#queueIndex = start;
-		}
+		const built = buildQueue(tracks, startIndex, this.#isShuffle);
+		this.#queue = built.queue;
+		this.#originalQueue = built.originalQueue;
+		this.#queueIndex = built.queueIndex;
 	}
 
 	/** @returns {"started"|"next"|"current"} */
@@ -878,7 +830,7 @@ class PlayerStore extends BaseStore {
 		}
 		if (track.uuid === this.#currentTrack.uuid) return "current";
 
-		this.#insertAfterCurrent(track);
+		this.#queueIndex = insertAfterCurrent({ queue: this.#queue, originalQueue: this.#originalQueue, queueIndex: this.#queueIndex, currentUuid: this.#currentTrack.uuid }, track);
 		this.#emitQueueChanged();
 		return "next";
 	}
@@ -897,7 +849,7 @@ class PlayerStore extends BaseStore {
 
 		// Already queued (ahead OR already played) -> bring it up next
 		if (this.#queue.some((t) => t.uuid === track.uuid)) {
-			this.#insertAfterCurrent(track);
+			this.#queueIndex = insertAfterCurrent({ queue: this.#queue, originalQueue: this.#originalQueue, queueIndex: this.#queueIndex, currentUuid: this.#currentTrack.uuid }, track);
 			this.#emitQueueChanged();
 			return "moved";
 		}
@@ -1285,7 +1237,7 @@ class PlayerStore extends BaseStore {
 
 		if (this.#isShuffle) {
 			// current song stays first, everything else gets shuffled
-			this.#queue = this.#shuffleWithPivot(this.#originalQueue, curUuid);
+			this.#queue = shuffleWithPivot(this.#originalQueue, curUuid);
 			this.#queueIndex = 0;
 		} else {
 			this.#queue = [...this.#originalQueue];
