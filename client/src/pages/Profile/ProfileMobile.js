@@ -4,6 +4,7 @@ import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Profile.styles.css";
 import { renderPlaylistCards } from "@zecco/components/PlaylistCard/PlaylistCard";
 import { renderTrackCards } from "@zecco/components/TrackCard/TrackCard";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 
 /**
  * ProfileMobile — Mobile profile view component
@@ -34,8 +35,11 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 		isFollowingViewer = false,
 		restricted = false,
 		tracks = [],
+		likedTracks = [],
 		playlists = [],
 	} = data;
+	const bannerUrl = user.banner?.url;
+	const avatarUrl = user.avatar?.url ?? defaultAvatar;
 
 	// ── State factories ──────────────────────────────────────
 	const header = () =>
@@ -142,7 +146,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 					<div class="profile-mob-cover" id="profile-mob-cover">
 						<div class="profile-cover-glow"></div>
 						<img
-							src="${data?.user?.banner?.url}"
+							${bannerUrl ? `src="${escapeHtml(bannerUrl)}"` : 'style="display:none"'}
 							alt="Profile cover"
 							class="profile-cover-img"
 							id="profile-mob-cover-img"
@@ -165,14 +169,14 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 						<div class="profile-identity-top">
 							<div class="profile-avatar-wrap">
 								<img
-									src="${data?.user?.avatar?.url ?? defaultAvatar}"
-									alt="Profile avatar"
+									src="${escapeHtml(avatarUrl)}"
+									alt="${escapeHtml(user.displayName ?? user.username ?? "Profile avatar")}"
 									class="profile-avatar-img profile-avatar-img--mob"
 									id="profile-mob-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 								/>
 								<div class="profile-avatar-fallback profile-avatar-fallback--mob" id="profile-mob-avatar-fallback">
-									${(user.username ?? "—").slice(0, 2).toUpperCase()}
+									${escapeHtml((user.username ?? "—").slice(0, 2).toUpperCase())}
 								</div>
 								${
 									isOwner
@@ -201,10 +205,10 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 						</div>
 
 						<h1 class="profile-name profile-name--mob" id="profile-mob-name">
-							${user.displayName ?? user.username ?? "—"}
+							${escapeHtml(user.displayName ?? user.username ?? "—")}
 						</h1>
 						<p class="profile-uid" id="profile-mob-uid">
-							@${user.username ?? "—"}
+							@${escapeHtml(user.username ?? "—")}
 						</p>
 
 						${!restricted && [user.followingCount, user.followersCount, user.uploadsCount].some((n) => n != null) ? `<div class="profile-mob-stats" id="profile-mob-stats">
@@ -233,7 +237,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 						${
 							!restricted && user.bio
 								? `
-							<p class="profile-bio" id="profile-mob-bio">${user.bio}</p>
+							<p class="profile-bio" id="profile-mob-bio">${escapeHtml(user.bio)}</p>
 						`
 								: ""
 						}
@@ -302,6 +306,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 										: ""
 								}
 							</div>
+							${isOwner && playlists.length ? `<div class="profile-playlist-actions"><button class="profile-btn-accent" id="profile-mob-new-playlist-btn" type="button"><i class="bi bi-plus-lg"></i> New playlist</button></div>` : ""}
 							<div class="profile-playlist-grid" id="profile-playlist-grid">
 								${renderPlaylistCards(playlists)}
 							</div>
@@ -312,7 +317,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 							isOwner
 								? `
 							<div class="profile-mob-panel" id="profile-mob-panel-liked" data-panel="liked">
-								<div class="profile-panel-empty" id="profile-mob-liked-empty">
+								<div class="profile-panel-empty ${likedTracks.length ? "hidden" : ""}" id="profile-mob-liked-empty">
 									<i class="bi bi-heart profile-panel-empty-icon"></i>
 									<p class="profile-panel-empty-title">No liked songs yet</p>
 									<p class="profile-panel-empty-sub">Songs you like will appear here</p>
@@ -321,7 +326,7 @@ export const ProfileMobile = async ({ state, ctx, data = {} }) => {
 									</a>
 								</div>
 								<div class="profile-track-list" id="profile-mob-liked-list">
-									<!-- injected by profile.events.js -->
+									${renderTrackCards(likedTracks)}
 								</div>
 							</div>
 						`

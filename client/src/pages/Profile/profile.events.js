@@ -20,8 +20,14 @@ export const profileEvents = (
 
 	wirePlaylistCardClicks(root);
 	wireTrackCardClicks(root, {
-		tracks: data.tracks ?? [],
+		tracks: root.__uploadTracks,
 		source: "Uploads",
+		containerSelector: "#profile-upload-list",
+	});
+	wireTrackCardClicks(root, {
+		tracks: root.__likedTracks,
+		source: "Liked Songs",
+		containerSelector: "#profile-liked-list, #profile-mob-liked-list",
 	});
 
 	// ── Tab Switching Helper ──
@@ -234,7 +240,7 @@ export const profileEvents = (
 
 		// 5. Create Playlist (Empty State action)
 		const createPlaylistBtn = e.target.closest(
-			"#profile-create-playlist-btn, #profile-mob-create-playlist-btn",
+			"#profile-create-playlist-btn, #profile-mob-create-playlist-btn, #profile-new-playlist-btn, #profile-mob-new-playlist-btn",
 		);
 		if (createPlaylistBtn) {
 			showPlaylistModal({
@@ -247,8 +253,9 @@ export const profileEvents = (
 					logger.debug("Playlist created:", res);
 					const newPlaylist = res?.data;
 					if (newPlaylist) {
+						const currentPlaylists = (root.__profileData ?? data).playlists ?? [];
 						await setData({
-							playlists: [newPlaylist, ...(data.playlists ?? [])],
+							playlists: [newPlaylist, ...currentPlaylists],
 						});
 					}
 					toast({ message: `"${name}" created`, type: "success" });

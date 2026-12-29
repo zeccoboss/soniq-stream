@@ -4,6 +4,7 @@ import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import "./Profile.styles.css";
 import { renderPlaylistCards } from "@zecco/components/PlaylistCard/PlaylistCard";
 import { renderTrackCards } from "@zecco/components/TrackCard/TrackCard";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 
 /**
  * ProfileDesktop — Desktop profile view component
@@ -33,8 +34,11 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 		restricted = false,
 		isViewMode = false,
 		tracks = [],
+		likedTracks = [],
 		playlists = [],
 	} = data;
+	const bannerUrl = user.banner?.url;
+	const avatarUrl = user.avatar?.url ?? defaultAvatar;
 
 	console.log(data);
 
@@ -138,7 +142,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 					<div class="profile-cover" id="profile-cover">
 						<div class="profile-cover-glow"></div>
 						<img
-							src="${data?.user?.banner?.url}"
+							${bannerUrl ? `src="${escapeHtml(bannerUrl)}"` : 'style="display:none"'}
 							alt="Profile cover"
 							class="profile-cover-img"
 							id="profile-cover-img"
@@ -161,14 +165,14 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 						<div class="profile-identity-top">
 							<div class="profile-avatar-wrap">
 								<img
-									src="${data?.user?.avatar?.url ?? defaultAvatar}"
-									alt="Profile avatar"
+									src="${escapeHtml(avatarUrl)}"
+									alt="${escapeHtml(user.displayName ?? user.username ?? "Profile avatar")}"
 									class="profile-avatar-img"
 									id="profile-avatar-img"
 									onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"
 								/>
 								<div class="profile-avatar-fallback" id="profile-avatar-fallback">
-									${(user.username ?? "—").slice(0, 2).toUpperCase()}
+									${escapeHtml((user.username ?? "—").slice(0, 2).toUpperCase())}
 								</div>
 								${
 									isOwner
@@ -197,10 +201,10 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 						</div>
 
 						<h1 class="profile-name" id="profile-name">
-							${user.displayName ?? user.username ?? "—"}
+							${escapeHtml(user.displayName ?? user.username ?? "—")}
 						</h1>
 						<p class="profile-uid" id="profile-uid">
-							@${user.username ?? "—"}
+							@${escapeHtml(user.username ?? "—")}
 						</p>
 
 						${!restricted && [user.followingCount, user.followersCount, user.uploadsCount].some((n) => n != null) ? `<div class="profile-stats" id="profile-stats">
@@ -229,7 +233,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 						${
 							!restricted && user.bio
 								? `
-							<p class="profile-bio" id="profile-bio">${user.bio}</p>
+							<p class="profile-bio" id="profile-bio">${escapeHtml(user.bio)}</p>
 						`
 								: ""
 						}
@@ -298,6 +302,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 										: ""
 								}
 							</div>
+							${isOwner && playlists.length ? `<div class="profile-playlist-actions"><button class="profile-btn-accent" id="profile-new-playlist-btn" type="button"><i class="bi bi-plus-lg"></i> New playlist</button></div>` : ""}
 							<div class="profile-playlist-grid" id="profile-playlist-grid">
 								${renderPlaylistCards(playlists)}
 							</div>
@@ -308,7 +313,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 							isOwner
 								? `
 							<div class="profile-panel" id="profile-panel-liked" data-panel="liked">
-								<div class="profile-panel-empty" id="profile-liked-empty">
+								<div class="profile-panel-empty ${likedTracks.length ? "hidden" : ""}" id="profile-liked-empty">
 									<i class="bi bi-heart profile-panel-empty-icon"></i>
 									<p class="profile-panel-empty-title">No liked songs yet</p>
 									<p class="profile-panel-empty-sub">Songs you like will appear here</p>
@@ -317,7 +322,7 @@ export const ProfileDesktop = async ({ state, ctx, data = {} }) => {
 									</a>
 								</div>
 								<div class="profile-track-list" id="profile-liked-list">
-									<!-- injected by profile.events.js -->
+									${renderTrackCards(likedTracks)}
 								</div>
 							</div>
 						`

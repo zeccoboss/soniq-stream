@@ -1,4 +1,5 @@
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import "./PlaylistCard.styles.css";
 
 const getImageUrl = (image) => {
@@ -27,21 +28,21 @@ const getPlaylistCoverUrl = (playlist) =>
  *   leave false for a user's own playlists (Profile).
  */
 export const buildPlaylistCardHTML = (playlist, { showOwner = false } = {}) => `
-	<div class="playlist-card" data-playlist-card-uuid="${playlist.uuid}">
+	<div class="playlist-card" data-playlist-card-uuid="${escapeHtml(playlist.uuid)}">
 		<div class="playlist-card-cover">
 			${
 				getPlaylistCoverUrl(playlist)
-					? `<img src="${getPlaylistCoverUrl(playlist)}" alt="" onerror="this.style.display='none'" />`
+					? `<img src="${escapeHtml(getPlaylistCoverUrl(playlist))}" alt="" onerror="this.style.display='none'" />`
 					: ""
 			}
 			<i class="bi bi-music-note-list playlist-card-fallback-icon"></i>
 			<div class="playlist-card-play-overlay"><i class="bi bi-play-fill"></i></div>
 		</div>
-		<p class="playlist-card-name">${playlist.name}</p>
+		<p class="playlist-card-name">${escapeHtml(playlist.name)}</p>
 		<p class="playlist-card-meta">
 			${
 				showOwner && playlist.user
-					? `By ${playlist.user.username}`
+					? `By ${escapeHtml(playlist.user.username)}`
 					: `${playlist.trackCount ?? playlist.trackIds?.length ?? 0} tracks`
 			}
 		</p>

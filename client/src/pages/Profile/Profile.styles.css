@@ -559,6 +559,14 @@
 	grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
 	gap: 10px;
 }
+.profile-playlist-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 10px;
+}
+.profile-playlist-actions .profile-btn-accent {
+	padding: 7px 14px;
+}
 
 /* ── Track list — shared ── */
 .profile-track-list {

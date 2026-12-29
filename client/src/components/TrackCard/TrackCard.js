@@ -3,6 +3,7 @@ import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { isTrackLiked, toggleTrackLiked, paintTrackLike } from "@zecco/helpers/track-like.js";
+import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import "./TrackCard.styles.css";
 
 /**
@@ -13,10 +14,10 @@ import "./TrackCard.styles.css";
  *   cover.storage.baseUrl, user.uuid, isLiked if the API provides it)
  */
 export const buildTrackCardHTML = (track) => `
-	<div class="music_card" data-track-card-uuid="${track.uuid}">
+	<div class="music_card" data-track-card-uuid="${escapeHtml(track.uuid)}">
 		<div class="card_img_container">
 			<img
-				src="${track?.cover?.url ?? "/src/assets/images/track-cover.png"}"
+				src="${escapeHtml(track?.cover?.url ?? "/src/assets/images/track-cover.png")}"
 				class="card_img"
 				alt=""
 				width="50"
@@ -30,8 +31,8 @@ export const buildTrackCardHTML = (track) => `
 		</div>
 
 		<div class="card_music_details">
-			<h4 class="card_artist_name" data-track-artist>${track?.artist ?? "Unknown artist"}</h4>
-			<p class="card_music_title">${track?.title ?? "Unknown title"}</p>
+			<h4 class="card_artist_name" data-track-artist>${escapeHtml(track?.artist ?? "Unknown artist")}</h4>
+			<p class="card_music_title">${escapeHtml(track?.title ?? "Unknown title")}</p>
 		</div>
 
 		<div class="music_card_control">
@@ -60,11 +61,12 @@ export const renderTrackCards = (tracks = []) =>
  */
 export const wireTrackCardClicks = (
 	root,
-	{ tracks = [], source = null } = {},
+	{ tracks = [], source = null, containerSelector = null } = {},
 ) => {
 	root.addEventListener("click", async (e) => {
 		const card = e.target.closest("[data-track-card-uuid]");
 		if (!card) return;
+		if (containerSelector && !card.closest(containerSelector)) return;
 		const uuid = card.dataset.trackCardUuid;
 		const track = tracks.find((t) => t.uuid === uuid);
 		if (!track) return;

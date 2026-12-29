@@ -4,6 +4,8 @@ import { ProfileMobile } from "./ProfileMobile.js";
 import { profileEvents } from "@zecco/pages/Profile/profile.events.js";
 import { store } from "@zecco/store/index.js";
 import { profileService } from "@zecco/services/api/profile.service.js";
+import { libraryService } from "@zecco/services/api/library.service.js";
+import { toPlayerTrack } from "@zecco/pages/Library/library.helpers.js";
 
 /**
  * ProfilePage — Profile orchestrator
@@ -40,7 +42,13 @@ export const ProfilePage = async (ctx) => {
 		user: {},
 		isOwner: false,
 		tracks: [],
+		likedTracks: [],
 		playlists: [],
+	};
+	root.__uploadTracks = [];
+	root.__likedTracks = [];
+	const syncTracks = (target, tracks = []) => {
+		target.splice(0, target.length, ...tracks);
 	};
 
 	const isMobile = mobileScreen.matches;
@@ -49,6 +57,8 @@ export const ProfilePage = async (ctx) => {
 	// ── Render ───────────────────────────────────────────────
 	const render = async () => {
 		if (!isMounted) return;
+		syncTracks(root.__uploadTracks, data.tracks ?? []);
+		syncTracks(root.__likedTracks, data.likedTracks ?? []);
 		root.__profileData = data;
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
@@ -138,6 +148,39 @@ export const ProfilePage = async (ctx) => {
 
 			state = "content";
 			await render();
+			if (data.isOwner) {
+				const signal = controller.signal;
+				void (async () => {
+					try {
+						const likedResponse = await libraryService.getSection(
+							"liked",
+							{ page: 1, limit: 50 },
+							signal,
+						);
+						if (!isMounted || signal.aborted) return;
+						const items = likedResponse?.data?.items ?? likedResponse?.items ?? [];
+						const likedTracks = items.map((item) => {
+							const playerTrack = toPlayerTrack(item);
+							return {
+								...playerTrack,
+								cover: {
+									...(item.cover && typeof item.cover === "object" ? item.cover : {}),
+									url: playerTrack.coverUrl,
+								},
+								artist:
+									item.artist ??
+									item.user?.displayName ??
+									item.user?.username ??
+									"Unknown artist",
+							};
+						});
+						await setData({ likedTracks });
+					} catch {
+						if (!isMounted || signal.aborted) return;
+						await setData({ likedTracks: [] });
+					}
+				})();
+			}
 		} catch (err) {
 			if (err?.name !== "AbortError" && isMounted) {
 				console.error("[ProfilePage] Load error:", err);
