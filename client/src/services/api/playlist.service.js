@@ -24,6 +24,12 @@ class PlaylistService extends BaseService {
 		return this.delete(ENDPOINTS.PLAYLIST.BY_ID(encodeURIComponent(uuid)));
 	}
 
+	toggleSave(uuid) {
+		return this.patch(
+			`${ENDPOINTS.PLAYLIST.BY_ID(encodeURIComponent(uuid))}/save`,
+		);
+	}
+
 	getPicker(trackUuid, signal) {
 		return this.get(ENDPOINTS.PLAYLIST.PICKER, {
 			params: { track: trackUuid },
