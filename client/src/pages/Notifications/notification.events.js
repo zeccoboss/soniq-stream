@@ -70,10 +70,10 @@ export const notificationEvents = (
 			if (link?.type === "route") router.navigate(link.to);
 			if (link?.type === "play-track") {
 				try {
+					store.player.ensureAudioContext();
 					const response = await trackService.getTrackByUuid(link.uuid);
 					const track = response?.data ?? response;
 					if (!track || track.isPrivate || track.isDeleted || track.status === "deleted" || track.status === "private") throw { status: 404 };
-					store.player.ensureAudioContext();
 					store.player.loadQueue([toPlayerTrack(track)], 0, "Notifications");
 				} catch (err) {
 					if (err?.status === 404 || err?.response?.status === 404) toast({ message: "This track is no longer available", type: "error" });
