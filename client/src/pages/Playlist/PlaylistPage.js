@@ -78,7 +78,9 @@ export const PlaylistPage = async (ctx) => {
 	const fetchPlaylist = async () => {
 		state = "skeleton";
 		await render();
-		await new Promise((resolve) => requestAnimationFrame(resolve));
+		await new Promise((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(resolve)),
+		);
 		if (!isMounted) return;
 
 		const identifier = ctx?.query?.identifier;
