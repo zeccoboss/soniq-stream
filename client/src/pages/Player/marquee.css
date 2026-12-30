@@ -15,6 +15,11 @@
 	display: inline-block;
 	will-change: transform;
 }
+.marquee.is-overflowing .marquee-inner::after {
+	content: attr(data-text);
+	/* Keep this gap in sync with LOOP_GAP_PX in marquee.js. */
+	padding-left: 40px;
+}
 /* an ellipsis would fight the scrolling text */
 .marquee.is-overflowing {
 	text-overflow: clip;

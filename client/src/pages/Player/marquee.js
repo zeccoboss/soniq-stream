@@ -3,7 +3,7 @@ import "./marquee.css";
 /**
  * Marquee — long text scrolls instead of wrapping.
  *
- * Behaviour: rest → glide to the end → rest → glide back → repeat.
+ * Behaviour: rest → glide right to left in a seamless loop; it never returns.
  * Text that fits stays completely still. It re-measures when the text
  * changes or the element is resized (window resize, sidebar toggle, queue
  * docking) and respects prefers-reduced-motion (ellipsis instead).
@@ -21,8 +21,8 @@ import "./marquee.css";
  */
 
 const SPEED_PX_PER_S = 45; // how fast the text glides
-const HOLD_MS = 1800; // pause at each end
-const END_GAP_PX = 12; // breathing room after the last letter
+const HOLD_MS = 1800; // pause before each leftward glide
+const LOOP_GAP_PX = 40; // keep in sync with marquee.css's ::after padding
 
 export const createMarquee = (
 	el,
@@ -54,8 +54,10 @@ export const createMarquee = (
 		// runs this again as soon as it gets a real width.
 		if (!available) return;
 
-		const overflow = Math.ceil(inner.scrollWidth - available);
+		const textWidth = inner.scrollWidth;
+		const overflow = Math.ceil(textWidth - available);
 		if (overflow <= 1) return; // fits: stay still
+		inner.dataset.text = inner.textContent;
 
 		if (reduceMotion.matches) {
 			el.classList.add("is-truncated");
@@ -64,18 +66,16 @@ export const createMarquee = (
 
 		el.classList.add("is-overflowing");
 
-		const distance = overflow + END_GAP_PX;
+		const distance = textWidth + LOOP_GAP_PX;
 		const glideMs = (distance / speed) * 1000;
-		const total = hold * 2 + glideMs * 2;
+		const total = hold + glideMs;
 		const end = `translateX(${-distance}px)`;
 
 		animation = inner.animate(
 			[
 				{ transform: "translateX(0)", offset: 0 },
 				{ transform: "translateX(0)", offset: hold / total },
-				{ transform: end, offset: (hold + glideMs) / total },
-				{ transform: end, offset: (hold * 2 + glideMs) / total },
-				{ transform: "translateX(0)", offset: 1 },
+				{ transform: end, offset: 1 },
 			],
 			{ duration: total, iterations: Infinity, easing: "linear" },
 		);
