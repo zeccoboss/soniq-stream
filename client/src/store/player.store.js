@@ -8,6 +8,7 @@ import { SleepTimer } from "./player/sleep-timer.js";
 import { removeByUuid, shuffleWithPivot, buildQueue, insertAfterCurrent } from "./player/queue-utils.js";
 import { MediaSessionController } from "./player/media-session.js";
 import { StreamCache, getTrackStreamUrl } from "./player/stream-cache.js";
+import { serializeQueue, deserializeQueue } from "./player/queue-persistence.js";
 import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 
 // Every track entering the player gets a ready-to-use coverUrl,
@@ -502,39 +503,17 @@ class PlayerStore extends BaseStore {
 			if (this.#currentTrack) return;
 
 			try {
-				const savedQueue = this.storageGet("play_queue");
-				if (
-					savedQueue?.v === 1 &&
-					Array.isArray(savedQueue.queue) &&
-					savedQueue.queue.length <= 300 &&
-					savedQueue.queue.some(
-						(savedTrack) => savedTrack?.uuid === track.uuid,
-					)
-				) {
-					this.#queue = savedQueue.queue.filter(
-						(savedTrack) => savedTrack?.uuid,
-					);
-					const original = Array.isArray(savedQueue.original)
-						? savedQueue.original.map((uuid) =>
-								this.#queue.find(
-									(savedTrack) => savedTrack.uuid === uuid,
-								),
-							)
-						: [];
-					this.#originalQueue =
-						Array.isArray(savedQueue.original) && original.every(Boolean)
-							? original
-							: [...this.#queue];
-					this.#queueIndex = this.#queue.findIndex(
-						(savedTrack) => savedTrack.uuid === track.uuid,
-					);
-					this.#queueSource = savedQueue.source
-						? { label: savedQueue.source }
-						: null;
-					this.#isShuffle = !!savedQueue.shuffle;
-					if (["none", "one", "all"].includes(savedQueue.repeat)) {
-						this.#repeatMode = savedQueue.repeat;
-					}
+				const restored = deserializeQueue(
+					this.storageGet("play_queue"),
+					track.uuid,
+				);
+				if (restored) {
+					this.#queue = restored.queue;
+					this.#originalQueue = restored.originalQueue;
+					this.#queueIndex = restored.queueIndex;
+					this.#queueSource = restored.queueSource;
+					this.#isShuffle = restored.isShuffle;
+					if (restored.repeatMode) this.#repeatMode = restored.repeatMode;
 					this.#emitQueueChanged();
 				}
 			} catch (error) {
@@ -655,33 +634,19 @@ class PlayerStore extends BaseStore {
 		const save = () => {
 			this.#queuePersistTimerId = null;
 			try {
-				if (!this.#queue.length) {
-					this.storageRemove("play_queue");
-					return;
-				}
-				const max = 300;
-				const start = Math.max(
-					0,
-					Math.min(
-						this.#queueIndex - Math.floor(max / 2),
-						this.#queue.length - max,
-					),
-				);
-				const queue = this.#queue.slice(start, start + max).map((track) => {
-					const slim = { ...track };
-					delete slim.media;
-					delete slim.storage;
-					return slim;
-				});
-				this.storageSet("play_queue", {
-					v: 1,
-					queue,
-					original: this.#originalQueue.map((track) => track.uuid),
-					index: this.#queueIndex - start,
-					source: this.#queueSource?.label ?? null,
+				const data = serializeQueue({
+					queue: this.#queue,
+					originalQueue: this.#originalQueue,
+					queueIndex: this.#queueIndex,
+					source: this.#queueSource,
 					shuffle: this.#isShuffle,
 					repeat: this.#repeatMode,
 				});
+				if (!data) {
+					this.storageRemove("play_queue");
+					return;
+				}
+				this.storageSet("play_queue", data);
 			} catch (error) {
 				console.warn("[PlayerStore] Could not save queue:", error?.message);
 			}
