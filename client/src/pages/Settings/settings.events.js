@@ -363,9 +363,11 @@ export const settingsEvents = (
 		}
 
 		// 3. Mobile Layout Sliding Transitions
-		const mobileRow = e.target.closest(".settings-mob-row");
+		const mobileRow = e.target.closest(
+			".settings-mob-row, #settings-mob-profile-card",
+		);
 		if (mobileRow) {
-			const panel = mobileRow.dataset.panel;
+			const panel = mobileRow.dataset.panel || "profile";
 			if (panel) {
 				closeMobileSettingsSearch();
 				showMobPanel(
