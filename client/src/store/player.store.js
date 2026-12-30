@@ -6,6 +6,7 @@ import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
 import { SleepTimer } from "./player/sleep-timer.js";
 import { removeByUuid, shuffleWithPivot, buildQueue, insertAfterCurrent } from "./player/queue-utils.js";
+import { MediaSessionController } from "./player/media-session.js";
 import { toCoverUrl } from "@zecco/pages/Library/library.helpers.js";
 
 // Every track entering the player gets a ready-to-use coverUrl,
@@ -124,6 +125,7 @@ class PlayerStore extends BaseStore {
 
 	// ── Sleep timer ───────────────────────────────────────────
 	#sleep = new SleepTimer({ onFire: () => this.pause(), emit: (event, payload) => this.emit(event, payload) });
+	#mediaSession = new MediaSessionController({ getTrack: () => this.#currentTrack, isPlaying: () => this.#isPlaying, getDuration: () => this.duration, getProgress: () => this.progress, getPlaybackRate: () => this.#audio?.playbackRate || 1, wake: () => { try { this.ensureAudioContext(); } catch { /* ignore */ } }, play: () => this.play(), pause: () => this.pause(), prev: () => this.prevTrack(), next: () => this.nextTrack(), seekTo: (s) => this.seekTo(s) });
 
 	// ── DB sync ───────────────────────────────────────────────
 	#syncTimerId = null;
@@ -410,101 +412,19 @@ class PlayerStore extends BaseStore {
 	// ── Media Session (SMTC) ──────────────────────────────────
 
 	#setupMediaSessionControls() {
-		if (!("mediaSession" in navigator)) return;
-
-		// ensureAudioContext can throw when the screen is locked; never let it
-		// stop the actual skip.
-		const wake = () => {
-			try {
-				this.ensureAudioContext();
-			} catch {
-				/* ignore */
-			}
-		};
-
-		const handlers = {
-			play: () => {
-				wake();
-				this.play();
-			},
-			pause: () => this.pause(),
-			previoustrack: () => {
-				wake();
-				this.prevTrack();
-			},
-			nexttrack: () => {
-				wake();
-				this.nextTrack();
-			},
-			seekto: (details) => {
-				if (details.seekTime != null) this.seekTo(details.seekTime);
-			},
-			// On iOS, registering seek handlers REPLACES the prev/next buttons with
-			// +/-10s buttons, so make sure they stay unset.
-			seekbackward: null,
-			seekforward: null,
-		};
-
-		for (const [action, handler] of Object.entries(handlers)) {
-			try {
-				navigator.mediaSession.setActionHandler(action, handler);
-			} catch {
-				/* action not supported on this browser */
-			}
-		}
-
-		this.#updatePlaybackState();
+		this.#mediaSession.setupControls();
 	}
 
 	#updatePlaybackState() {
-		if (!("mediaSession" in navigator)) return;
-		navigator.mediaSession.playbackState = !this.#currentTrack
-			? "none"
-			: this.#isPlaying
-				? "playing"
-				: "paused";
+		this.#mediaSession.updatePlaybackState();
 	}
 
 	#updatePositionState() {
-		if (!("mediaSession" in navigator)) return;
-		if (!navigator.mediaSession.setPositionState) return;
-
-		const duration = this.duration;
-		// setPositionState throws on NaN / 0 / Infinity durations
-		if (!Number.isFinite(duration) || duration <= 0) return;
-
-		try {
-			navigator.mediaSession.setPositionState({
-				duration,
-				playbackRate: this.#audio.playbackRate || 1,
-				position: Math.min(Math.max(0, this.progress), duration),
-			});
-		} catch {
-			/* ignore bad state */
-		}
+		this.#mediaSession.updatePositionState();
 	}
 
 	#updateMediaSessionMetadata(track) {
-		if (!("mediaSession" in navigator)) return;
-
-		if (!track) {
-			navigator.mediaSession.metadata = null;
-			return;
-		}
-
-		const cover = track.coverUrl ?? track.cover;
-
-		navigator.mediaSession.metadata = new MediaMetadata({
-			title: track.title || "Unknown Title",
-			artist: track.artist || "Unknown Artist",
-			artwork: cover
-				? [
-						{ src: cover, sizes: "96x96" },
-						{ src: cover, sizes: "256x256" },
-						{ src: cover, sizes: "512x512" },
-					]
-				: [],
-		});
+		this.#mediaSession.setMetadata(track);
 	}
 
 	// ═══════════════════════════════════════════════════════════
