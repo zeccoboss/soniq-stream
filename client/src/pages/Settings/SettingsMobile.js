@@ -2,6 +2,7 @@ import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
+import { SETTINGS_READY } from "@zecco/config/settings.config.js";
 import "./Settings.styles.css";
 
 /**
@@ -137,16 +138,16 @@ export const SettingsMobile = async ({
 							<span class="settings-mob-row-label">Notifications</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
 						</button>
-						<button class="settings-mob-row" data-panel="track" data-keywords="audio sound quality playback autoplay" id="settings-mob-nav-track">
+						${SETTINGS_READY.audio ? `<button class="settings-mob-row" data-panel="track" data-keywords="audio sound quality playback autoplay" id="settings-mob-nav-track">
 							<span class="settings-mob-row-icon si-green"><i class="bi bi-volume-up-fill"></i></span>
 							<span class="settings-mob-row-label">Audio</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
-						</button>
-						<button class="settings-mob-row" data-panel="language" data-keywords="language region country" id="settings-mob-nav-language">
+						</button>` : ""}
+						${SETTINGS_READY.language ? `<button class="settings-mob-row" data-panel="language" data-keywords="language region country" id="settings-mob-nav-language">
 							<span class="settings-mob-row-icon si-orange"><i class="bi bi-globe"></i></span>
 							<span class="settings-mob-row-label">Language & Region</span>
 							<i class="bi bi-chevron-right settings-mob-chevron"></i>
-						</button>
+						</button>` : ""}
 					</div>
 
 					<!-- ── Session group ── -->

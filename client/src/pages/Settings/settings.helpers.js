@@ -1,6 +1,7 @@
 /** biome-ignore-all lint/suspicious/useIterableCallbackReturn: <Stop the error> */
 
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+import { SETTINGS_READY } from "@zecco/config/settings.config.js";
 
 export const filterSettingsPanels = (panel) => {
 	const navItems = document.querySelectorAll(".settings-nav-item");
@@ -9,6 +10,8 @@ export const filterSettingsPanels = (panel) => {
 	if (!navItems.length || !panels.length) {
 		return;
 	}
+
+	if (!document.querySelector(`.settings-nav-item[data-panel="${panel}"]`) || !document.getElementById(`settings-panel-${panel}`)) return;
 
 	// Reset states
 	navItems.forEach((item) => item.classList.remove("active-settings-nav"));
@@ -53,9 +56,8 @@ export const showMobPanel = (panelId, settingsData, userData) => {
 
 	// Inject specific panel HTML based on panelId
 	const panelContent = renderPanel(panelId, settingsData, userData);
-	if (panelContent) {
-		detailBody.innerHTML = panelContent;
-	}
+	if (!panelContent) return;
+	detailBody.innerHTML = panelContent;
 
 	// Swap visibility with a polished slide transition
 	root?.classList.add("is-detail-open");
@@ -155,7 +157,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 						</select>
 					</div>
 				</div>
-				<div class="settings-item">
+				${SETTINGS_READY.listeningActivity ? `<div class="settings-item">
 					<div class="settings-item-left">
 						<div class="settings-item-icon si-purple"><i class="bi bi-activity"></i></div>
 						<div class="settings-item-text">
@@ -164,7 +166,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 						</div>
 					</div>
 					<div class="settings-toggle ${settingsData?.privacy?.showListeningActivity ? "on" : ""}" id="settings-toggle-activity" role="switch" aria-checked="${settingsData?.privacy?.showListeningActivity ? "true" : "false"}" tabindex="0"></div>
-				</div>
+				</div>` : ""}
 				<div class="settings-item">
 					<div class="settings-item-left">
 						<div class="settings-item-icon si-green"><i class="bi bi-people"></i></div>
@@ -175,7 +177,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 					</div>
 					<div class="settings-toggle ${settingsData?.privacy?.showFollowers ? "on" : ""}" id="settings-toggle-followers" role="switch" aria-checked="${settingsData?.privacy?.showFollowers ? "true" : "false"}" tabindex="0"></div>
 				</div>
-				<div class="settings-item">
+				${SETTINGS_READY.likedTracks ? `<div class="settings-item">
 					<div class="settings-item-left">
 						<div class="settings-item-icon si-orange"><i class="bi bi-heart"></i></div>
 						<div class="settings-item-text">
@@ -184,7 +186,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 						</div>
 					</div>
 					<div class="settings-toggle ${settingsData?.privacy?.showLikes ? "on" : ""}" id="settings-toggle-likes" role="switch" aria-checked="${settingsData?.privacy?.showLikes ? "true" : "false"}" tabindex="0"></div>
-				</div>
+				</div>` : ""}
 			</div>
 		`,
 		appearance: `
@@ -235,7 +237,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 				</div>
 			</div>
 		`,
-		track: `
+		...(SETTINGS_READY.audio ? { track: `
 			<div class="settings-group-label">Streaming quality</div>
 			<div class="settings-select-wrap" style="margin-bottom: 16px">
 				<select class="settings-select" id="settings-track-quality">
@@ -261,8 +263,8 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 				</div>
 				<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}" tabindex="0"></div>
 			</div>
-		`,
-		language: `
+		` } : {}),
+		...(SETTINGS_READY.language ? { language: `
 			<div class="settings-group-label">Language</div>
 			<div class="settings-select-wrap" style="margin-bottom:16px">
 				<select class="settings-select" id="settings-language">
@@ -294,7 +296,7 @@ export const renderPanel = (panelId, settingsData = {}, userData = {}) => {
 					)}
 				</select>
 			</div>
-		`,
+		` } : {}),
 		logout: `
 			<div style="text-align: center; padding: 20px;">
 				<p>You are about to end your session on this device.</p>
