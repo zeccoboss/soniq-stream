@@ -5,6 +5,7 @@ import { SearchMobile } from "./SearchMobile.js";
 import { searchService } from "@zecco/services/api/search.service.js";
 import { store } from "@zecco/store/index.js";
 import defaultCover from "@zecco/assets/images/track-cover.png";
+import defaultAvatar from "@zecco/assets/images/default-profile.png";
 import { formatTrackDuration } from "@zecco/utils/format-track-duration.js";
 import {
 	toCoverUrl,
@@ -21,6 +22,11 @@ import { isTrackLiked, toggleTrackLiked } from "@zecco/helpers/track-like.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { viewNavigate } from "@zecco/utils/view-navigate";
+
+const avatarUrl = (avatar) => {
+	const url = toCoverUrl(avatar);
+	return url === defaultCover ? defaultAvatar : url;
+};
 
 export const SearchPage = async (ctx) => {
 	const root = document.createElement("section");
@@ -156,7 +162,7 @@ export const SearchPage = async (ctx) => {
 					(artist) => `
 					<a class="srch-artist-chip" href="/profile?identifier=${encodeURIComponent(artist.uuid ?? "")}">
 						<div class="srch-artist-avatar">
-							<img src="${escapeHtml(toCoverUrl(artist.avatar))}" alt="" onerror="this.style.visibility='hidden'" />
+							<img src="${escapeHtml(avatarUrl(artist.avatar))}" alt="" onerror="this.onerror=null;this.src='${defaultAvatar}'" />
 						</div>
 						<span class="srch-artist-name">${escapeHtml(artist.displayName || artist.username || "Artist")}</span>
 					</a>`,
@@ -193,13 +199,11 @@ export const SearchPage = async (ctx) => {
 			if (topImg) {
 				topImg.src =
 					top.type === "Artist"
-						? top.avatar
-							? toCoverUrl(top.avatar)
-							: defaultCover
+						? avatarUrl(top.avatar)
 						: toCoverUrl(top.cover);
 				topImg.onerror = () => {
 					topImg.onerror = null;
-					topImg.src = defaultCover;
+					topImg.src = top.type === "Artist" ? defaultAvatar : defaultCover;
 				};
 			}
 		}
