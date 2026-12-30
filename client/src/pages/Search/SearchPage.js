@@ -20,6 +20,7 @@ import {
 import { isTrackLiked, toggleTrackLiked } from "@zecco/helpers/track-like.js";
 import { showOptionsMenu } from "@zecco/components/OptionsMenu/OptionsMenu.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
+import { viewNavigate } from "@zecco/utils/view-navigate";
 
 export const SearchPage = async (ctx) => {
 	const root = document.createElement("section");
@@ -122,6 +123,12 @@ export const SearchPage = async (ctx) => {
 		const topImg = root.querySelector(
 			isMobile ? "#srch-mob-top-cover-img" : "#srch-top-cover-img",
 		);
+		const topCard = root.querySelector(
+			isMobile ? "#srch-mob-top-card" : "#srch-top-card",
+		);
+		const topPlay = root.querySelector(
+			isMobile ? "#srch-mob-top-play" : "#srch-top-play",
+		);
 		const tracksSection = root.querySelector(
 			isMobile ? "#srch-mob-tracks-section" : "#srch-tracks-section",
 		);
@@ -134,7 +141,7 @@ export const SearchPage = async (ctx) => {
 			trackList.innerHTML = tracks
 				.map(
 					(track, index) => `
-			<div class="srch-track-row" data-search-track="${escapeHtml(track.uuid ?? "")}" data-search-index="${index}">
+			<div class="srch-track-row" tabindex="0" data-search-track="${escapeHtml(track.uuid ?? "")}" data-search-index="${index}">
 					<img class="srch-track-cover" src="${escapeHtml(toCoverUrl(track.cover))}" alt="" onerror="this.onerror=null;this.src='${defaultCover}'" />
 				<div class="srch-track-info"><p class="srch-track-title">${escapeHtml(track.title || track.name || "Untitled track")}</p><p class="srch-track-artist">${escapeHtml(track.artist || "Unknown artist")}</p></div>
 				<span class="srch-track-duration">${formatTrackDuration(track.duration)}</span>
@@ -156,6 +163,18 @@ export const SearchPage = async (ctx) => {
 				)
 				.join("");
 		if (top) {
+			const isArtist = top.type === "Artist";
+			if (topPlay) topPlay.hidden = isArtist;
+			if (topCard) {
+				let chevron = topCard.querySelector(".srch-top-chevron");
+				if (!chevron) {
+					chevron = document.createElement("i");
+					chevron.className = "bi bi-chevron-right srch-top-chevron";
+					chevron.setAttribute("aria-hidden", "true");
+					topCard.append(chevron);
+				}
+				chevron.hidden = !isArtist;
+			}
 			if (topTitle)
 				topTitle.textContent =
 					top.title ||
@@ -164,7 +183,12 @@ export const SearchPage = async (ctx) => {
 					top.fullname ||
 					top.username ||
 					"Search result";
-			if (topSub) topSub.textContent = top.artist || top.username || "";
+			if (topSub)
+				topSub.textContent = isArtist
+					? top.username
+						? `@${top.username}`
+						: ""
+					: top.artist || top.username || "";
 			if (topType) topType.textContent = top.type || "Track";
 			if (topImg) {
 				topImg.src =
@@ -303,10 +327,12 @@ export const SearchPage = async (ctx) => {
 				`Search: ${data.query.trim()}`,
 			);
 		}
-		if (event.target.closest("#srch-top-play, #srch-mob-top-play")) {
+		const topCard = event.target.closest(".srch-top-card, .srch-mob-top-card");
+		const topPlay = event.target.closest("#srch-top-play, #srch-mob-top-play");
+		if (topPlay || (topCard && !topCard.classList.contains("srch-sk-card"))) {
 			const top = data.results?.topResult;
 			if (top?.type === "Artist" && top.uuid) {
-				location.href = `/profile?identifier=${encodeURIComponent(top.uuid)}`;
+				viewNavigate("/profile", { identifier: top.uuid });
 				return;
 			}
 			if (top?.uuid && data.results?.tracks?.length) {
