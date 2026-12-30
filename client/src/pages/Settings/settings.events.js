@@ -14,6 +14,7 @@ import {
 import { getField } from "./settings.fields.js";
 import { buildPatch, deepMerge } from "@zecco/utils/object-path.js";
 import { saveSetting, saveTheme } from "@zecco/services/settings-sync.js";
+import { getPasswordStrength } from "../Password/password.validator.js";
 
 export const settingsEvents = (
 	root,
@@ -469,6 +470,37 @@ export const settingsEvents = (
 	});
 
 	root.addEventListener("input", (e) => {
+		if (e.target.matches("#settings-pwd-new")) {
+			const meter = e.target.closest(".settings-field")?.querySelector(".settings-pwd-strength");
+			if (meter) {
+				const password = e.target.value;
+				const score = getPasswordStrength(password);
+				const level = !password
+					? "empty"
+					: score <= 1
+						? "weak"
+						: score === 2
+							? "fair"
+							: score === 3
+								? "good"
+								: "strong";
+				const labelText = !password
+					? "Enter a password"
+					: score <= 1
+						? "Weak"
+						: score === 2
+							? "Fair"
+							: score === 3
+								? "Good"
+								: "Strong";
+				meter.dataset.level = level;
+				meter.querySelectorAll(".settings-pwd-bar").forEach((bar, index) => {
+					bar.classList.toggle("is-active", index < score);
+				});
+				const label = meter.querySelector(".settings-pwd-label");
+				if (label) label.textContent = labelText;
+			}
+		}
 		if (e.target.closest("#settings-profile-form") && ["username", "firstName", "lastName", "bio"].includes(e.target.name)) {
 			const form = e.target.form;
 			const error = form.querySelector(`[data-error-for="${e.target.name}"]`);
