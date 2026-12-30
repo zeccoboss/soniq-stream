@@ -5,6 +5,7 @@ import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
 import { SleepTimer } from "./player/sleep-timer.js";
+import { AudioGraph } from "./player/audio-graph.js";
 import { PlaySync, SYNC_DEBOUNCE_MS } from "./player/play-sync.js";
 import { removeByUuid, shuffleWithPivot, buildQueue, insertAfterCurrent } from "./player/queue-utils.js";
 import { MediaSessionController } from "./player/media-session.js";
@@ -59,13 +60,7 @@ class PlayerStore extends BaseStore {
 
 	// ── HTML Audio element ────────────────────────────────────
 	#audio = new Audio();
-
-	// ── Web Audio nodes ───────────────────────────────────────
-	#audioCtx = null;
-	#sourceNode = null;
-	#gainNode = null;
-	#analyserNode = null;
-	#graphFailed = false;
+	#audioGraph = new AudioGraph(this.#audio);
 
 	// ── Load / abort bookkeeping ──────────────────────────────
 	#sessionId = 0;
@@ -256,60 +251,11 @@ class PlayerStore extends BaseStore {
 	// ═══════════════════════════════════════════════════════════
 
 	ensureAudioContext() {
-		if (!this.#audioCtx && !this.#graphFailed) {
-			let ctx = null;
-			try {
-				const AudioContextClass =
-					window.AudioContext || window.webkitAudioContext;
-				ctx = new AudioContextClass();
-
-				const source = ctx.createMediaElementSource(this.#audio);
-				const gain = ctx.createGain();
-				const analyser = ctx.createAnalyser();
-
-				source.connect(analyser);
-				analyser.connect(gain);
-				gain.connect(ctx.destination);
-
-				this.#audioCtx = ctx;
-				this.#sourceNode = source;
-				this.#gainNode = gain;
-				this.#analyserNode = analyser;
-
-				// Once the graph owns the sound, volume lives on the gain
-				// node only. If both the element and the gain are turned
-				// down, volume gets applied twice (0.5 becomes 0.25), and
-				// iOS ignores audio.volume anyway.
-				this.#gainNode.gain.value = this.#volume;
-				this.#audio.volume = 1;
-			} catch (err) {
-				// The element then plays natively, just without analyser/gain.
-				console.warn("[PlayerStore] Web Audio setup failed:", err);
-				this.#graphFailed = true;
-				ctx?.close?.().catch(() => {});
-			}
-		}
-
-		// Browsers suspend the context (hidden tab, iOS interruptions).
-		// Never await this: on iOS the promise can stay pending until a
-		// gesture, and awaiting it would freeze play().
-		if (this.#audioCtx && this.#audioCtx.state !== "running") {
-			this.#audioCtx.resume().catch(() => {});
-		}
+		this.#audioGraph.ensure(this.#volume);
 	}
 
 	#applyVolume() {
-		if (this.#gainNode && this.#audioCtx) {
-			this.#audio.volume = 1;
-			// short ramp instead of a hard jump, avoids clicks
-			this.#gainNode.gain.setTargetAtTime(
-				this.#volume,
-				this.#audioCtx.currentTime,
-				0.015,
-			);
-		} else {
-			this.#audio.volume = this.#volume;
-		}
+		this.#audioGraph.applyVolume(this.#volume);
 	}
 
 	// ═══════════════════════════════════════════════════════════
@@ -421,7 +367,7 @@ class PlayerStore extends BaseStore {
 		return this.#volume;
 	}
 	get analyserNode() {
-		return this.#analyserNode;
+		return this.#audioGraph.analyser;
 	}
 	get isLoading() {
 		return this.#isLoading;
