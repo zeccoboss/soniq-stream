@@ -101,7 +101,7 @@ const popularRightNowSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec" id="home-popular-now">
-			${sectionHead("Popular Right Now", "home-see-all-popular", "See all", "Trending on SoniqStream")}
+			${sectionHead("Popular Right Now", "", "See all", "Trending on SoniqStream")}
 			${trackPager(tracks, { id: "home-popular-pager" })}
 		</section>`;
 };

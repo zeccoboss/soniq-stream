@@ -210,12 +210,12 @@ export const homeEvents = (
 	// ── 4. Explore filter chips — show/hide sections ──────────
 	const exploreFilters = root.querySelector("#home-explore-filters");
 	if (exploreFilters) {
-		exploreFilters.addEventListener("click", (e) => {
+		exploreFilters.addEventListener("click", async (e) => {
 			const chip = e.target.closest(".home-filter-chip");
 			if (!chip) return;
 
 			const filter = chip.dataset.filter ?? "all";
-			setData({ activeFilter: filter });
+			await setData({ activeFilter: filter });
 
 			// Scroll to the matching section if not "all"
 			if (filter !== "all") {
@@ -334,19 +334,12 @@ export const homeEvents = (
 
 	// ── 7. "See all" buttons → search with query ─────────────
 	const seeAllMap = {
-		"home-see-all-uploads": "/search?filter=new",
-		"home-see-all-trending": "/search?filter=trending",
-		"home-see-all-top": "/search?filter=top",
 		"home-see-all-genres": "/search?filter=genres",
-		"home-see-all-recent": "/library?tab=recent",
-		"home-see-all-liked": "/library?tab=liked",
-		"home-see-all-popular": "/search?filter=popular",
+		"home-see-all-recent": "/library?section=recent",
+		"home-see-all-liked": "/library?section=liked",
 		"home-see-all-genre-recs": `/search?q=${encodeURIComponent(data.topGenre ?? "")}&filter=genres`,
 		// Explore tab
 		"home-explore-see-all-genres": "/search?filter=genres",
-		"home-explore-see-all-artists": "/search?filter=artists",
-		"home-explore-see-all-trending": "/search?filter=trending",
-		"home-explore-see-all-new": "/search?filter=new",
 	};
 
 	Object.entries(seeAllMap).forEach(([id, path]) => {
