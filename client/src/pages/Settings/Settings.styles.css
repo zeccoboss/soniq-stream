@@ -472,6 +472,26 @@
 .settings-pwd-label.strong {
 	color: var(--success);
 }
+.settings-pwd-strength[data-level="weak"] .settings-pwd-bar.is-active {
+	background: var(--error);
+}
+.settings-pwd-strength[data-level="fair"] .settings-pwd-bar.is-active {
+	background: var(--warning);
+}
+.settings-pwd-strength[data-level="good"] .settings-pwd-bar.is-active,
+.settings-pwd-strength[data-level="strong"] .settings-pwd-bar.is-active {
+	background: var(--success);
+}
+.settings-pwd-strength[data-level="weak"] .settings-pwd-label {
+	color: var(--error);
+}
+.settings-pwd-strength[data-level="fair"] .settings-pwd-label {
+	color: var(--warning);
+}
+.settings-pwd-strength[data-level="good"] .settings-pwd-label,
+.settings-pwd-strength[data-level="strong"] .settings-pwd-label {
+	color: var(--success);
+}
 
 /* Shared buttons */
 .settings-btn-accent {
