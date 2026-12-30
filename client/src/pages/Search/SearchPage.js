@@ -6,7 +6,6 @@ import { searchService } from "@zecco/services/api/search.service.js";
 import { store } from "@zecco/store/index.js";
 import defaultCover from "@zecco/assets/images/track-cover.png";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
-import { formatTrackDuration } from "@zecco/utils/format-track-duration.js";
 import {
 	toCoverUrl,
 	escapeHtml,
@@ -150,7 +149,6 @@ export const SearchPage = async (ctx) => {
 			<div class="srch-track-row" tabindex="0" data-search-track="${escapeHtml(track.uuid ?? "")}" data-search-index="${index}">
 					<img class="srch-track-cover" src="${escapeHtml(toCoverUrl(track.cover))}" alt="" onerror="this.onerror=null;this.src='${defaultCover}'" />
 				<div class="srch-track-info"><p class="srch-track-title">${escapeHtml(track.title || track.name || "Untitled track")}</p><p class="srch-track-artist">${escapeHtml(track.artist || "Unknown artist")}</p></div>
-				<span class="srch-track-duration">${formatTrackDuration(track.duration)}</span>
 				<button class="srch-track-like" data-track-like type="button" aria-label="${isTrackLiked(track) ? "Unlike track" : "Like track"}" aria-pressed="${isTrackLiked(track)}"><i class="bi bi-heart${isTrackLiked(track) ? "-fill" : ""}"></i></button>
 				<button class="srch-track-more" data-track-options type="button" aria-label="Track options"><i class="bi bi-three-dots"></i></button>
 			</div>`,
