@@ -109,6 +109,10 @@ export const uploadEvents = (
 		if (e.target.closest("#upload-retry-btn, #upload-mob-retry-btn")) {
 			startUpload();
 		}
+		if (e.target.closest("#upload-edit-btn, #upload-mob-edit-btn")) {
+			uploadManager.reset();
+			setState(getFileData().file ? "form" : "dropzone");
+		}
 
 		// Upload Another Track (Success Screen Reset to Dropzone)
 		if (e.target.closest("#upload-another-btn, #upload-mob-another-btn")) {

@@ -272,6 +272,7 @@ export const UploadMobile = async ({ state, ctx, data = {} }) => {
 					<i class="bi bi-arrow-clockwise"></i>
 					${data.isOffline ? "Waiting for connection..." : "Try again"}
 				</button>
+				<button class="upload-btn-secondary" id="upload-mob-edit-btn" type="button">Back to details</button>
 			</section>
 		`);
 

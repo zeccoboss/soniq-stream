@@ -12,6 +12,13 @@ import {
 	writeToSessionStorage,
 } from "@zecco/services/storage/session-storage.js";
 
+let uploadDraft = null;
+
+store.auth.on("auth_store:auth_changed", (user) => {
+	if (!user?.uuid || (uploadDraft && uploadDraft.ownerUuid !== user.uuid))
+		uploadDraft = null;
+});
+
 export const UploadPage = async (ctx) => {
 	const root = document.createElement("section");
 	root.className = "upload-page";
@@ -19,6 +26,8 @@ export const UploadPage = async (ctx) => {
 	let state = "skeleton";
 	let isMounted = true;
 	let unsubscribe = () => {};
+	const ownerUuid = store?.auth?.user?.uuid ?? null;
+	if (!ownerUuid || uploadDraft?.ownerUuid !== ownerUuid) uploadDraft = null;
 
 	// Data Persistence
 	let fileData = (() => {
@@ -29,9 +38,15 @@ export const UploadPage = async (ctx) => {
 			return { visibility: "public" };
 		}
 	})();
+	if (uploadDraft) fileData = { ...fileData, ...uploadDraft.data };
 
 	const saveFileData = (updates) => {
 		fileData = { ...fileData, ...updates };
+		if (ownerUuid && store?.auth?.user?.uuid === ownerUuid) {
+			uploadDraft = { ownerUuid, data: { ...fileData } };
+		} else {
+			uploadDraft = null;
+		}
 		try {
 			const { file, cover, ...draft } = fileData;
 			writeToSessionStorage("upload_draft", draft);
@@ -40,6 +55,7 @@ export const UploadPage = async (ctx) => {
 
 	const clearFileData = () => {
 		fileData = {};
+		uploadDraft = null;
 		removeFromSessionStorage("upload_draft");
 	};
 
