@@ -35,7 +35,7 @@ const verifyJWT = async (req, res, next) => {
 	try {
 		// Using _id to match what was signed in handleLogin
 		const user = await UserModel.findById(decoded.UserInfo._id).select(
-			"isActive",
+			"isActive roles",
 		);
 
 		// Account was deleted while the person was still signed in.
@@ -56,8 +56,9 @@ const verifyJWT = async (req, res, next) => {
 		}
 
 		// Attach data to request for downstream middlewares
-		req.user = decoded.UserInfo;
-		req.roles = decoded.UserInfo.roles;
+		const roles = user.roles ?? [];
+		req.user = { ...decoded.UserInfo, roles };
+		req.roles = roles;
 
 		next();
 	} catch (dbError) {

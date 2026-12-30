@@ -286,10 +286,6 @@ const AdminPage = async (ctx) => {
 		}
 	};
 
-	// ── Boot ─────────────────────────────────────────────────
-	await loadData();
-
-	// ── Lifecycle ────────────────────────────────────────────
 	root.__onUnmount = () => {
 		isMounted = false;
 		controller?.abort();
@@ -299,6 +295,9 @@ const AdminPage = async (ctx) => {
 			root.__refreshTimer = null;
 		}
 	};
+
+	// ── Boot ─────────────────────────────────────────────────
+	loadData();
 
 	return root;
 };

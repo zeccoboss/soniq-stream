@@ -153,16 +153,15 @@ export const DashboardPage = async (ctx) => {
 		);
 	};
 
-	// ── Boot ─────────────────────────────────────────────────
-	subscribeToAuth();
-	await loadData();
-
-	// ── Lifecycle ────────────────────────────────────────────
 	root.__onUnmount = () => {
 		isMounted = false;
 		controller?.abort();
 		unsubscribeAuth?.();
 	};
+
+	// ── Boot ─────────────────────────────────────────────────
+	subscribeToAuth();
+	loadData();
 
 	return root;
 };

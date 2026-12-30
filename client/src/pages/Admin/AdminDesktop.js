@@ -364,9 +364,6 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 							${t.flagged ? `<span class="admin-flag-badge"><i class="bi bi-flag-fill"></i> Flagged</span>` : ""}
 							<span class="admin-user-date">${timeAgo(t.uploadedAt)}</span>
 							<div class="admin-row-actions">
-								<button class="admin-action-btn" data-action="play-track" data-uuid="${escapeHTML(t.uuid ?? "")}" title="Play">
-									<i class="bi bi-play"></i>
-								</button>
 								<button class="admin-action-btn admin-action-btn--red"
 									data-action="remove-track" data-uuid="${escapeHTML(t.uuid ?? "")}" title="Remove">
 									<i class="bi bi-trash"></i>
@@ -425,9 +422,6 @@ export const AdminDesktop = async ({ state, ctx, data = {} }) => {
 									</span>
 								</div>
 								<div class="admin-row-actions">
-									<button class="admin-action-btn" data-action="view-report" data-uuid="${escapeHTML(r.uuid ?? "")}" title="View">
-										<i class="bi bi-eye"></i>
-									</button>
 									<button class="admin-action-btn admin-action-btn--green"
 										data-action="dismiss-report" data-uuid="${escapeHTML(r.uuid ?? "")}" title="Dismiss">
 										<i class="bi bi-check-lg"></i>

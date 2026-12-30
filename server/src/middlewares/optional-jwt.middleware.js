@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { promisify } = require("util");
+const UserModel = require("../models/user.model");
 
 const verifyToken = promisify(jwt.verify);
 
@@ -31,8 +32,18 @@ const optionalJWT = async (req, res, next) => {
 		return next();
 	}
 
-	req.user = decoded.UserInfo;
-	req.roles = decoded.UserInfo.roles;
+	try {
+		const user = await UserModel.findById(decoded.UserInfo._id).select(
+			"isActive roles",
+		);
+		if (!user || !user.isActive) return next();
+
+		const roles = user.roles ?? [];
+		req.user = { ...decoded.UserInfo, roles };
+		req.roles = roles;
+	} catch (error) {
+		return next(error);
+	}
 	next();
 };
 

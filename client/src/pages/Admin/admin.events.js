@@ -141,11 +141,6 @@ export const adminEvents = (
 						]
 					: [
 							{
-								label: "Play",
-								icon: "bi-play",
-								onClick: () => handlers["play-track"](uuid),
-							},
-							{
 								label: "Remove",
 								icon: "bi-trash",
 								onClick: () => handlers["remove-track"](uuid),
@@ -206,13 +201,6 @@ export const adminEvents = (
 				action: () => adminService.deleteUser(userId),
 			});
 		},
-		"play-track": (trackId) => {
-			if (trackId)
-				toast({
-					message: "Track playback from Admin is not available yet.",
-					type: "info",
-				});
-		},
 		"remove-track": (trackId) => {
 			if (!trackId) return;
 			runConfirmedAction({
@@ -223,13 +211,6 @@ export const adminEvents = (
 				successMessage: "Track removed.",
 				action: () => adminService.deleteTrack(trackId),
 			});
-		},
-		"view-report": (reportId) => {
-			if (reportId)
-				toast({
-					message: "Report details are not available yet.",
-					type: "info",
-				});
 		},
 		"dismiss-report": (reportId) => {
 			if (!reportId) return;
