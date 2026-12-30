@@ -32,6 +32,7 @@ const buildPlaylistActions = (playlist, onPlaylistRemoved, queueSource) => [
 		label: "Play playlist",
 		icon: "bi-play-fill",
 		onClick: async () => {
+			store.player.ensureAudioContext();
 			try {
 				const response = await playlistService.getPlaylist(playlist.uuid);
 				const data = response?.data ?? response;
@@ -40,7 +41,6 @@ const buildPlaylistActions = (playlist, onPlaylistRemoved, queueSource) => [
 					toast({ message: "This playlist has no playable tracks", type: "info" });
 					return;
 				}
-				store.player.ensureAudioContext();
 				store.player.loadQueue(tracks.map(toPlayerTrack), 0, queueSource);
 			} catch {
 				toast({ message: "Couldn't play this playlist", type: "error" });

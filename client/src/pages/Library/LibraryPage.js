@@ -212,6 +212,7 @@ export const LibraryPage = async (ctx) => {
 
 	async function loadMore() {
 		if (!def || paging.loading || !paging.hasNext) return;
+		const requestedPage = Math.floor(items.length / PAGE_SIZE) + 1;
 		paging.loading = true;
 		syncLoadMore();
 
@@ -219,18 +220,20 @@ export const LibraryPage = async (ctx) => {
 			const res = await request((signal) =>
 				libraryService.getSection(
 					def.endpoint,
-					{ page: paging.page + 1, limit: PAGE_SIZE },
+					{ page: requestedPage, limit: PAGE_SIZE },
 					signal,
 				),
 			);
 			const page = res?.data ?? res ?? {};
-			const fresh = page.items ?? [];
+			const fresh = (page.items ?? []).filter(
+				(item) => !items.some((existing) => existing.uuid === item.uuid),
+			);
 			if (section === "liked") rememberLikedTracks(fresh);
 			const start = items.length;
 
 			items = [...items, ...fresh];
 			paging = {
-				page: paging.page + 1,
+				page: requestedPage,
 				hasNext: !!page.hasNextPage,
 				loading: false,
 			};
@@ -251,7 +254,7 @@ export const LibraryPage = async (ctx) => {
 
 	load();
 	const onLibraryInvalidate = () => {
-		if (isMounted && section === "uploads") load();
+		if (isMounted && section === "upload") load();
 	};
 	window.addEventListener("library:invalidate", onLibraryInvalidate);
 
