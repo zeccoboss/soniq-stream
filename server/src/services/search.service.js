@@ -26,6 +26,7 @@ const searchTracks = async (regex, q, byGenre) => {
 					{ artist: regex },
 					{ artists: regex },
 					{ album: regex },
+					{ genre: regex },
 				],
 			};
 

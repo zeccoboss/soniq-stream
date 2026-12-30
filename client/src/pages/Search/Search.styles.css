@@ -705,7 +705,7 @@
 .srch-genre-card {
 	border-radius: var(--radius-md);
 	padding: 10px 8px;
-	min-height: 64px;
+	min-height: 80px;
 	display: flex;
 	position: relative;
 	overflow: hidden;
@@ -736,7 +736,7 @@
 	right: 10px;
 	bottom: 8px;
 	z-index: 1;
-	font-size: 1.3rem;
+	font-size: 1.5rem;
 	color: white;
 	opacity: 0.85;
 }
@@ -746,11 +746,14 @@
 	left: 10px;
 	z-index: 1;
 	font-family: var(--font-head);
-	font-size: 0.78rem;
+	font-size: 0.85rem;
 	font-weight: 700;
 	color: white;
 	text-align: center;
 	letter-spacing: 0.2px;
+}
+.srch-genre-card .srch-genre-icon {
+	color: #fff;
 }
 
 /* Genre colour palette */
