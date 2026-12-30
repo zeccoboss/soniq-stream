@@ -72,7 +72,7 @@ const newUploadsSection = (tracks = [], activeGenre = "all") => {
 	if (!tracks.length && activeGenre === "all") return "";
 	return `
 		<section class="home-sec" id="home-new-upload">
-			${sectionHead("New upload", "home-see-all-upload", "See all", "Fresh from the community")}
+			${sectionHead("New upload", "", "See all", "Fresh from the community")}
 			${tracks.length ? trackPager(tracks, { id: "home-upload-pager" }) : sectionEmptyState(activeGenre)}
 		</section>
 	`;
@@ -83,7 +83,7 @@ const trendingSection = (tracks = [], activeGenre = "all") => {
 	if (!tracks.length && activeGenre === "all") return "";
 	return `
 		<section class="home-sec" id="home-trending">
-			${sectionHead("Trending Now", "home-see-all-trending", "See all", "Hot this week")}
+			${sectionHead("Trending Now", "", "See all", "Hot this week")}
 			${tracks.length ? `<div class="home-hscroll home-trending-rail" id="home-trending-scroll">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>` : sectionEmptyState(activeGenre)}
 		</section>
 	`;
@@ -94,7 +94,7 @@ const topTracksSection = (tracks = [], activeGenre = "all") => {
 	if (!tracks.length && activeGenre === "all") return "";
 	return `
 		<section class="home-sec" id="home-top-tracks">
-			${sectionHead("Top Tracks", "home-see-all-top", "See all", "Most liked")}
+			${sectionHead("Top Tracks", "", "See all", "Most liked")}
 			${tracks.length ? `<div class="home-hscroll home-top-rail" id="home-top-rail">${tracks.map((t) => trackCard(t, { compact: true })).join("")}</div>` : sectionEmptyState(activeGenre)}
 		</section>
 	`;

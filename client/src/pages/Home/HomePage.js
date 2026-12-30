@@ -75,8 +75,32 @@ export const HomePage = async (ctx) => {
 
 	const render = async () => {
 		if (!isMounted) return;
+		const previousView = root.firstElementChild;
+		const restoreScroll = !(
+			state === "content" &&
+			previousView?.querySelector('[data-content="skeleton"]')
+		);
+		const scrollTops = [
+			...root.querySelectorAll(".home-scroll, .home-mob-scroll"),
+		].map((container) => container.scrollTop);
+		const chipScrollLeft = ["home-genre-chips", "home-explore-filters"].map(
+			(id) => root.querySelector(`#${id}`)?.scrollLeft ?? null,
+		);
 		const view = await UI({ state, ctx, data });
 		root.replaceChildren(view);
+		if (restoreScroll) {
+			root
+				.querySelectorAll(".home-scroll, .home-mob-scroll")
+				.forEach((container, index) => {
+					if (scrollTops[index] !== undefined)
+						container.scrollTop = scrollTops[index];
+				});
+			["home-genre-chips", "home-explore-filters"].forEach((id, index) => {
+				const container = root.querySelector(`#${id}`);
+				if (container && chipScrollLeft[index] !== null)
+					container.scrollLeft = chipScrollLeft[index];
+			});
+		}
 		paintMobileUnreadBadge();
 		homeEvents(root, { state, setState, setData, ctx, data, refreshForYou });
 	};
@@ -192,18 +216,12 @@ export const HomePage = async (ctx) => {
 			];
 
 			const FEED_LIMIT = 10;
-			const skeletonDelayTimer = new Promise((resolve) =>
-				setTimeout(resolve, 1500),
-			);
-			const [, [exploreResult, discoverResult, forYouResult, unreadResult]] =
-				await Promise.all([
-					skeletonDelayTimer,
-					Promise.allSettled([
-						trackService.getExploreFeed({ limit: FEED_LIMIT }, signal),
-						trackService.getDiscoverFeed({ limit: FEED_LIMIT }, signal),
-						trackService.getForYouFeed(signal),
-						Promise.resolve({ count: notificationPoller.getCount() }),
-					]),
+			const [exploreResult, discoverResult, forYouResult, unreadResult] =
+				await Promise.allSettled([
+					trackService.getExploreFeed({ limit: FEED_LIMIT }, signal),
+					trackService.getDiscoverFeed({ limit: FEED_LIMIT }, signal),
+					trackService.getForYouFeed(signal),
+					Promise.resolve({ count: notificationPoller.getCount() }),
 				]);
 			if (unreadResult.status === "fulfilled") {
 				data.unreadCount = Number(unreadResult.value?.count) || 0;

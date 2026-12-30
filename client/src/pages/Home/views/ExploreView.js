@@ -61,7 +61,7 @@ const trendingArtistsSection = (artists = []) => {
 	if (!artists.length) return "";
 	return `
 		<section class="home-sec home-explore-sec" id="home-explore-artists" data-section="artists">
-			${sectionHead("Trending Artists", "home-explore-see-all-artists")}
+			${sectionHead("Trending Artists")}
 			<div class="home-artist-scroll">
 				${artists
 					.map((a) => {
@@ -88,7 +88,7 @@ const trendingTracksSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec home-explore-sec" id="home-explore-trending" data-section="trending">
-			${sectionHead("Trending", "home-explore-see-all-trending")}
+			${sectionHead("Trending")}
 			<div class="home-hscroll">
 				${tracks
 					.map(
@@ -115,7 +115,7 @@ const newThisWeekSection = (tracks = []) => {
 	if (!tracks.length) return "";
 	return `
 		<section class="home-sec home-explore-sec" id="home-explore-new" data-section="new">
-			${sectionHead("New This Week", "home-explore-see-all-new")}
+			${sectionHead("New This Week")}
 			<div class="home-hscroll">
 				${tracks
 					.map(
