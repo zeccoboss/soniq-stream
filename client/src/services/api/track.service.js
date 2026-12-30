@@ -16,6 +16,10 @@ class TrackService extends BaseService {
 	}
 
 	// ── Track Resource Methods ────────────────────────────────
+	getTracks(params) {
+		return this.get(ENDPOINTS.TRACKS.BASE, { params });
+	}
+
 	getTrending(params, signal) {
 		return this.get(ENDPOINTS.TRACKS.TRENDING, { params, signal });
 	}

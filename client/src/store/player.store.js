@@ -451,12 +451,14 @@ class PlayerStore extends BaseStore {
 			// The user's choice wins over restore.
 			if (this.#currentTrack) return;
 
+			let queueRestored = false;
 			try {
 				const restored = deserializeQueue(
 					this.storageGet("play_queue"),
 					track.uuid,
 				);
 				if (restored) {
+					queueRestored = true;
 					this.#queue = restored.queue;
 					this.#originalQueue = restored.originalQueue;
 					this.#queueIndex = restored.queueIndex;
@@ -472,6 +474,11 @@ class PlayerStore extends BaseStore {
 				);
 			}
 
+			if (!queueRestored) {
+				this.#setQueue([track], 0);
+				this.#emitQueueChanged();
+			}
+
 			const coverUrl = toCoverUrl(track.cover);
 
 			await this.prepare(
@@ -484,8 +491,37 @@ class PlayerStore extends BaseStore {
 				false,
 				Math.max(0, progressMs) / 1000,
 			);
+			if (!queueRestored) this.#fillQueueFromGenre(track);
 		} finally {
 			this.#restoreStarted = false;
+		}
+	}
+
+	async #fillQueueFromGenre(track) {
+		const genre = Array.isArray(track?.genre)
+			? track.genre.join(",")
+			: track?.genre;
+		if (!genre) return;
+
+		const sessionId = this.#sessionId;
+		const currentQueue = this.#queue;
+		try {
+			const response = await trackService.getTracks({ genre, limit: 20 });
+			const tracks = response?.data?.data ?? response?.data;
+			if (!Array.isArray(tracks)) return;
+			if (sessionId !== this.#sessionId || currentQueue !== this.#queue) return;
+
+			const currentQueueTrack = currentQueue[0];
+			const others = tracks
+				.filter((item) => item?.uuid !== track.uuid)
+				.map(withCover);
+			this.#setQueue([currentQueueTrack, ...others], 0);
+			this.#emitQueueChanged();
+		} catch (error) {
+			console.warn(
+				"[PlayerStore] Could not fill queue from genre:",
+				error?.message,
+			);
 		}
 	}
 
