@@ -23,6 +23,13 @@ export const DEFAULT_SETTINGS = {
 	},
 };
 
+export const SETTINGS_READY = {
+	audio: false,
+	language: false,
+	listeningActivity: false,
+	likedTracks: false,
+};
+
 export const SETTING_OPTIONS = {
 	visibility: [
 		["public", "Public"],

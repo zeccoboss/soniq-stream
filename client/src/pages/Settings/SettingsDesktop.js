@@ -2,6 +2,7 @@ import CreateElement from "@zecco/utils/dom/create-element";
 import { buildNode } from "@zecco/utils/dom/build-node.js";
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
 import defaultAvatar from "@zecco/assets/images/default-profile.png";
+import { SETTINGS_READY } from "@zecco/config/settings.config.js";
 import "./Settings.styles.css";
 
 /**
@@ -79,14 +80,14 @@ export const SettingsDesktop = async ({
 						<span class="settings-nav-icon si-yellow"><i class="bi bi-bell-fill"></i></span>
 						Notifications
 					</button>
-					<button class="settings-nav-item" data-panel="track" id="settings-nav-track">
+					${SETTINGS_READY.audio ? `<button class="settings-nav-item" data-panel="track" id="settings-nav-track">
 						<span class="settings-nav-icon si-green"><i class="bi bi-volume-up-fill"></i></span>
 						Audio
-					</button>
-					<button class="settings-nav-item" data-panel="language" id="settings-nav-language">
+					</button>` : ""}
+					${SETTINGS_READY.language ? `<button class="settings-nav-item" data-panel="language" id="settings-nav-language">
 						<span class="settings-nav-icon si-orange"><i class="bi bi-globe"></i></span>
 						Language
-					</button>
+					</button>` : ""}
 
 					<div class="settings-nav-group-label">Session</div>
 					<button class="settings-nav-item" data-panel="logout" id="settings-nav-logout">
@@ -214,7 +215,7 @@ export const SettingsDesktop = async ({
 									</select>
 								</div>
 							</div>
-							<div class="settings-item">
+							${SETTINGS_READY.listeningActivity ? `<div class="settings-item">
 								<div class="settings-item-left">
 									<div class="settings-item-icon si-purple"><i class="bi bi-activity"></i></div>
 									<div class="settings-item-text">
@@ -223,7 +224,7 @@ export const SettingsDesktop = async ({
 									</div>
 								</div>
 								<div class="settings-toggle ${settingsData?.privacy?.showListeningActivity ? "on" : ""}" id="settings-toggle-activity" role="switch" aria-checked="${settingsData?.privacy?.showListeningActivity ? "true" : "false"}" tabindex="0"></div>
-							</div>
+							</div>` : ""}
 							<div class="settings-item">
 								<div class="settings-item-left">
 									<div class="settings-item-icon si-green"><i class="bi bi-people"></i></div>
@@ -234,7 +235,7 @@ export const SettingsDesktop = async ({
 								</div>
 								<div class="settings-toggle ${settingsData?.privacy?.showFollowers ? "on" : ""}" id="settings-toggle-followers" role="switch" aria-checked="${settingsData?.privacy?.showFollowers ? "true" : "false"}" tabindex="0"></div>
 							</div>
-							<div class="settings-item">
+							${SETTINGS_READY.likedTracks ? `<div class="settings-item">
 								<div class="settings-item-left">
 									<div class="settings-item-icon si-orange"><i class="bi bi-heart"></i></div>
 									<div class="settings-item-text">
@@ -243,7 +244,7 @@ export const SettingsDesktop = async ({
 									</div>
 								</div>
 								<div class="settings-toggle ${settingsData?.privacy?.showLikes ? "on" : ""}" id="settings-toggle-likes" role="switch" aria-checked="${settingsData?.privacy?.showLikes ? "true" : "false"}" tabindex="0"></div>
-							</div>
+							</div>` : ""}
 						</div>
 					</div>
 
@@ -305,7 +306,7 @@ export const SettingsDesktop = async ({
 					</div>
 
 					<!-- PANEL: Audio -->
-					<div class="settings-panel" id="settings-panel-track" data-panel="track">
+					${SETTINGS_READY.audio ? `<div class="settings-panel" id="settings-panel-track" data-panel="track">
 						<div class="settings-panel-title">Audio</div>
 						<div class="settings-group-label">Streaming quality</div>
 						<div class="settings-select-wrap">
@@ -327,10 +328,10 @@ export const SettingsDesktop = async ({
 							</div>
 							<div class="settings-toggle ${settingsData?.equalizerEnabled ? "on" : ""}" id="settings-toggle-eq" role="switch" aria-checked="${settingsData?.equalizerEnabled ? "true" : "false"}" tabindex="0"></div>
 						</div>
-					</div>
+					</div>` : ""}
 
 					<!-- PANEL: Language -->
-					<div class="settings-panel" id="settings-panel-language" data-panel="language">
+					${SETTINGS_READY.language ? `<div class="settings-panel" id="settings-panel-language" data-panel="language">
 						<div class="settings-panel-title">Language & Region</div>
 						<div class="settings-group-label">Language</div>
 						<div class="settings-select-wrap" style="margin-bottom:16px">
@@ -353,7 +354,7 @@ export const SettingsDesktop = async ({
 								<option value="US" ${settingsData?.region === "US" ? "selected" : ""}>United States</option>
 							</select>
 						</div>
-					</div>
+					</div>` : ""}
 
 					<!-- PANEL: Logout -->
 					<div class="settings-panel" id="settings-panel-logout" data-panel="logout">
