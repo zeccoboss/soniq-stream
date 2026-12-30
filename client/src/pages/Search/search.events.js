@@ -26,7 +26,7 @@ export const loadRecentSearches = async (container) => {
 		const list = response?.data ?? response ?? [];
 		container.innerHTML = (Array.isArray(list) ? list : []).map((item) => {
 			const term = typeof item === "string" ? item : item.searchTerm ?? item.text ?? "";
-			return `<button class="srch-recent-item" data-recent-query="${escapeHtml(term)}">${escapeHtml(term)}</button>`;
+			return `<button class="srch-recent-item" data-recent-query="${escapeHtml(term)}"><i class="bi bi-clock-history" aria-hidden="true"></i>${escapeHtml(term)}</button>`;
 		}).join("");
 		const section = container.closest(".srch-recent");
 		if (section) section.hidden = container.childElementCount === 0;
