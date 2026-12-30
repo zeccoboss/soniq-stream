@@ -5,6 +5,7 @@ import meService from "@zecco/services/api/me.service.js";
 import { on } from "@zecco/events/network-events.js";
 import { BaseStore } from "./base.store";
 import { SleepTimer } from "./player/sleep-timer.js";
+import { PlaySync, SYNC_DEBOUNCE_MS } from "./player/play-sync.js";
 import { removeByUuid, shuffleWithPivot, buildQueue, insertAfterCurrent } from "./player/queue-utils.js";
 import { MediaSessionController } from "./player/media-session.js";
 import { StreamCache, getTrackStreamUrl } from "./player/stream-cache.js";
@@ -35,8 +36,6 @@ const withCover = (track) =>
  * 5. Track uuids in a queue are assumed unique (loadQueue dedupes).
  */
 
-const SYNC_DEBOUNCE_MS = 500;
-const SYNC_HEARTBEAT_MS = 30_000;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const CAN_PLAY_TIMEOUT_MS = 10_000;
 const HISTORY_MAX = 200;
@@ -54,7 +53,6 @@ class PlayerStore extends BaseStore {
 	#repeatMode = "none"; // "none" | "one" | "all"
 	#volume = 1;
 	#previousVolume = 1;
-	#playState = null;
 	#isPlaying = false;
 	#isLoading = false;
 	#wasPlayingBeforeOffline = false;
@@ -92,9 +90,14 @@ class PlayerStore extends BaseStore {
 	#mediaSession = new MediaSessionController({ getTrack: () => this.#currentTrack, isPlaying: () => this.#isPlaying, getDuration: () => this.duration, getProgress: () => this.progress, getPlaybackRate: () => this.#audio?.playbackRate || 1, wake: () => { try { this.ensureAudioContext(); } catch { /* ignore */ } }, play: () => this.play(), pause: () => this.pause(), prev: () => this.prevTrack(), next: () => this.nextTrack(), seekTo: (s) => this.seekTo(s) });
 
 	// ── DB sync ───────────────────────────────────────────────
-	#syncTimerId = null;
+	#playSync = new PlaySync({
+		getSnapshot: () => this.#snapshot(),
+		isAuthenticated: () => this.#isAuthenticated(),
+		storageSet: (key, value) => this.storageSet(key, value),
+		syncToServer: (snapshot) => trackService.syncPlayerStateWithDatabase(snapshot),
+		saveOnExit: (state) => meService.savePlayerStateOnExit(state),
+	});
 	#queuePersistTimerId = null;
-	#heartbeatId = null;
 	#restoreStarted = false;
 
 	constructor() {
@@ -424,7 +427,7 @@ class PlayerStore extends BaseStore {
 		return this.#isLoading;
 	}
 	get playState() {
-		return this.#playState ? { ...this.#playState } : null;
+		return this.#playSync.state;
 	}
 	get queueIndex() {
 		return this.#queueIndex;
@@ -556,60 +559,25 @@ class PlayerStore extends BaseStore {
 		};
 	}
 
-	// Local copy is instant. The DB call is a trailing debounce: bursts
-	// (rapid skipping, seek + pause) collapse into ONE request that sends
-	// the final state. The old version dropped everything within 500ms,
-	// so the last state change could be lost.
 	#syncPlayState() {
-		this.#playState = this.#snapshot();
-		this.storageSet("play_state", this.#playState);
-
-		if (!this.#isAuthenticated()) return;
-
-		if (this.#syncTimerId) clearTimeout(this.#syncTimerId);
-		this.#syncTimerId = setTimeout(() => this.#flushSync(), SYNC_DEBOUNCE_MS);
+		this.#playSync.schedule();
 	}
 
-	async #flushSync() {
-		if (this.#syncTimerId) {
-			clearTimeout(this.#syncTimerId);
-			this.#syncTimerId = null;
-		}
-		if (!this.#isAuthenticated()) return;
-
-		try {
-			await trackService.syncPlayerStateWithDatabase(this.#snapshot());
-		} catch (err) {
-			console.warn("[PlayerStore] Sync failed:", err?.message);
-		}
+	#flushSync() {
+		this.#playSync.flush();
 	}
 
 	#startHeartbeat() {
-		if (this.#heartbeatId) return;
-		this.#heartbeatId = setInterval(
-			() => this.#syncPlayState(),
-			SYNC_HEARTBEAT_MS,
-		);
+		this.#playSync.startHeartbeat();
 	}
 
 	#stopHeartbeat() {
-		if (!this.#heartbeatId) return;
-		clearInterval(this.#heartbeatId);
-		this.#heartbeatId = null;
+		this.#playSync.stopHeartbeat();
 	}
 
 	#handleUnload() {
 		this.#persistQueue(true);
-		const state = { ...this.#snapshot(), isPlaying: false };
-		this.storageSet("play_state", state);
-
-		if (
-			this.#isAuthenticated() &&
-			state.trackUuid &&
-			(this.#isPlaying || this.#syncTimerId)
-		) {
-			meService.savePlayerStateOnExit(state).catch(() => {});
-		}
+		this.#playSync.handleUnload(this.#isPlaying);
 	}
 
 	// ═══════════════════════════════════════════════════════════
