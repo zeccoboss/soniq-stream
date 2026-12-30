@@ -264,10 +264,6 @@ export const DashboardMobile = async ({ state, ctx, data = {} }) => {
 											<span class="dash-genre-badge">${escapeHTML(t.genre ?? "—")}</span>
 										</div>
 									</div>
-								<button class="dash-row-more" data-uuid="${escapeHTML(t.uuid ?? "")}"
-										aria-label="More options">
-										<i class="bi bi-three-dots-vertical"></i>
-									</button>
 								</div>
 							`,
 								)

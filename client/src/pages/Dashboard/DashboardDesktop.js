@@ -302,12 +302,6 @@ export const DashboardDesktop = async ({ state, ctx, data = {} }) => {
 														: "—"
 												}
 											</div>
-											<div class="dash-td">
-												<button class="dash-row-more" data-uuid="${escapeHTML(t.uuid ?? "")}"
-													aria-label="More options">
-													<i class="bi bi-three-dots-vertical"></i>
-												</button>
-											</div>
 										</div>
 									`,
 										)
