@@ -175,20 +175,22 @@ export const NotificationPage = async (ctx) => {
 		pollTimer = setInterval(pollForNew, POLL_INTERVAL_MS);
 	};
 
-	// ── Boot ─────────────────────────────────────────────────
-	if (!store.auth?.isLoggedIn) {
-		state = "auth";
-		await render();
-	} else {
-		await fetchInitial();
-		startPolling();
-	}
-
-	// ── Lifecycle ────────────────────────────────────────────
 	root.__onUnmount = () => {
 		isMounted = false;
 		if (pollTimer) clearInterval(pollTimer);
 	};
+
+	// ── Boot ─────────────────────────────────────────────────
+	const boot = async () => {
+		if (!store.auth?.isLoggedIn) {
+			state = "auth";
+			await render();
+			return;
+		}
+		await fetchInitial();
+		if (isMounted) startPolling();
+	};
+	boot();
 
 	return root;
 };
