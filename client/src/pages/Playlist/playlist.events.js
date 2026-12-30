@@ -75,6 +75,7 @@ export const playlistEvents = (root, { playlist, setPlaylist }) => {
 		});
 		row.addEventListener("click", () => {
 			const index = Number(row.dataset.playlistTrackIndex);
+			store.player.ensureAudioContext();
 			store.player.loadQueue(playableTracks, index, playlist.name);
 		});
 	});

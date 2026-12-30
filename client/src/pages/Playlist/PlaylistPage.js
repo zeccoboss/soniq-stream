@@ -43,8 +43,23 @@ export const PlaylistPage = async (ctx) => {
 
 	const render = async () => {
 		if (!isMounted) return;
+		const restoreScroll =
+			state === "content" && root.querySelector('[data-content="content"]');
+		const scrollTops = restoreScroll
+			? [...root.querySelectorAll("[data-scroll-container]")].map(
+					(container) => container.scrollTop,
+				)
+			: [];
 		const view = await UI({ state, playlist, ctx });
 		root.replaceChildren(view);
+		if (restoreScroll) {
+			root
+				.querySelectorAll("[data-scroll-container]")
+				.forEach((container, index) => {
+					if (scrollTops[index] !== undefined)
+						container.scrollTop = scrollTops[index];
+				});
+		}
 
 		if (state === "content") {
 			playlistEvents(root, { playlist, setPlaylist });
@@ -63,6 +78,8 @@ export const PlaylistPage = async (ctx) => {
 	const fetchPlaylist = async () => {
 		state = "skeleton";
 		await render();
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		if (!isMounted) return;
 
 		const identifier = ctx?.query?.identifier;
 		if (!identifier) {
@@ -93,13 +110,13 @@ export const PlaylistPage = async (ctx) => {
 		await render();
 	};
 
-	await fetchPlaylist();
-
 	root.__onUnmount = () => {
 		isMounted = false;
 		stopMarquees();
 		controller?.abort();
 	};
+
+	fetchPlaylist();
 
 	return root;
 };
