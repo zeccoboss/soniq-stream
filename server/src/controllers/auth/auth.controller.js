@@ -114,17 +114,25 @@ const handleLogin = async (req, res) => {
 			});
 		}
 
-		if (foundUser.isActive === false) {
-			return res.status(403).json({
-				success: false,
-				message: "This account has been suspended. Please contact support.",
-			});
-		}
-
 		if (!foundUser.authProviders?.includes("local")) {
 			return res.status(403).json({
 				success: false,
 				message: `This account uses ${foundUser.authProviders?.join(" or ")} to sign in.`,
+			});
+		}
+
+		const match = await bcrypt.compare(password, foundUser.password);
+		if (!match) {
+			return res.status(401).json({
+				success: false,
+				message: "Invalid email/username or password",
+			});
+		}
+
+		if (foundUser.isActive === false) {
+			return res.status(403).json({
+				success: false,
+				message: "This account has been suspended. Please contact support.",
 			});
 		}
 
@@ -134,14 +142,6 @@ const handleLogin = async (req, res) => {
 				success: false,
 				message: `Email not verified. A verification link was previously sent to ${maskedEmail}. Please check your inbox.`,
 				email: foundUser.email,
-			});
-		}
-
-		const match = await bcrypt.compare(password, foundUser.password);
-		if (!match) {
-			return res.status(401).json({
-				success: false,
-				message: "Invalid email/username or password",
 			});
 		}
 

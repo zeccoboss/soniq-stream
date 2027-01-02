@@ -34,6 +34,12 @@ const verifyJWT = require("../../middlewares/verify-jwt.middleware");
 
 // ================= AUTH ROUTES =================
 
+// Auth responses carry access tokens, so browsers and proxies must never store them.
+router.use((req, res, next) => {
+	res.set("Cache-Control", "no-store");
+	next();
+});
+
 // Register
 router.post(
 	"/register",
@@ -95,11 +101,5 @@ router.post(
 	forgotPasswordLimiter,
 	handleResendEmailVerification,
 );
-
-// Auth responses carry access tokens, so browsers and proxies must never store them.
-router.use((req, res, next) => {
-	res.set("Cache-Control", "no-store");
-	next();
-});
 
 module.exports = router;

@@ -135,4 +135,20 @@ const revokeSession = async (token) => {
 	);
 };
 
-module.exports = { startSession, rotateSession, revokeSession };
+// Password changes invalidate every device except the session making the change.
+const revokeOtherSessions = async (userId, currentToken) => {
+	const update = { $unset: { refreshToken: "" } };
+	if (currentToken) {
+		const h = hashToken(currentToken);
+		update.$pull = {
+			refreshTokens: {
+				$and: [{ hash: { $ne: h } }, { prevHash: { $ne: h } }],
+			},
+		};
+	} else {
+		update.$set = { refreshTokens: [] };
+	}
+	await UserModel.updateOne({ _id: userId }, update);
+};
+
+module.exports = { startSession, rotateSession, revokeSession, revokeOtherSessions };
