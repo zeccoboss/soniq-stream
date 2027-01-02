@@ -2,6 +2,7 @@ const bcrypt = require("bcrypt");
 const crypto = require("node:crypto");
 const UserModel = require("../../models/user.model");
 const { sendPasswordResetMail } = require("../../helpers/mailer.helper");
+const { revokeOtherSessions } = require("../../helpers/refresh-session.helper");
 
 const handleForgotPassword = async (req, res) => {
 	const genericResponse = () =>
@@ -80,6 +81,7 @@ const handleResetPassword = async (req, res) => {
 		user.passwordVerificationTokenExpiry = undefined;
 
 		await user.save();
+		await revokeOtherSessions(user._id);
 
 		res.status(200).json({ message: "Password reset successfully" });
 	} catch (err) {
@@ -155,6 +157,7 @@ const handleChangePassword = async (req, res) => {
 			{ _id: user._id },
 			{ $set: { password: hash } },
 		);
+		await revokeOtherSessions(user._id, req.cookies?.jwt);
 
 		res.status(200).json({ success: true, message: "Password updated" });
 	} catch (err) {
