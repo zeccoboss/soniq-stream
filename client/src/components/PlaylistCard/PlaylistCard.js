@@ -1,5 +1,6 @@
 import { viewNavigate } from "@zecco/utils/view-navigate.js";
 import { escapeHtml } from "@zecco/pages/Library/library.helpers.js";
+import { buildCoverGridHTML } from "@zecco/helpers/cover-grid.js";
 import "./PlaylistCard.styles.css";
 
 const getImageUrl = (image) => {
@@ -14,8 +15,21 @@ const getImageUrl = (image) => {
 	}
 };
 
-const getPlaylistCoverUrl = (playlist) =>
-	getImageUrl(playlist?.cover) || getImageUrl(playlist?.trackIds?.[0]?.cover);
+const getPlaylistCoverHTML = (playlist) => {
+	const customCover = getImageUrl(playlist?.cover);
+	const urls = customCover
+		? [customCover]
+		: (playlist?.previewCovers ?? []).map(getImageUrl).filter(Boolean);
+	return buildCoverGridHTML(urls.map(escapeHtml)).replace(
+		'<div class="cover-grid',
+		'<div style="position:absolute;inset:0;width:100%;height:100%" class="cover-grid',
+	);
+};
+
+const getTrackCountText = (playlist) => {
+	const count = playlist.trackCount ?? playlist.trackIds?.length ?? 0;
+	return `${count} track${count === 1 ? "" : "s"}`;
+};
 
 /**
  * Build the HTML for one playlist card. Pure template — no DOM writes,
@@ -30,11 +44,7 @@ const getPlaylistCoverUrl = (playlist) =>
 export const buildPlaylistCardHTML = (playlist, { showOwner = false } = {}) => `
 	<div class="playlist-card" data-playlist-card-uuid="${escapeHtml(playlist.uuid)}">
 		<div class="playlist-card-cover">
-			${
-				getPlaylistCoverUrl(playlist)
-					? `<img src="${escapeHtml(getPlaylistCoverUrl(playlist))}" alt="" onerror="this.style.display='none'" />`
-					: ""
-			}
+			${getPlaylistCoverHTML(playlist)}
 			<i class="bi bi-music-note-list playlist-card-fallback-icon"></i>
 			<div class="playlist-card-play-overlay"><i class="bi bi-play-fill"></i></div>
 		</div>
@@ -43,7 +53,7 @@ export const buildPlaylistCardHTML = (playlist, { showOwner = false } = {}) => `
 			${
 				showOwner && playlist.user
 					? `By ${escapeHtml(playlist.user.username)}`
-					: `${playlist.trackCount ?? playlist.trackIds?.length ?? 0} tracks`
+					: getTrackCountText(playlist)
 			}
 		</p>
 	</div>
