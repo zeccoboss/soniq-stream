@@ -1,5 +1,6 @@
 const User = require("../../models/user.model");
 const Settings = require("../../models/settings.model");
+const { withPreviewCovers } = require("./library-feed.service");
 
 /**
  * Fetches the public profile data for a specific user.
@@ -32,15 +33,7 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 				path: "playlistIds",
 				select: "name uuid cover trackIds visibility",
 				match: { visibility: "public" },
-				populate: [
-					{ path: "cover", select: "storage name" },
-					{
-						path: "trackIds",
-						select: "cover",
-						perDocumentLimit: 1,
-						populate: { path: "cover", select: "storage name" },
-					},
-				],
+				populate: { path: "cover", select: "storage name" },
 			});
 
 		if (!profile) {
@@ -78,6 +71,18 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 		// per-flag: the owner sees everything, others need access AND the flag on
 		const show = (flag) =>
 			isOwnProfile || (canSeeContent && privacy[flag] !== false);
+		const playlistDocs = show("showPlaylists")
+			? (profile.playlistIds ?? []).map((playlist) => playlist.toObject())
+			: [];
+		const publicPlaylists = (await withPreviewCovers(playlistDocs, viewerId)).map(
+			({ trackIds, ...playlist }) => ({
+				...playlist,
+				trackCount: trackIds?.length ?? 0,
+				previewCovers: playlist.cover?.storage
+					? []
+					: (playlist.previewCovers ?? []),
+			}),
+		);
 
 		return {
 			restricted: !canSeeContent,
@@ -114,9 +119,7 @@ const getPublicProfile = async (identifier, viewerId = null) => {
 			},
 			content: {
 				publicTracks: canSeeContent ? profile.uploadsTracksId || [] : [],
-				publicPlaylists: show("showPlaylists")
-					? profile.playlistIds || []
-					: [],
+				publicPlaylists,
 			},
 		};
 	} catch (error) {

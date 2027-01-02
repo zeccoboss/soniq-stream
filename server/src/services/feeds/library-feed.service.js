@@ -331,4 +331,5 @@ module.exports = {
 	getFollowing,
 	getRecent,
 	getDashboard,
+	withPreviewCovers,
 };
