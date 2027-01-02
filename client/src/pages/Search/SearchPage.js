@@ -43,6 +43,11 @@ export const SearchPage = async (ctx) => {
 	let debounceTimer = null;
 	let suggestionsNode = null;
 	let renderVersion = 0;
+	const rememberSearch = () => {
+		const query = data.query.trim();
+		if (!data.isLoggedIn || !query) return;
+		saveRecentSearch(query).catch(() => {});
+	};
 	const updateUrl = () => {
 		const url = new URL(location.href);
 		if (data.query) url.searchParams.set("q", data.query);
@@ -286,8 +291,7 @@ export const SearchPage = async (ctx) => {
 				suggestion.dataset.suggestion ?? suggestion.dataset.recentQuery;
 			suggestionsNode?.replaceChildren();
 			if (suggestionsNode) suggestionsNode.hidden = true;
-			if (data.isLoggedIn)
-				saveRecentSearch(data.query.trim()).catch(() => {});
+			rememberSearch();
 			runSearch();
 			return;
 		}
@@ -311,6 +315,11 @@ export const SearchPage = async (ctx) => {
 		}
 		if (event.target.closest("#srch-retry-btn, #srch-mob-retry-btn"))
 			runSearch();
+		const artistChip = event.target.closest(".srch-artist-chip");
+		if (artistChip) {
+			rememberSearch();
+			return;
+		}
 		const row = event.target.closest("[data-search-track]");
 		if (row && event.target.closest("[data-track-like]")) {
 			const track = data.results?.tracks?.find((item) => item.uuid === row.dataset.searchTrack);
@@ -323,6 +332,7 @@ export const SearchPage = async (ctx) => {
 			return;
 		}
 		if (row && data.results?.tracks) {
+			rememberSearch();
 			store.player.loadQueue(
 				data.results.tracks.map(toPlayerTrack),
 				Number(row.dataset.searchIndex),
@@ -332,6 +342,7 @@ export const SearchPage = async (ctx) => {
 		const topCard = event.target.closest(".srch-top-card, .srch-mob-top-card");
 		const topPlay = event.target.closest("#srch-top-play, #srch-mob-top-play");
 		if (topPlay || (topCard && !topCard.classList.contains("srch-sk-card"))) {
+			rememberSearch();
 			const top = data.results?.topResult;
 			if (top?.type === "Artist" && top.uuid) {
 				viewNavigate("/profile", { identifier: top.uuid });
@@ -366,8 +377,7 @@ export const SearchPage = async (ctx) => {
 			suggestionsNode?.replaceChildren();
 			if (suggestionsNode) suggestionsNode.hidden = true;
 			runSearch();
-			if (data.isLoggedIn)
-				saveRecentSearch(data.query.trim()).catch(() => {});
+			rememberSearch();
 		}
 	});
 	root.addEventListener("focusout", (event) => {
