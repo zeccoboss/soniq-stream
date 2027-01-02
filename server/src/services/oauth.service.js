@@ -45,7 +45,7 @@ const makeRequest = ({
 
 // ── Google ─────────────────────────────────────────────────────────────────────
 
-const getGoogleAuthUrl = () => {
+const getGoogleAuthUrl = (state) => {
 	const params = new URLSearchParams({
 		client_id: process.env.GOOGLE_CLIENT_ID,
 		redirect_uri: process.env.GOOGLE_CALLBACK_URL,
@@ -53,6 +53,7 @@ const getGoogleAuthUrl = () => {
 		scope: "openid email profile",
 		access_type: "offline",
 		prompt: "consent",
+		state,
 	});
 	return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 };
@@ -85,11 +86,12 @@ const getGoogleProfile = async (accessToken) => {
 
 // ── GitHub ─────────────────────────────────────────────────────────────────────
 
-const getGitHubAuthUrl = () => {
+const getGitHubAuthUrl = (state) => {
 	const params = new URLSearchParams({
 		client_id: process.env.GITHUB_CLIENT_ID,
 		redirect_uri: process.env.GITHUB_CALLBACK_URL,
 		scope: "user:email",
+		state,
 	});
 	return `https://github.com/login/oauth/authorize?${params.toString()}`;
 };

@@ -1,9 +1,13 @@
 const jwt = require("jsonwebtoken");
+const crypto = require("node:crypto");
 const { v4: uuidV4 } = require("uuid");
 const bcrypt = require("bcrypt");
 const UserModel = require("../../models/user.model");
 const { rolesList } = require("../../config/roles-list.config");
-const { startSession } = require("../../helpers/refresh-session.helper");
+const {
+	startSession,
+	revokeOtherSessions,
+} = require("../../helpers/refresh-session.helper");
 const {
 	getGoogleAuthUrl,
 	exchangeGoogleCode,
@@ -23,6 +27,32 @@ const {
 	getLocalImageDimensions,
 } = require("../../helpers/media.helpers");
 const SettingsModel = require("../../models/settings.model");
+
+const oauthStateCookieOptions = {
+	httpOnly: true,
+	sameSite: "lax",
+	secure: process.env.NODE_ENV === "production",
+	maxAge: 10 * 60 * 1000,
+	path: "/",
+};
+
+const beginOAuth = (req, res, getAuthUrl) => {
+	const state = crypto.randomBytes(32).toString("hex");
+	res.cookie("oauth_state", state, oauthStateCookieOptions);
+	res.redirect(getAuthUrl(state));
+};
+
+const validateOAuthState = (req, res) => {
+	const state = req.query.state;
+	const expectedState = req.cookies?.oauth_state;
+	res.clearCookie("oauth_state", {
+		httpOnly: true,
+		sameSite: "lax",
+		secure: process.env.NODE_ENV === "production",
+		path: "/",
+	});
+	return Boolean(state && expectedState && state === expectedState);
+};
 
 // ── Shared: issue tokens and redirect ─────────────────────────────────────────
 const issueTokensAndRedirect = async (user, req, res) => {
@@ -76,15 +106,27 @@ const createDefaultImages = async (user) => {
 	]);
 
 	user.avatar = avatar._id;
-	user.cover = banner._id;
+	user.banner = banner._id;
 	await user.save();
 };
 
 // ── Shared: find or create user from OAuth profile ────────────────────────────
 const findOrCreateUser = async ({ email, fullname, username, provider }) => {
-	let user = await UserModel.findOne({ email });
+	const normalizedEmail = email.toLowerCase().trim();
+	let user = await UserModel.findOne({ email: normalizedEmail });
 
 	if (user) {
+		if (!user.verified) {
+			user.password = await bcrypt.hash(uuidV4(), 10);
+			user.authProviders = [provider];
+			user.verified = true;
+			user.verificationToken = undefined;
+			user.verificationTokenExpiry = undefined;
+			await user.save();
+			await revokeOtherSessions(user._id);
+			return user;
+		}
+
 		// Existing user — add provider if not already tracked
 		if (!user.authProviders?.includes(provider)) {
 			user.authProviders = [...(user.authProviders ?? []), provider];
@@ -103,7 +145,7 @@ const findOrCreateUser = async ({ email, fullname, username, provider }) => {
 	// New OAuth user
 	user = await UserModel.create({
 		uuid: uuidV4(),
-		email: email.toLowerCase().trim(),
+		email: normalizedEmail,
 		firstName,
 		lastName,
 		username: `${username ?? email.split("@")[0]}_${uuidV4().slice(0, 6)}`,
@@ -135,10 +177,12 @@ const findOrCreateUser = async ({ email, fullname, username, provider }) => {
 };
 
 // ── Google ─────────────────────────────────────────────────────────────────────
-const googleRedirect = (_req, res) => res.redirect(getGoogleAuthUrl());
+const googleRedirect = (req, res) => beginOAuth(req, res, getGoogleAuthUrl);
 
 const googleCallback = async (req, res) => {
 	const { code, error } = req.query;
+	if (!validateOAuthState(req, res))
+		return res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
 	if (error || !code) return res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
 
 	try {
@@ -155,6 +199,8 @@ const googleCallback = async (req, res) => {
 			username: profile.email.split("@")[0],
 			provider: "google",
 		});
+		if (user.isActive === false)
+			return res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
 
 		await issueTokensAndRedirect(user, req, res);
 	} catch (err) {
@@ -164,10 +210,12 @@ const googleCallback = async (req, res) => {
 };
 
 // ── GitHub ─────────────────────────────────────────────────────────────────────
-const gitHubRedirect = (_req, res) => res.redirect(getGitHubAuthUrl());
+const gitHubRedirect = (req, res) => beginOAuth(req, res, getGitHubAuthUrl);
 
 const gitHubCallback = async (req, res) => {
 	const { code, error } = req.query;
+	if (!validateOAuthState(req, res))
+		return res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
 	if (error || !code) return res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
 
 	try {
@@ -184,6 +232,8 @@ const gitHubCallback = async (req, res) => {
 			username: profile.login,
 			provider: "github",
 		});
+		if (user.isActive === false)
+			return res.redirect(process.env.OAUTH_FAILURE_REDIRECT);
 
 		await issueTokensAndRedirect(user, req, res);
 	} catch (err) {
