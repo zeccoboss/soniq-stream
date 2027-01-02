@@ -239,9 +239,10 @@ const uploadTrack = async (req, res) => {
 		});
 
 		if (!track) {
+			console.error("[Track] uploadTrack: Track processing failed");
 			return res
 				.status(500)
-				.json({ success: false, message: "Track processing failed" });
+				.json({ success: false, message: "Internal server error" });
 		}
 
 		await User.findByIdAndUpdate(
@@ -408,7 +409,10 @@ const toggleLike = async (req, res) => {
 			liked: result.modifiedCount ? !isLiked : isLiked,
 		});
 	} catch (error) {
-		return res.status(500).json({ success: false, message: error.message });
+		console.error("[Track] toggleLike:", error);
+		return res
+			.status(500)
+			.json({ success: false, message: "Internal server error" });
 	}
 };
 
@@ -438,10 +442,10 @@ const getTrackMetadata = async (req, res) => {
 			data: sanitizeTrackData(track),
 		});
 	} catch (error) {
+		console.error("[Track] getTrackMetadata:", error);
 		res.status(500).json({
 			success: false,
-			message: "Error retrieving metadata",
-			error: error.message,
+			message: "Internal server error",
 		});
 	}
 };
@@ -467,7 +471,8 @@ const addComment = async (req, res) => {
 
 		res.status(201).json({ success: true, data: newComment });
 	} catch (error) {
-		res.status(500).json({ success: false, message: error.message });
+		console.error("[Track] addComment:", error);
+		res.status(500).json({ success: false, message: "Internal server error" });
 	}
 };
 
@@ -486,7 +491,8 @@ const incrementShareCount = async (req, res) => {
 			message: "Share link generated and tracked",
 		});
 	} catch (error) {
-		res.status(500).json({ success: false, message: error.message });
+		console.error("[Track] incrementShareCount:", error);
+		res.status(500).json({ success: false, message: "Internal server error" });
 	}
 };
 const downloadTrack = async (req, res) => {

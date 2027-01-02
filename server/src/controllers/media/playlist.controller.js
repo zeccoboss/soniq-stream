@@ -91,21 +91,19 @@ const createPlaylist = async (req, res) => {
 			});
 		}
 		console.error("[Playlist] createPlaylist:", error);
-		res.status(500).json({ success: false, message: error.message });
+		res.status(500).json({ success: false, message: "Internal server error" });
 	}
 };
 
 const updatePlaylist = async (req, res) => {
 	try {
 		const { uuid } = req.params;
-		const { name, visibility, description, trackIds } = req.body;
+		const { name, visibility, description } = req.body;
 		const userId = req.user._id; // Fixed: was req.user.id
 
 		const updates = {};
 		if (description !== undefined) updates.description = description;
 		if (visibility !== undefined) updates.visibility = visibility;
-		if (trackIds !== undefined) updates.trackIds = trackIds;
-
 		if (name !== undefined) {
 			const nameLower = name.trim().toLowerCase();
 			const dup = await Playlist.findOne({
@@ -147,7 +145,7 @@ const updatePlaylist = async (req, res) => {
 			});
 		}
 		console.error("[Playlist] updatePlaylist:", error);
-		res.status(500).json({ success: false, message: error.message });
+		res.status(500).json({ success: false, message: "Internal server error" });
 	}
 };
 
@@ -185,7 +183,7 @@ const deletePlaylist = async (req, res) => {
 		});
 	} catch (error) {
 		console.error("[Playlist] deletePlaylist:", error);
-		res.status(500).json({ success: false, message: error.message });
+		res.status(500).json({ success: false, message: "Internal server error" });
 	}
 };
 
@@ -301,7 +299,7 @@ const toggleSavePlaylist = async (req, res) => {
 		res.status(200).json({ success: true, saved: !alreadySaved });
 	} catch (error) {
 		console.error("[Playlist] toggleSavePlaylist:", error);
-		res.status(500).json({ success: false, message: error.message });
+		res.status(500).json({ success: false, message: "Internal server error" });
 	}
 };
 
@@ -322,6 +320,7 @@ const getMyPlaylists = async (req, res) => {
 
 		const saved = await Playlist.find({
 			_id: { $in: me?.savedPlaylistIds ?? [] },
+			visibility: "public",
 		})
 			.populate("cover")
 			.populate({ path: "user", select: "username uuid avatar" })
