@@ -12,6 +12,7 @@ import {
 	escapeHtml,
 } from "@zecco/pages/Library/library.helpers.js";
 import { requireAuth } from "@zecco/utils/require-auth.js";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 import { buildShareUrl } from "@zecco/utils/share-url.js";
 import { isTrackLiked, toggleTrackLiked } from "@zecco/helpers/track-like.js";
 
@@ -75,7 +76,7 @@ const downloadTrack = async (track) => {
 const deleteOwnTrack = async (track, onTrackRemoved) => {
 	showModal({
 		title: "Delete track?",
-		message: `"${track.title}" will be permanently deleted. This can't be undone.`,
+		message: `"${escapeHTML(track.title)}" will be permanently deleted. This can't be undone.`,
 		type: "danger",
 		confirmLabel: "Delete track",
 		onConfirm: async () => {

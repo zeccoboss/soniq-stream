@@ -7,6 +7,7 @@ import { hideModal, showModal } from "@zecco/components/Modal/Modal.js";
 import { playlistService } from "@zecco/services/api/playlist.service";
 import { store } from "@zecco/store/";
 import { viewNavigate } from "@zecco/utils/view-navigate";
+import { escapeHTML } from "@zecco/utils/escape-html.js";
 import { LIBRARY_SECTIONS, toPlayerTrack } from "./library.helpers.js";
 import { buildTrackActions } from "@zecco/helpers/track-options.js";
 import { openSleepTimerSheet } from "@zecco/utils/sleep-timer.helper.js";
@@ -84,7 +85,7 @@ const buildPlaylistActions = (playlist, onPlaylistRemoved, queueSource) => [
 		danger: true,
 		onClick: () => showModal({
 			title: "Delete playlist?",
-			message: `"${playlist.name}" will be permanently deleted. This can't be undone.`,
+			message: `"${escapeHTML(playlist.name)}" will be permanently deleted. This can't be undone.`,
 			type: "danger",
 			confirmLabel: "Delete playlist",
 			onConfirm: async () => {
